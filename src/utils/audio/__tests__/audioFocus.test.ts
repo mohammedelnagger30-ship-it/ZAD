@@ -7,10 +7,13 @@
  */
 import { jest } from '@jest/globals';
 import {
+  getAudioHolder,
   hasAudioFocus,
   registerAudioSource,
+  releaseAudioFocus,
   resetAudioFocus,
   takeAudioFocus,
+  unregisterAudioSource,
 } from '@/utils/audio/audioFocus';
 
 beforeEach(() => {
@@ -85,4 +88,28 @@ test('the silenced source is told it lost the floor before it runs its own stop'
   takeAudioFocus('recitation');
 
   expect(heldWhenStopped).toBe(false);
+});
+
+test('an unregistered source is no longer silenced by the next holder', () => {
+  const stop = jest.fn();
+  registerAudioSource('preview', stop);
+  unregisterAudioSource('preview');
+
+  takeAudioFocus('recitation');
+
+  expect(stop).not.toHaveBeenCalled();
+  expect(getAudioHolder()).toBe('recitation');
+});
+
+test('a source only releases the floor it actually holds', () => {
+  registerAudioSource('adhan', jest.fn());
+  registerAudioSource('recitation', jest.fn());
+
+  takeAudioFocus('adhan');
+  releaseAudioFocus('recitation');
+
+  expect(getAudioHolder()).toBe('adhan');
+
+  releaseAudioFocus('adhan');
+  expect(getAudioHolder()).toBe(null);
 });

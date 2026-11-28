@@ -418,8 +418,7 @@ function resumeAfterInterruption(): void {
     patch({ isPlaying: true, interrupted: false });
     return;
   }
-  audio
-    .play()
+  playWithFocus(audio)
     .then(() => patch({ isPlaying: true, interrupted: false }))
     .catch(() => {
       // Still refused (an autoplay policy, say): the play button and the lock
@@ -457,6 +456,16 @@ export function stop(): void {
   // here — and not only when its own «إيقاف» is tapped — is what stops it from springing
   // back open the next time a surah is started, since it outlives the bar it opened from.
   setRecitationSheetOpen(false);
+}
+
+/**
+ * Claim the floor before asking the element to play, then let `markPlaying()` finish the
+ * Media Session once the browser confirms it actually started. Waiting for `play()` to
+ * resolve before taking focus leaves a window in which another app sound can start on top.
+ */
+function playWithFocus(audio: HTMLAudioElement): Promise<void> {
+  takeAudioFocus('recitation');
+  return audio.play();
 }
 
 /** Playback genuinely started — the moment the Media Session becomes real. */
@@ -595,8 +604,7 @@ export function playAyah(ayah: number, continuous = false): void {
     patch({ activeAyah: ayah, selectedAyah: ayah, error: null });
     syncProgressFromAudio(audio);
     reportProgressFromAudio();
-    audio
-      .play()
+    playWithFocus(audio)
       .then(() => markPlaying())
       .catch((cause: unknown) => {
         patch({
@@ -622,8 +630,7 @@ export function playAyah(ayah: number, continuous = false): void {
     patch({ activeAyah: null, selectedAyah: ayah, error: null });
     syncProgressFromAudio(audio);
     reportProgressFromAudio();
-    audio
-      .play()
+    playWithFocus(audio)
       .then(() => {
         markPlaying();
       })
@@ -665,8 +672,7 @@ export function playAyah(ayah: number, continuous = false): void {
   syncProgressFromAudio(audio);
   reportProgressFromAudio();
 
-  audio
-    .play()
+  playWithFocus(audio)
     .then(() => {
       markPlaying();
     })
@@ -722,8 +728,7 @@ export async function toggleSurah(): Promise<void> {
     continuousRef &&
     (!sourceRef?.singleAyah || sourceRef.singleAyah === activeAyahRef)
   ) {
-    audio
-      .play()
+    playWithFocus(audio)
       .then(() => markPlaying())
       .catch(() => patch({ isPlaying: false }));
     return;
@@ -1136,8 +1141,7 @@ function stepAyah(delta: number): void {
 function resumeFromSession(): void {
   const audio = audioElement;
   if (!audio || !audio.src) return;
-  audio
-    .play()
+  playWithFocus(audio)
     .then(() => markPlaying())
     .catch(() => patch({ isPlaying: false }));
 }

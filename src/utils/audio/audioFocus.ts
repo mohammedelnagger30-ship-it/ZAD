@@ -23,6 +23,11 @@ export function registerAudioSource(id: string, stop: StopSource): void {
   sources.set(id, stop);
 }
 
+/** Forget a source whose owner has gone away, e.g. a settings sheet or the adhan page. */
+export function unregisterAudioSource(id: string): void {
+  sources.delete(id);
+}
+
 /** Silence every source except `id`, then hand control to it. */
 export function takeAudioFocus(id: string): void {
   // The floor changes hands before anything is silenced, so a stopper that asks
@@ -44,6 +49,19 @@ export function takeAudioFocus(id: string): void {
  */
 export function hasAudioFocus(id: string): boolean {
   return holder === id;
+}
+
+/** Which source, if any, currently owns the floor. */
+export function getAudioHolder(): string | null {
+  return holder;
+}
+
+/**
+ * Give the floor up. A source that is going away calls this with its own id so a newer
+ * holder is never cleared by accident; omitting the id is the full reset used by tests.
+ */
+export function releaseAudioFocus(id?: string): void {
+  if (id === undefined || holder === id) holder = null;
 }
 
 /** Test seam — the registry is module state and would otherwise leak between tests. */

@@ -1,6 +1,6 @@
 import type { ReactNode, RefObject } from 'react';
 import { X } from 'lucide-react';
-import { useOverlayDismiss } from '@/hooks/useOverlayDismiss';
+import { useDialogBehavior } from '@/hooks/useDialogBehavior';
 
 interface SheetProps {
   open: boolean;
@@ -27,18 +27,22 @@ interface SheetProps {
  * mode answers them, outside it the app theme does.
  */
 export function Sheet({ open, title, onClose, panelRef, darkSurface = false, children }: SheetProps) {
-  // Registered before the early return below — hooks run unconditionally: back
-  // dismisses the sheet instead of flipping the mushaf page underneath it.
-  useOverlayDismiss(open, onClose);
+  // Registered before the early return below — hooks run unconditionally. The
+  // dialog contract gives the sheet Escape, focus entry/restore and a Tab trap
+  // in addition to the Android back button it already had.
+  useDialogBehavior(open, onClose, panelRef);
 
   if (!open) return null;
 
   return (
-    <div className="mushaf-sheet" role="dialog" aria-modal="true" aria-label={title}>
+    <div className="mushaf-sheet">
       <div className="mushaf-sheet__backdrop" onClick={onClose} aria-hidden="true" />
       <div
         className={`mushaf-sheet__panel${darkSurface ? ' dark' : ''}`}
         ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
         tabIndex={-1}
       >
         <div className="mushaf-sheet__grip" aria-hidden="true" />

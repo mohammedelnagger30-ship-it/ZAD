@@ -406,6 +406,9 @@ async function resolveAndPlay(item: LectureQueueItem, audio: HTMLAudioElement): 
       audio.src = url;
       audio.playbackRate = state.rate;
       try {
+        // The URL may have taken a while to resolve; another source could have taken the
+        // floor while we waited. Claim it again at the point the sound actually starts.
+        takeAudioFocus('lecture');
         await audio.play();
         patch({ isPlaying: true, loading: false });
         setLecturePlaybackState('playing');

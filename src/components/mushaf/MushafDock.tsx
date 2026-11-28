@@ -38,7 +38,12 @@ export function MushafDock({
         </div>
 
         <div className="mushaf-tools">
-          <button className="mushaf-tool" onClick={openJumpSheet} aria-expanded={sheet === 'jump'}>
+          <button
+            className="mushaf-tool"
+            onClick={openJumpSheet}
+            aria-expanded={sheet === 'jump'}
+            aria-label="فتح قائمة الانتقال إلى صفحة أو جزء"
+          >
             <List size={15} aria-hidden="true" /> انتقال إلى
           </button>
 
@@ -46,7 +51,7 @@ export function MushafDock({
             <button onClick={zoomOut} disabled={zoomOutDisabled ?? prefs.zoom <= ZOOM_MIN} aria-label="تصغير الصفحة">
               <ZoomOut size={15} />
             </button>
-            <span className="mushaf-zoom__value">{toArabicNumber(zoomPercent)}%</span>
+            <span className="mushaf-zoom__value">{toArabicNumber(zoomPercent)}٪</span>
             <button onClick={zoomIn} disabled={zoomInDisabled ?? prefs.zoom >= ZOOM_MAX} aria-label="تكبير الصفحة">
               <ZoomIn size={15} />
             </button>
@@ -56,6 +61,7 @@ export function MushafDock({
             className="mushaf-tool"
             onClick={() => setSheet(sheet === 'options' ? null : 'options')}
             aria-expanded={sheet === 'options'}
+            aria-label="فتح خيارات القراءة"
           >
             <SlidersHorizontal size={15} aria-hidden="true" /> خيارات القراءة
           </button>

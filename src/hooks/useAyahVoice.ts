@@ -3,6 +3,12 @@ import { AUDIO_RECITERS, loadPreferredReciter, savePreferredReciter } from '@/da
 import { getSurah } from '@/data/surahs';
 import { loadSurahAudio, type SurahAudioSource, type VerseTiming } from '@/utils/audio/quranAudio';
 import { isSurahEnd, type MushafPrefs, type VoiceScope } from '@/components/mushaf/readerConfig';
+import {
+  registerAudioSource,
+  releaseAudioFocus,
+  takeAudioFocus,
+  unregisterAudioSource,
+} from '@/utils/audio/audioFocus';
 
 interface UseAyahVoiceOptions {
   ayahChoice: { surahId: number; ayahNumber: number } | null;
@@ -105,6 +111,9 @@ export function useAyahVoice({
       if (restart || audio.ended || changed) audio.currentTime = 0;
       setVoiceTime({ current: 0, duration: Number.isFinite(audio.duration) ? audio.duration : 0 });
       const play = () => {
+        // The reader's voice is a sound of its own: the recitation, a lecture or a
+        // preview must stand down before this one reaches the speaker.
+        takeAudioFocus('ayahVoice');
         audio.play().catch(() => {
           setVoicePhase('error');
           setVoiceError('تعذّر تشغيل التلاوة — أعد المحاولة.');
@@ -136,6 +145,7 @@ export function useAyahVoice({
         audio.currentTime = 0;
       }
       setVoiceTime({ current: audio.currentTime, duration: Number.isFinite(audio.duration) ? audio.duration : 0 });
+      takeAudioFocus('ayahVoice');
       audio.play().catch(() => {
         setVoicePhase('error');
         setVoiceError('تعذّر تشغيل التلاوة — أعد المحاولة.');
@@ -163,6 +173,7 @@ export function useAyahVoice({
     // Wait for the audio to be ready before playing, so we don't hit a silent
     // failure when the source URL changed but the decoder hasn't caught up.
     const play = () => {
+      takeAudioFocus('ayahVoice');
       audio.play().catch(() => {
         setVoicePhase('error');
         setVoiceError('تعذّر تشغيل التلاوة — أعد المحاولة.');
@@ -569,6 +580,16 @@ export function useAyahVoice({
     audio.currentTime = bounded;
     setVoiceTime({ current: bounded, duration });
   };
+
+  // The reader's voice is one more sound in the app's one-at-a-time registry. Its
+  // element lives inside the sheet, so the hook — not the engine — owns the stopper.
+  useLayoutEffect(() => {
+    registerAudioSource('ayahVoice', pauseVoice);
+    return () => {
+      unregisterAudioSource('ayahVoice');
+      releaseAudioFocus('ayahVoice');
+    };
+  }, [pauseVoice]);
 
   // Leaving the reader while the ayah's voice is up must not leave the recitation
   // behind it: the element goes out of the document, and that alone never stops it.

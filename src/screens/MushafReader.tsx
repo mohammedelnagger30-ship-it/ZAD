@@ -1,11 +1,11 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { TouchEvent as ReactTouchEvent, WheelEvent as ReactWheelEvent } from 'react';
+import { Pause, X } from 'lucide-react';
+import type { CSSProperties, TouchEvent as ReactTouchEvent, WheelEvent as ReactWheelEvent } from 'react';
 import { MushafPage } from '@/components/mushaf/MushafPage';
 import { JumpSheet } from '@/components/mushaf/JumpSheet';
 import { OptionsSheet } from '@/components/mushaf/OptionsSheet';
 import { MushafHeader } from '@/components/mushaf/MushafHeader';
 import { MushafDock } from '@/components/mushaf/MushafDock';
-import { MushafScrollControl } from '@/components/mushaf/MushafScrollControl';
 import { AyahVoiceSheet } from '@/components/mushaf/AyahVoiceSheet';
 import { WordAnalysisSheet, type SelectedQuranWord } from '@/components/mushaf/WordAnalysisSheet';
 import { useAyahVoice } from '@/hooks/useAyahVoice';
@@ -22,14 +22,12 @@ import {
   LEAF_WINDOW,
   LEAF_HEADROOM,
   MAX_LINE_WORD_GAPS,
-  AUTO_SCROLL_MIN,
-  AUTO_SCROLL_MAX,
   clampNumber,
   loadPrefs,
-  isDarkPaper,
+  resolvePaper,
   mushafTextColumnWidth,
   type MushafPrefs,
-  type MushafPaper,
+  type MushafResolvedPaper,
   type Orientation,
   type JumpTarget,
   type SheetName,
@@ -40,13 +38,22 @@ import { useWordMeanings } from '@/hooks/useContent';
 import { getWordMeanings } from '@/utils/quran/wordMeaningsService';
 import {
   getSurah,
+  toArabicNumber,
   getAyahPage,
   getJuzForPage,
   getSurahsForPage,
 } from '@/data/surahs';
 import { getTotalPages, getHizbForPage } from '@/data/mushafPages';
-import { db, type Settings } from '@/db/database';
+import { getAyah } from '@/data/quranText';
+import { composeSharePayload, shareTextOrCopy } from '@/utils/shareCard';
+import { getHighlightColor } from '@/utils/quran/ayahHighlights';
+import { db, type Bookmark as AyahBookmark, type Settings } from '@/db/database';
 import { creditKhatmahPage } from '@/utils/quran/khatmah';
+import { AUDIO_RECITERS } from '@/data/audioReciters';
+import { trustedNow } from '@/utils/clock';
+
+const VOICE_RATES = [0.75, 1, 1.25, 1.5] as const;
+const VOICE_RATE_LABELS = ['٠٫٧٥×', '١×', '١٫٢٥×', '١٫٥×'] as const;
 
 interface MushafReaderProps {
   settings: Settings;
@@ -55,6 +62,8 @@ interface MushafReaderProps {
   /** Reported on every turn, so the caller can reopen the reader where it was left. */
   onPageChange?: (page: number) => void;
   ayahHighlights: ReadonlyMap<string, string>;
+  /** Reloads the caller's bookmark map after a colour is saved here. */
+  onAyahMarkChange?: () => void | Promise<void>;
 }
 
 
@@ -64,18 +73,20 @@ export function MushafReader({
   onClose,
   onPageChange,
   ayahHighlights,
+  onAyahMarkChange,
 }: MushafReaderProps) {
   const totalPages = getTotalPages();
   const startPage = Math.min(totalPages, Math.max(1, Math.round(initialPage) || 1));
 
   const [currentPage, setCurrentPage] = useState(startPage);
   const [prefs, setPrefs] = useState<MushafPrefs>(loadPrefs);
+  // Only read when `auto` is selected. A single timeout to the next hour boundary
+  // keeps the sheet in step with the device clock without a per-minute repaint.
+  const [paperNow, setPaperNow] = useState(() => trustedNow());
   const [sheet, setSheet] = useState<SheetName | null>(null);
   const [jumpTarget, setJumpTarget] = useState<JumpTarget>('surah');
   const [pageField, setPageField] = useState('');
   const [turnDir, setTurnDir] = useState<'next' | 'prev'>('next');
-  const [autoScrollActive, setAutoScrollActive] = useState(false);
-  const [autoScrollTouchPaused, setAutoScrollTouchPaused] = useState(false);
   const [bookmarkedPages, setBookmarkedPages] = useState<Set<number>>(() => new Set<number>());
   const bookmarkedPagesRef = useRef(bookmarkedPages);
   const bookmarkTouchedPagesRef = useRef(new Set<number>());
@@ -135,6 +146,8 @@ export function MushafReader({
    * about: the meaning behind «التفسير», the voice behind «التلاوة».
    */
   const [ayahChoice, setAyahChoice] = useState<{ surahId: number; ayahNumber: number } | null>(null);
+  const [ayahMark, setAyahMark] = useState<AyahBookmark | null>(null);
+  const [ayahActionNotice, setAyahActionNotice] = useState<string | null>(null);
   const orientation = prefs.orientation;
   /**
    * What the transport carries: this one ayah, or the surah through it. It is a
@@ -160,8 +173,6 @@ export function MushafReader({
   /** A jump whose sheet is not mounted yet, landed the moment the stack has it. */
   const pendingLeafRef = useRef<number | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const animationFrameRef = useRef<number | null>(null);
-  const previousFrameTimeRef = useRef<number | null>(null);
   const sheetPanelRef = useRef<HTMLDivElement>(null);
   /** The ayah's own panel: it can sit under the tafsir, which takes the focus. */
   const ayahPanelRef = useRef<HTMLDivElement>(null);
@@ -320,8 +331,12 @@ export function MushafReader({
   }, [resetScroll]);
 
   // Load persisted page bookmarks. Component state would lose them on every close.
-  useEffect(() => {
+  // Kept as a callback with a retry key so a failed read can be attempted again
+  // without leaving the reader with a permanent error and no way forward.
+  const [bookmarkLoadRetryKey, setBookmarkLoadRetryKey] = useState(0);
+  const loadBookmarks = useCallback(() => {
     let cancelled = false;
+    setBookmarkError(null);
     db.pageBookmarks
       .toArray()
       .then((rows) => {
@@ -336,12 +351,13 @@ export function MushafReader({
       })
       .catch((error: unknown) => {
         console.error('تعذر تحميل علامات صفحات المصحف:', error);
-        if (!cancelled) setBookmarkError('تعذر تحميل العلامات المحفوظة.');
+        if (!cancelled) setBookmarkError('تعذّر تحميل العلامات المحفوظة. حاول مرة أخرى.');
       });
     return () => {
       cancelled = true;
     };
   }, []);
+  useEffect(() => loadBookmarks(), [loadBookmarks, bookmarkLoadRetryKey]);
 
   const goToPage = useCallback(
     (page: number) => {
@@ -378,6 +394,21 @@ export function MushafReader({
       return next;
     });
   }, []);
+
+  useEffect(() => {
+    if (prefs.paper !== 'auto') return;
+    const now = trustedNow();
+    const hour = now.getHours();
+    const boundary = hour < 6 ? 6 : hour < 18 ? 18 : hour < 23 ? 23 : 6;
+    const next = new Date(now);
+    if (boundary === 6 && hour >= 23) next.setDate(next.getDate() + 1);
+    next.setHours(boundary, 0, 0, 0);
+    const timer = window.setTimeout(
+      () => setPaperNow(trustedNow()),
+      Math.max(1000, next.getTime() - now.getTime() + 1000),
+    );
+    return () => window.clearTimeout(timer);
+  }, [prefs.paper, paperNow]);
 
   const zoomIn = useCallback(() => updatePrefs({ zoom: clampNumber(prefs.zoom + ZOOM_STEP, ZOOM_MIN, ZOOM_MAX, 1) }), [prefs.zoom, updatePrefs]);
   const zoomOut = useCallback(() => updatePrefs({ zoom: clampNumber(prefs.zoom - ZOOM_STEP, ZOOM_MIN, ZOOM_MAX, 1) }), [prefs.zoom, updatePrefs]);
@@ -443,64 +474,14 @@ export function MushafReader({
     }
   }, [applyLeaves, onPageChange, prependLeaves, totalPages]);
 
-  useEffect(() => {
-    if (
-      !autoScrollActive ||
-      autoScrollTouchPaused ||
-      orientation !== 'vertical' ||
-      sheet ||
-      tafsirAyah ||
-      ayahChoice
-    ) {
-      if (animationFrameRef.current !== null) cancelAnimationFrame(animationFrameRef.current);
-      animationFrameRef.current = null;
-      previousFrameTimeRef.current = null;
-      return;
-    }
-
-    const advance = (time: number) => {
-      const box = scrollRef.current;
-      if (!box) return;
-      const previous = previousFrameTimeRef.current ?? time;
-      const elapsed = Math.min(time - previous, 64);
-      previousFrameTimeRef.current = time;
-      box.scrollTop += (elapsed * prefs.autoScrollSpeed) / 1000;
-
-      if (
-        currentPageRef.current >= totalPages &&
-        box.scrollTop + box.clientHeight >= box.scrollHeight - 2
-      ) {
-        setAutoScrollActive(false);
-        return;
-      }
-      animationFrameRef.current = requestAnimationFrame(advance);
-    };
-
-    animationFrameRef.current = requestAnimationFrame(advance);
-    return () => {
-      if (animationFrameRef.current !== null) cancelAnimationFrame(animationFrameRef.current);
-      animationFrameRef.current = null;
-      previousFrameTimeRef.current = null;
-    };
-  }, [autoScrollActive, autoScrollTouchPaused, orientation, prefs.autoScrollSpeed, sheet, tafsirAyah, ayahChoice, totalPages]);
-
-  useEffect(() => {
-    if (orientation !== 'vertical') setAutoScrollActive(false);
-  }, [orientation]);
-
-  useEffect(() => {
-    if (sheet || tafsirAyah || ayahChoice) setAutoScrollActive(false);
-  }, [sheet, tafsirAyah, ayahChoice]);
-
   // A turned sheet opens at its head. The stack never joins in: there, scrolling is
   // the reading, and pulling it back to the top on every crossing would be a jump.
   useEffect(() => {
     if (orientation === 'horizontal') scrollRef.current?.scrollTo({ top: 0 });
   }, [currentPage, orientation]);
 
-  // Enlarging the type changes the height of every sheet, so the stack's scroll offset
-  // would land the reader on a different page after the reflow. Put them back on the page
-  // they were reading before the change.
+  // Zoom scales the whole sheet, so the stack's scroll offset would land the reader on a
+  // different page after the change. Put them back on the page they were reading.
   const previousZoomRef = useRef(prefs.zoom);
   useLayoutEffect(() => {
     if (previousZoomRef.current === prefs.zoom) return;
@@ -559,6 +540,7 @@ export function MushafReader({
     voiceHint,
     voiceWholeFile,
     currentFollowedAyah,
+    voicePlaying,
   } = useAyahVoice({
     ayahChoice,
     setAyahChoice,
@@ -583,6 +565,116 @@ export function MushafReader({
     },
     [resetVoice],
   );
+  useEffect(() => {
+    if (!ayahChoice) {
+      setAyahMark(null);
+      return;
+    }
+    let active = true;
+    void db.bookmarks.toArray().then(
+      (rows) => {
+        if (active) {
+          setAyahMark(
+            rows.find(
+              (row) => row.surahId === ayahChoice.surahId && row.ayahNumber === ayahChoice.ayahNumber,
+            ) ?? null,
+          );
+        }
+      },
+      () => {
+        if (active) setAyahMark(null);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [ayahChoice]);
+
+  useEffect(() => {
+    if (!ayahActionNotice) return;
+    const timer = window.setTimeout(() => setAyahActionNotice(null), 1800);
+    return () => window.clearTimeout(timer);
+  }, [ayahActionNotice]);
+
+  const ayahShareInput = useMemo(() => {
+    if (!ayahChoice) return null;
+    const surah = getSurah(ayahChoice.surahId);
+    const ayah = getAyah(ayahChoice.surahId, ayahChoice.ayahNumber);
+    if (!surah || !ayah) return null;
+    return {
+      surahId: ayah.surahId,
+      surahName: surah.name,
+      ayahNumber: ayah.ayahNumber,
+      ayahText: ayah.text,
+    };
+  }, [ayahChoice]);
+
+  const copyAyah = useCallback(async () => {
+    if (!ayahShareInput) return;
+    try {
+      await navigator.clipboard.writeText(composeSharePayload(ayahShareInput));
+      setAyahActionNotice('تم نسخ الآية');
+    } catch {
+      setAyahActionNotice('تعذر نسخ الآية');
+    }
+  }, [ayahShareInput]);
+
+  const shareAyah = useCallback(async () => {
+    if (!ayahShareInput) return;
+    const outcome = await shareTextOrCopy(composeSharePayload(ayahShareInput));
+    setAyahActionNotice(
+      outcome === 'cancelled'
+        ? null
+        : outcome === 'failed'
+          ? 'تعذرت المشاركة'
+          : outcome === 'copied'
+            ? 'تم نسخ الآية'
+            : 'تمت المشاركة',
+    );
+  }, [ayahShareInput]);
+
+  /**
+   * Saves the ayah under a colour. The colour is a field on the same bookmark the
+   * surah reader writes, so clearing it keeps the ayah saved — only the wash goes.
+   */
+  const setAyahColor = useCallback(
+    async (color: string | null) => {
+      if (!ayahChoice) return;
+      const { surahId, ayahNumber } = ayahChoice;
+      try {
+        const rows = await db.bookmarks.toArray();
+        const found = rows.find(
+          (row) => row.surahId === surahId && row.ayahNumber === ayahNumber,
+        );
+        const next: AyahBookmark = found
+          ? { ...found }
+          : { surahId, ayahNumber, createdAt: Date.now() };
+        if (color) next.color = color;
+        else delete next.color;
+        next.syncModifiedAt = Date.now();
+        await db.bookmarks.put(next);
+        setAyahMark(next);
+        setAyahActionNotice(
+          color
+            ? `تم حفظ الآية بلون ${getHighlightColor(color)?.labelAr ?? ''}`
+            : 'تمت إزالة اللون',
+        );
+        await onAyahMarkChange?.();
+      } catch (cause) {
+        console.error('تعذر حفظ لون الآية:', cause);
+        setAyahActionNotice('تعذر حفظ لون الآية');
+      }
+    },
+    [ayahChoice, onAyahMarkChange],
+  );
+
+  const voiceRateIndex = Math.max(
+    0,
+    VOICE_RATES.findIndex((rate) => Math.abs(rate - playbackRate) < 0.001),
+  );
+  const voiceReciterName =
+    AUDIO_RECITERS.find((reciter) => reciter.id === reciterId)?.name ?? 'قارئ';
+
   const handleWordPress = useCallback(
     async (
       surahId: number,
@@ -776,12 +868,6 @@ export function MushafReader({
     bookmarkWritesRef.current.set(page, write);
   }, []);
 
-  const changeAutoScrollSpeed = useCallback((speed: number) => {
-    updatePrefs({
-      autoScrollSpeed: clampNumber(speed, AUTO_SCROLL_MIN, AUTO_SCROLL_MAX, prefs.autoScrollSpeed),
-    });
-  }, [prefs.autoScrollSpeed, updatePrefs]);
-
   /** Step the open tafsir sheet to a neighbouring ayah, crossing surah and page breaks. */
   const stepTafsirAyah = useCallback(
     (delta: number) => {
@@ -834,19 +920,18 @@ export function MushafReader({
   // at a tablet size while the reader's saved size stays the size the reader asked for.
   const viewportStep = useViewportStep();
   const viewportWidth = useViewportWidth();
-  // The printed column must fit the sheet: the font size starts at the fitted size
-  // (largest that fits), so the 18em measure never reflows at rest. Zoom multiplies that
-  // size; when the larger measure would leave the sheet — which it does above 100% on a
-  // phone, where the fitted size already fills it — the page reflows inside the frame.
-  // The printed line breaks therefore stay exact for every zoom level that still fits.
+  // Fixed-page contract: the font is always the largest size the printed 18em measure
+  // can take on this sheet. The flow table broke every line against that exact measure,
+  // so nothing here may push the type past it — including zoom. Zoom scales the finished
+  // sheet instead, which keeps all fifteen printed lines on every viewport.
   const columnWidth = mushafTextColumnWidth(viewportWidth);
   const pageMeasureEm = COLUMN_EM + Math.max(0, prefs.wordSpacing) * MAX_LINE_WORD_GAPS;
-  const zoomCap = columnWidth / pageMeasureEm;
-  const fittedFontSize = Math.min(settings.fontSize * viewportStep, zoomCap);
-  const effectiveFontSize = Math.round(fittedFontSize * prefs.zoom * 100) / 100;
-  const reflow = effectiveFontSize * pageMeasureEm > columnWidth + 0.5;
-  const paper = prefs.paper;
-  const nightPaper = isDarkPaper(paper);
+  const printCap = columnWidth / pageMeasureEm;
+  const effectiveFontSize = Math.round(Math.min(settings.fontSize * viewportStep, printCap) * 100) / 100;
+  const bodyLineHeight = 1.9 + (prefs.lineSpacing - 1) * 0.55;
+  const pageZoomStyle = { zoom: prefs.zoom } as CSSProperties;
+  const paper = resolvePaper(prefs.paper, paperNow);
+  const nightPaper = paper === 'night';
   /** The ayah under discussion, held on the page while either of its sheets is open. */
   const activeReadingAyah = tafsirAyah ?? ayahChoice ?? selectedWord;
 
@@ -883,15 +968,6 @@ export function MushafReader({
       data-mode={nightPaper ? 'night' : 'day'}
       data-paper={paper}
       data-zoomed={prefs.zoom > 1 ? 'true' : 'false'}
-      onTouchStartCapture={() => {
-        if (autoScrollActive) setAutoScrollTouchPaused(true);
-      }}
-      onTouchEndCapture={(event) => {
-        if (event.touches.length === 0) setAutoScrollTouchPaused(false);
-      }}
-      onTouchCancelCapture={(event) => {
-        if (event.touches.length === 0) setAutoScrollTouchPaused(false);
-      }}
     >
       <MushafHeader
         onClose={onClose}
@@ -902,15 +978,23 @@ export function MushafReader({
         openJuzPicker={openJuzPicker}
         isBookmarked={isBookmarked}
         toggleBookmark={toggleBookmark}
-        paper={paper}
+        paperMode={prefs.paper}
+        displayPaper={paper}
         updatePrefs={updatePrefs}
         sheet={sheet}
         setSheet={setSheet} progressInfo={progressInfo}
       />
       {bookmarkError && (
-        <p className="mushaf-bookmark-error" role="alert">
-          {bookmarkError}
-        </p>
+        <div className="mushaf-bookmark-error" role="alert">
+          <span>{bookmarkError}</span>
+          <button
+            type="button"
+            onClick={() => setBookmarkLoadRetryKey((key) => key + 1)}
+            className="shrink-0 rounded-lg border border-current px-3 py-1.5 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current"
+          >
+            إعادة المحاولة
+          </button>
+        </div>
       )}
 
       {/* ── The page ───────────────────────────────────────────────────── */}
@@ -926,7 +1010,7 @@ export function MushafReader({
       >
         {orientation === 'vertical' ? (
           /* Sheets end to end: scrolling down is turning the page. */
-          <div className="mushaf-stack">
+          <div className="mushaf-stack" style={pageZoomStyle}>
             {leafPages.map((page) => (
               <MushafLeaf
                 key={page}
@@ -935,11 +1019,13 @@ export function MushafReader({
                 bookmarked={bookmarkedPages.has(page)}
                 fontSize={effectiveFontSize}
                 paper={paper}
-                lineHeight={1.9 + (prefs.lineSpacing - 1) * 0.55}
+                lineHeight={bodyLineHeight}
                 wordSpacing={prefs.wordSpacing}
-                 reflow={reflow}
                 wordMeaningsInstalled={wordMeaningsInstalled}
                 onAyahPress={handleAyahPress}
+                onAyahLongPress={handleAyahPress}
+                tajweed={prefs.tajweed}
+                showWordMeanings={prefs.showWordMeanings}
                 onWordPress={handleWordPress}
                 activeAyah={activeReadingAyah}
                 ayahHighlights={ayahHighlights}
@@ -951,6 +1037,7 @@ export function MushafReader({
             className="mushaf-turn mushaf-turn--column"
             data-dir={turnDir}
             key={currentPage}
+            style={pageZoomStyle}
           >
             <MushafPage
               page={currentPage}
@@ -958,11 +1045,13 @@ export function MushafReader({
               bookmarked={bookmarkedPages.has(currentPage)}
               fontSize={effectiveFontSize}
               paper={paper}
-              lineHeight={1.9 + (prefs.lineSpacing - 1) * 0.55}
+              lineHeight={bodyLineHeight}
               wordSpacing={prefs.wordSpacing}
-                 reflow={reflow}
               wordMeaningsInstalled={wordMeaningsInstalled}
               onAyahPress={handleAyahPress}
+              onAyahLongPress={handleAyahPress}
+              tajweed={prefs.tajweed}
+              showWordMeanings={prefs.showWordMeanings}
               onWordPress={handleWordPress}
               activeAyah={activeReadingAyah}
               ayahHighlights={ayahHighlights}
@@ -975,13 +1064,48 @@ export function MushafReader({
         />
       </div>
 
-      {orientation === 'vertical' && (
-        <MushafScrollControl
-          active={autoScrollActive}
-          speed={prefs.autoScrollSpeed}
-          onToggle={() => setAutoScrollActive((active) => !active)}
-          onSpeedChange={changeAutoScrollSpeed}
-        />
+      {/* A docked 56px strip directly above the dock, not a floating card over the
+          page. It is mounted only while the ayah voice is actually playing. */}
+      {voicePlaying && ayahChoice && (
+        <div className="mushaf-voice-mini" dir="rtl">
+          <div className="mushaf-voice-mini__card">
+            <div className="mushaf-voice-mini__text">
+              <span className="mushaf-voice-mini__title">
+                {getSurah(ayahChoice.surahId)?.name} · الآية {toArabicNumber(ayahChoice.ayahNumber)}
+              </span>
+              <span className="mushaf-voice-mini__meta">{voiceReciterName}</span>
+            </div>
+            <button
+              type="button"
+              className="mushaf-voice-mini__control"
+              onClick={() =>
+                handleVoiceRate(VOICE_RATES[(voiceRateIndex + 1) % VOICE_RATES.length])
+              }
+              aria-label={`تغيير سرعة التلاوة، الحالية ${VOICE_RATE_LABELS[voiceRateIndex]}`}
+              title="سرعة التلاوة"
+            >
+              {VOICE_RATE_LABELS[voiceRateIndex]}
+            </button>
+            <button
+              type="button"
+              className="mushaf-mini-play mushaf-voice-mini__play"
+              onClick={openVoice}
+              aria-label="إيقاف التلاوة مؤقتاً"
+              title="إيقاف مؤقت"
+            >
+              <Pause size={18} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="mushaf-voice-mini__control"
+              onClick={closeAyahChoice}
+              aria-label="إغلاق المشغل وإيقاف التلاوة"
+              title="إغلاق"
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
       )}
 
       <MushafDock
@@ -1022,6 +1146,7 @@ export function MushafReader({
         onClose={() => setSheet(null)}
         panelRef={sheetPanelRef}
         prefs={prefs}
+        resolvedPaper={paper}
         updatePrefs={updatePrefs}
         onOrientationChange={setOrientation}
       />
@@ -1055,6 +1180,14 @@ export function MushafReader({
         handleVoiceTime={handleVoiceTime}
         handleVoiceEnded={handleVoiceEnded}
         followedAyah={currentFollowedAyah}
+        actions={{
+          onCopy: () => void copyAyah(),
+          onShare: () => void shareAyah(),
+          highlightColor: ayahMark?.color ? (getHighlightColor(ayahMark.color)?.id ?? null) : null,
+          onSetHighlightColor: (color) => void setAyahColor(color),
+          onPlayFromHere: openVoice,
+        }}
+        actionNotice={ayahActionNotice}
       />
 
       {/* Rendered last so it stacks over the reader's own sheets. */}
@@ -1075,13 +1208,15 @@ interface MushafLeafProps {
   readingPosition: boolean;
   bookmarked: boolean;
   fontSize: number;
-  paper: MushafPaper;
+  paper: MushafResolvedPaper;
+  tajweed: boolean;
+  showWordMeanings: boolean;
   lineHeight: number;
   wordSpacing: number;
-  reflow?: boolean;
   /** Whether the meanings pack is on the device — decides what a pressed word can offer. */
   wordMeaningsInstalled: boolean;
   onAyahPress: (surahId: number, ayahNumber: number) => void;
+  onAyahLongPress?: (surahId: number, ayahNumber: number) => void;
   onWordPress: (
     surahId: number,
     ayahNumber: number,

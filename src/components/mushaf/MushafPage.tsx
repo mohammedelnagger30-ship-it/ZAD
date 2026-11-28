@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Bookmark } from 'lucide-react';
 import { getSurah, getJuzForPage, toArabicNumber } from '@/data/surahs';
 import { getHizbForPage, SAJDAH_AYAHS } from '@/data/mushafPages';
@@ -7,7 +7,8 @@ import { getSurahWords } from '@/data/mushafWords';
 import { highlightWash } from '@/utils/quran/ayahHighlights';
 import { getSurahWordMeanings } from '@/utils/quran/wordMeaningsService';
 import { loadBundledMeaningIndex, type WordMeaningIndex } from '@/utils/quran/wordMeaningIndex';
-import { isDarkPaper, MAX_LINE_WORD_GAPS, type MushafPaper } from '@/components/mushaf/readerConfig';
+import { isResolvedPaperDark, MAX_LINE_WORD_GAPS, type MushafResolvedPaper } from '@/components/mushaf/readerConfig';
+import { tajweedRuleForWord, type TajweedRule } from '@/utils/quran/tajweed';
 
 /** `${surahId}:${ayah}` for every ayah a printed mushaf sets the prostration sign after. */
 const SAJDAH_AYAHS_KEYS = new Set(SAJDAH_AYAHS.map(({ surahId, ayah }) => `${surahId}:${ayah}`));
@@ -19,13 +20,9 @@ interface PageAyah {
   text: string;
 }
 
-/**
- * One printable block of the page. At rest a text block is exactly one printed line; when
- * the reader has enlarged the type past the printed measure, consecutive lines of the same
- * surah merge into one block and the browser re-wraps it inside the sheet.
- */
+/** One printable block of the page: exactly one of its fifteen measured lines. */
 type PageRenderGroup =
-  | { kind: 'text'; lines: FlowLine[] }
+  | { kind: 'text'; line: FlowLine }
   | { kind: 'heading'; line: FlowLine }
   | { kind: 'basmala'; line: FlowLine };
 
@@ -34,6 +31,7 @@ interface MushafWordButtonProps {
   word: string;
   wordIndex: number;
   meaningWords: ReadonlyMap<string, ReadonlySet<number>>;
+  tajweedRule?: TajweedRule | null;
   onWordPress?: MushafPageProps['onWordPress'];
 }
 
@@ -45,19 +43,93 @@ interface MushafWordButtonProps {
  * unusual word is a glossary, and there are hundreds of such words on a page — the text
  * stops being readable at all. The mark says the meaning exists; the press opens it.
  */
-function MushafWordButton({ ayah, word, wordIndex, meaningWords, onWordPress }: MushafWordButtonProps) {
+function MushafWordButton({ ayah, word, wordIndex, meaningWords, tajweedRule, onWordPress }: MushafWordButtonProps) {
   const key = `${ayah.surahId}:${ayah.ayahNumber}`;
   const hasMeaning = meaningWords.get(key)?.has(wordIndex) ?? false;
   const action = hasMeaning ? 'اضغط لمعرفة معنى الكلمة' : 'اضغط لخيارات الآية';
   return (
     <button
       type="button"
-      className={`mushaf-word${hasMeaning ? ' mushaf-word--has-meaning' : ''}`}
+      /* Inline text, not a standalone control: the global 44px touch floor would
+         turn every word into a 44px box and break the printed line breaks. */
+      data-compact-target
+      className={`mushaf-word${hasMeaning ? ' mushaf-word--has-meaning' : ''}${
+        tajweedRule ? ` mushaf-word--tajweed-${tajweedRule}` : ''
+      }`}
       aria-label={`${action}: ${word} في سورة ${ayah.surahName}، الآية ${toArabicNumber(ayah.ayahNumber)}`}
       title={action}
       onClick={() => onWordPress?.(ayah.surahId, ayah.ayahNumber, word, wordIndex + 1, hasMeaning)}
     >
       {word}
+    </button>
+  );
+}
+
+/**
+ * The printed ayah marker. A tap asks the ayah for its actions; holding it does the
+ * same thing, because a finger on a phone has no right-click. The timer is cancelled
+ * on any movement so a scroll that starts on the mark stays a scroll.
+ */
+function AyahMarkButton({
+  surahId,
+  ayahNumber,
+  surahName,
+  onPress,
+  onLongPress,
+}: {
+  surahId: number;
+  ayahNumber: number;
+  surahName: string;
+  onPress?: (surahId: number, ayahNumber: number) => void;
+  onLongPress?: (surahId: number, ayahNumber: number) => void;
+}) {
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const heldRef = useRef(false);
+  const open = () => (onLongPress ?? onPress)?.(surahId, ayahNumber);
+  const cancel = () => {
+    if (timerRef.current !== null) clearTimeout(timerRef.current);
+    timerRef.current = null;
+  };
+  useEffect(() => cancel, []);
+  const start = () => {
+    heldRef.current = false;
+    cancel();
+    timerRef.current = setTimeout(() => {
+      heldRef.current = true;
+      timerRef.current = null;
+      open();
+    }, 500);
+  };
+  return (
+    <button
+      type="button"
+      /* The ornament is set into the line, not parked beside it. */
+      data-compact-target
+      className="mushaf-ayah-mark"
+      aria-label={`خيارات الآية ${toArabicNumber(ayahNumber)} من سورة ${surahName} — اضغط مطولاً للمزيد`}
+      onClick={() => {
+        cancel();
+        if (heldRef.current) {
+          heldRef.current = false;
+          return;
+        }
+        onPress?.(surahId, ayahNumber);
+      }}
+      onTouchStart={start}
+      onTouchEnd={cancel}
+      onTouchMove={cancel}
+      onTouchCancel={cancel}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        cancel();
+        heldRef.current = true;
+        open();
+      }}
+    >
+      <span className="mushaf-ayah-mark__glyph" aria-hidden="true">
+        {'\u06DD'}
+        {toArabicNumber(ayahNumber)}
+      </span>
     </button>
   );
 }
@@ -68,20 +140,25 @@ export interface MushafPageProps {
   bookmarked?: boolean;
   /** Resolved Quran font size in px; the reader's zoom is folded in before this point. */
   fontSize: number;
-  /** Which sheet to print on. Defaults to white. */
-  paper?: MushafPaper;
+  /** Which resolved sheet to print on. Defaults to ivory. */
+  paper?: MushafResolvedPaper;
   /**
-   * The legacy light/dark switch, kept for the callers that predate the paper
-   * picker. When `paper` is given it wins; otherwise night prints the black sheet.
+   * The legacy light/dark switch, kept for callers that predate the paper
+   * picker. When `paper` is given it wins; otherwise night prints the night sheet.
    */
   night?: boolean;
   /** Reader default: its spacing formula at 100%. */
   lineHeight?: number;
   letterSpacing?: number;
   wordSpacing?: number;
-  reflow?: boolean;
   wordMeaningsInstalled?: boolean;
+  /** Optional quiet tajweed colouring of recognisable word-level marks. */
+  tajweed?: boolean;
+  /** Whether words with a gloss get a thin dotted marker. The gloss itself is unchanged. */
+  showWordMeanings?: boolean;
   onAyahPress?: (surahId: number, ayahNumber: number) => void;
+  /** Holding the ayah mark opens the same actions as a tap, for touch readers. */
+  onAyahLongPress?: (surahId: number, ayahNumber: number) => void;
   /**
    * A word has been pressed. `hasMeaning` is the page's own answer — it comes from the
    * index that ships with the app, so the reader is told at once that this word was
@@ -147,9 +224,11 @@ export function MushafPage({
   lineHeight = 1.9,
   letterSpacing = 0,
   wordSpacing = 0,
-  reflow = false,
   wordMeaningsInstalled = false,
+  tajweed = false,
+  showWordMeanings = false,
   onAyahPress,
+  onAyahLongPress,
   onWordPress,
   activeAyah,
   ayahHighlights,
@@ -160,36 +239,14 @@ export function MushafPage({
   const lines = useMemo(() => getPageLines(page), [page]);
 
   /**
-   * At the printed size each flow line is its own paragraph, which is what keeps the
-   * printed breaks. Once zoom enlarges the type past the sheet's measure, those lines
-   * would run outside the frame, so consecutive lines of one surah become one paragraph
-   * and the browser re-wraps them inside the page's own column.
+   * Fixed-page contract: every measured line stays its own paragraph. Nothing merges,
+   * re-wraps or balances it — the flow table decided the breaks once, against this exact
+   * font and measure, and the reader only scales the finished sheet.
    */
-  const renderGroups = useMemo(() => {
-    const groups: PageRenderGroup[] = [];
-    for (let i = 0; i < lines.length; i += 1) {
-      const line = lines[i];
-      if (line.kind === 'heading' || line.kind === 'basmala') {
-        groups.push({ kind: line.kind, line });
-        continue;
-      }
-      const textLines = [line];
-      if (reflow) {
-        let next = i + 1;
-        while (
-          next < lines.length &&
-          lines[next].kind === 'text' &&
-          lines[next].surahId === line.surahId
-        ) {
-          textLines.push(lines[next]);
-          next += 1;
-        }
-        i = next - 1;
-      }
-      groups.push({ kind: 'text', lines: textLines });
-    }
-    return groups;
-  }, [lines, reflow]);
+  const renderGroups = useMemo<PageRenderGroup[]>(
+    () => lines.map((line) => ({ kind: line.kind, line } as PageRenderGroup)),
+    [lines],
+  );
 
   const surahIds = useMemo(
     () => [...new Set(lines.map((line) => line.surahId))],
@@ -315,9 +372,11 @@ export function MushafPage({
     '--word-extra': `${Math.max(0, wordSpacing) * MAX_LINE_WORD_GAPS}em`,
   } as CSSProperties;
 
-  const resolvedPaper: MushafPaper = paper ?? (night ? 'black' : 'white');
+  const resolvedPaper: MushafResolvedPaper = paper ?? (night ? 'night' : 'ivory');
   const paperClass = ` mushaf-page--${resolvedPaper}${
-    isDarkPaper(resolvedPaper) ? ' mushaf-page--night' : ''
+    isResolvedPaperDark(resolvedPaper) ? ' mushaf-page--night' : ''
+  }${tajweed ? ' mushaf-page--tajweed' : ''}${
+    showWordMeanings ? ' mushaf-page--show-meanings' : ''
   }`;
 
   return (
@@ -375,34 +434,29 @@ export function MushafPage({
           );
         }
 
-        const line = group.lines[0];
+        const line = group.line;
         const surah = getSurah(line.surahId);
         const surahName = surah?.name ?? '';
         const surahWords = getSurahWords(line.surahId);
         const indexes = wordIndexBySurah.get(line.surahId);
-        const lastLine = group.lines[group.lines.length - 1];
-        const endsSurah = lastLine.from + lastLine.count >= surahWords.length;
+        const endsSurah = line.from + line.count >= surahWords.length;
 
         // Consecutive words of the same ayah are drawn as one run so the highlight wash
         // covers the spaces between them, the way the old whole-ayah span did.
         const runs: { ayah: number; items: { text: string; globalIndex: number; endsAyah: boolean }[] }[] = [];
-        for (const textLine of group.lines) {
-          for (let i = 0; i < textLine.count; i++) {
-            const globalIndex = textLine.from + i;
-            const word = surahWords[globalIndex];
-            if (!word) continue;
-            const last = runs[runs.length - 1];
-            const item = { text: word.text, globalIndex, endsAyah: word.endsAyah };
-            if (last && last.ayah === word.ayah) last.items.push(item);
-            else runs.push({ ayah: word.ayah, items: [item] });
-          }
+        for (let i = 0; i < line.count; i++) {
+          const globalIndex = line.from + i;
+          const word = surahWords[globalIndex];
+          if (!word) continue;
+          const last = runs[runs.length - 1];
+          const item = { text: word.text, globalIndex, endsAyah: word.endsAyah };
+          if (last && last.ayah === word.ayah) last.items.push(item);
+          else runs.push({ ayah: word.ayah, items: [item] });
         }
 
         return (
           <p
-            className={`mushaf-line${reflow ? ' mushaf-line--flow' : ''}${
-              endsSurah ? ' mushaf-line--surah-end' : ''
-            }`}
+            className={`mushaf-line${endsSurah ? ' mushaf-line--surah-end' : ''}`}
             key={`text-${groupIndex}`}
           >
             {runs.map((run, runIndex) => {
@@ -435,21 +489,18 @@ export function MushafPage({
                           word={text}
                           wordIndex={wordIndex}
                           meaningWords={meaningWords}
+                          tajweedRule={tajweed ? tajweedRuleForWord(text) : null}
                           onWordPress={onWordPress}
                         />
                         {endsAyah && run.ayah > 0 && (
                           <>
-                            <button
-                              type="button"
-                              className="mushaf-ayah-mark"
-                              aria-label={`خيارات الآية ${toArabicNumber(run.ayah)} من سورة ${surahName}`}
-                              onClick={() => onAyahPress?.(line.surahId, run.ayah)}
-                            >
-                              <span className="mushaf-ayah-mark__glyph" aria-hidden="true">
-                                {'\u06DD'}
-                                {toArabicNumber(run.ayah)}
-                              </span>
-                            </button>
+                            <AyahMarkButton
+                              surahId={line.surahId}
+                              ayahNumber={run.ayah}
+                              surahName={surahName}
+                              onPress={onAyahPress}
+                              onLongPress={onAyahLongPress}
+                            />
                             {SAJDAH_AYAHS_KEYS.has(`${line.surahId}:${run.ayah}`) && (
                               <span className="mushaf-sajdah" role="img" aria-label="آية السجدة">
                                 غ©

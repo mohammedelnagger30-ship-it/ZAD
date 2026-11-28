@@ -1,9 +1,10 @@
-import type { ReactNode, RefObject } from 'react';
-import { BookOpen, Volume2 } from 'lucide-react';
+import { useEffect, useState, type ReactNode, type RefObject } from 'react';
+import { BookOpen, Copy, Play, Share2 } from 'lucide-react';
 import { Sheet } from '@/components/mushaf/Sheet';
 import { getSurah, toArabicNumber } from '@/data/surahs';
 import { type VoiceScope } from '@/components/mushaf/readerConfig';
 import { AyahVoicePanel } from '@/components/mushaf/AyahVoicePanel';
+import { HIGHLIGHT_COLORS } from '@/utils/quran/ayahHighlights';
 
 interface AyahVoiceSheetProps {
   ayahChoice: { surahId: number; ayahNumber: number } | null;
@@ -35,6 +36,17 @@ interface AyahVoiceSheetProps {
   handleVoiceEnded: () => void;
   /** Currently followed ayah (null when not following). */
   followedAyah: { surahId: number; ayahNumber: number } | null;
+  /** The full long-press menu; the two-button sheet is kept for the surah reader. */
+  actions?: {
+    onCopy: () => void;
+    onShare: () => void;
+    /** The colour already saved on this ayah, if any. */
+    highlightColor: string | null;
+    /** Saves the ayah under a colour; `null` clears the colour but keeps the ayah. */
+    onSetHighlightColor: (color: string | null) => void;
+    onPlayFromHere: () => void;
+  };
+  actionNotice?: string | null;
   /**
    * Anything else this screen keeps with an ayah, drawn under the recitation.
    *
@@ -76,8 +88,18 @@ export function AyahVoiceSheet({
   handleVoiceTime,
   handleVoiceEnded,
   followedAyah,
+  actions,
+  actionNotice,
   extra,
 }: AyahVoiceSheetProps) {
+  const [shareMenuOpen, setShareMenuOpen] = useState(false);
+
+  // The menu belongs to the ayah in the sheet. A new ayah keeps the window open,
+  // so the old choice's menu must not follow it into the next one.
+  useEffect(() => {
+    setShareMenuOpen(false);
+  }, [ayahChoice]);
+
   return (
     <>
       {/* ── The pressed ayah: what it is needed for ───────────────────────── */}
@@ -88,16 +110,100 @@ export function AyahVoiceSheet({
           onClose={closeAyahChoice}
           panelRef={ayahPanelRef}
         >
-          <div className="mushaf-seg">
-            <button className="mushaf-seg__item" onClick={() => setTafsirAyah(ayahChoice)}>
-              <BookOpen size={18} aria-hidden="true" />
-              <span>التفسير</span>
-            </button>
-            <button className="mushaf-seg__item" aria-pressed={voiceEngaged} onClick={openVoice}>
-              <Volume2 size={18} aria-hidden="true" />
-              <span>التلاوة</span>
-            </button>
-          </div>
+          {actions ? (
+            <>
+              <div className="mushaf-ayah-actions">
+                <button
+                  className="mushaf-ayah-actions__button"
+                  onClick={() => setShareMenuOpen((open) => !open)}
+                  aria-expanded={shareMenuOpen}
+                  aria-label="خيارات مشاركة الآية"
+                >
+                  <Share2 size={18} aria-hidden="true" />
+                  <span>مشاركة</span>
+                </button>
+                <button className="mushaf-ayah-actions__button" onClick={() => setTafsirAyah(ayahChoice)} aria-label="تفسير الآية">
+                  <BookOpen size={18} aria-hidden="true" />
+                  <span>تفسير</span>
+                </button>
+                <button className="mushaf-ayah-actions__button" onClick={actions.onPlayFromHere} aria-label="تشغيل التلاوة من هذه الآية">
+                  <Play size={18} aria-hidden="true" />
+                  <span>تشغيل من هنا</span>
+                </button>
+              </div>
+
+              {shareMenuOpen && (
+                <div className="mushaf-ayah-share-menu" role="group" aria-label="خيارات مشاركة الآية">
+                  <button
+                    type="button"
+                    className="mushaf-ayah-share-menu__item"
+                    onClick={() => {
+                      setShareMenuOpen(false);
+                      actions.onShare();
+                    }}
+                  >
+                    <Share2 size={16} aria-hidden="true" />
+                    <span>مشاركة مع التطبيقات</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="mushaf-ayah-share-menu__item"
+                    onClick={() => {
+                      setShareMenuOpen(false);
+                      actions.onCopy();
+                    }}
+                  >
+                    <Copy size={16} aria-hidden="true" />
+                    <span>نسخ الآية</span>
+                  </button>
+                </div>
+              )}
+
+              {/* The mark used to be a plain bookmark toggle. A colour is the mark now:
+                  pressing a swatch saves the ayah under that wash, and pressing the
+                  same swatch again — or «بلا لون» — clears only the wash. */}
+              <div className="mushaf-highlight-picker">
+                <p className="mushaf-highlight-picker__label">لون حفظ الآية</p>
+                <div className="mushaf-highlight-picker__colors" role="group" aria-label="لون حفظ الآية">
+                  {HIGHLIGHT_COLORS.map((color) => {
+                    const active = actions.highlightColor === color.id;
+                    return (
+                      <button
+                        key={color.id}
+                        type="button"
+                        className="mushaf-highlight-picker__swatch"
+                        style={{ background: color.swatch }}
+                        aria-pressed={active}
+                        aria-label={`حفظ الآية بلون ${color.labelAr}`}
+                        title={color.labelAr}
+                        onClick={() => actions.onSetHighlightColor(active ? null : color.id)}
+                      />
+                    );
+                  })}
+                  <button
+                    type="button"
+                    className="mushaf-highlight-picker__clear"
+                    aria-pressed={!actions.highlightColor}
+                    onClick={() => actions.onSetHighlightColor(null)}
+                  >
+                    بلا لون
+                  </button>
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="mushaf-seg">
+              <button className="mushaf-seg__item" onClick={() => setTafsirAyah(ayahChoice)}>
+                <BookOpen size={18} aria-hidden="true" />
+                <span>التفسير</span>
+              </button>
+              <button className="mushaf-seg__item" aria-pressed={voiceEngaged} onClick={openVoice}>
+                <Play size={18} aria-hidden="true" />
+                <span>التلاوة</span>
+              </button>
+            </div>
+          )}
+          {actionNotice && <p className="mushaf-action-notice" role="status">{actionNotice}</p>}
           {!voiceEngaged && <p className="mushaf-hint">{voiceHint}</p>}
 
           {voiceEngaged && (

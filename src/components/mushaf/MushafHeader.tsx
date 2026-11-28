@@ -3,6 +3,8 @@ import { toArabicNumber } from '@/data/surahs';
 import {
   PAPERS,
   type MushafPrefs,
+  type MushafPaper,
+  type MushafResolvedPaper,
   type SheetName,
 } from '@/components/mushaf/readerConfig';
 
@@ -15,7 +17,8 @@ interface MushafHeaderProps {
   openJuzPicker: () => void;
   isBookmarked: boolean;
   toggleBookmark: (page: number) => void;
-  paper: MushafPrefs['paper'];
+  paperMode: MushafPaper;
+  displayPaper: MushafResolvedPaper;
   updatePrefs: (patch: Partial<MushafPrefs>) => void;
   sheet: SheetName | null;
   setSheet: (sheet: SheetName | null) => void;
@@ -32,14 +35,15 @@ export function MushafHeader({
   openJuzPicker,
   isBookmarked,
   toggleBookmark,
-  paper,
+  paperMode,
+  displayPaper,
   updatePrefs,
   sheet,
   setSheet,
 }: MushafHeaderProps) {
   const paperIndex = Math.max(
     0,
-    PAPERS.findIndex((candidate) => candidate.id === paper),
+    PAPERS.findIndex((candidate) => candidate.id === paperMode),
   );
   const currentPaper = PAPERS[paperIndex];
   const nextPaper = PAPERS[(paperIndex + 1) % PAPERS.length];
@@ -87,7 +91,7 @@ export function MushafHeader({
             aria-label={`تغيير لون الورق — الحالي ${currentPaper.label}`}
             title={`الورق: ${currentPaper.label}. اضغط للتبديل إلى ${nextPaper.label}`}
           >
-            <span className={`mushaf-paper-dot mushaf-paper-dot--${currentPaper.id}`} aria-hidden="true" />
+            <span className={`mushaf-paper-dot mushaf-paper-dot--${displayPaper}`} aria-hidden="true" />
           </button>
           <button
             className="mushaf-iconbtn"

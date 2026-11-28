@@ -160,7 +160,7 @@ export function TafsirBottomSheet({ surahId, ayahNumber, onClose, onNavigateAyah
               disabled={state.status !== 'ready'}
               title="نسخ"
               aria-label="نسخ التفسير"
-              className="w-11 h-11 rounded-lg bg-primary-50 dark:bg-primary-800 flex items-center justify-center text-primary-600 dark:text-primary-300 disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-primary-500"
+              className="app-copy-action disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
             >
               <Copy size={16} />
             </button>
@@ -169,7 +169,7 @@ export function TafsirBottomSheet({ surahId, ayahNumber, onClose, onNavigateAyah
               disabled={state.status !== 'ready'}
               title="مشاركة"
               aria-label="مشاركة التفسير"
-              className="w-11 h-11 rounded-lg bg-primary-50 dark:bg-primary-800 flex items-center justify-center text-primary-600 dark:text-primary-300 disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-primary-500"
+              className="app-share-action disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
             >
               <Share2 size={16} />
             </button>
@@ -268,7 +268,7 @@ export function TafsirBottomSheet({ surahId, ayahNumber, onClose, onNavigateAyah
                   style={{ width: `${state.percent}%` }}
                 />
               </div>
-              <p className="text-xs text-gray-500 dark:text-gray-400">{state.percent}%</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">{toArabicNumber(state.percent)}٪</p>
             </div>
           )}
 

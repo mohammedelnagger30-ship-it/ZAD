@@ -23,24 +23,42 @@ export interface HighlightColor {
   swatch: string;
 }
 
-/** The five washes the reader offers, in the order they are shown. */
+/** The four washes the reader offers, in the order they are shown. */
 export const HIGHLIGHT_COLORS: HighlightColor[] = [
-  { id: 'gold', labelAr: 'ذهبي', swatch: '#cfa95c' },
-  { id: 'green', labelAr: 'أخضر', swatch: '#34a873' },
-  { id: 'blue', labelAr: 'أزرق', swatch: '#3b82f6' },
-  { id: 'rose', labelAr: 'وردي', swatch: '#f43f5e' },
-  { id: 'violet', labelAr: 'بنفسجي', swatch: '#8b5cf6' },
+  { id: 'green', labelAr: 'أخضر', swatch: '#2E7D32' },
+  { id: 'red', labelAr: 'أحمر', swatch: '#C62828' },
+  { id: 'yellow', labelAr: 'أصفر', swatch: '#F9A825' },
+  { id: 'blue', labelAr: 'أزرق', swatch: '#1565C0' },
 ];
+
+/**
+ * Ids from the old gold-tinted palette. A bookmark stores an id, not a CSS value,
+ * so an ayah saved before this palette change must still paint instead of losing
+ * its colour on upgrade.
+ */
+const LEGACY_COLOR_IDS: Record<string, string> = {
+  gold: 'yellow',
+  rose: 'yellow',
+  violet: 'blue',
+};
+
+/** Resolves a stored id (including an old one) to the id this build paints. */
+export function resolveHighlightColorId(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  if (HIGHLIGHT_COLORS.some((c) => c.id === value)) return value;
+  const legacy = LEGACY_COLOR_IDS[value];
+  return legacy && HIGHLIGHT_COLORS.some((c) => c.id === legacy) ? legacy : undefined;
+}
 
 /** True when `value` names a colour this build knows how to paint. */
 export function isHighlightColor(value: unknown): value is string {
-  return typeof value === 'string' && HIGHLIGHT_COLORS.some((c) => c.id === value);
+  return resolveHighlightColorId(value) !== undefined;
 }
 
 /** The palette entry an id names, or `undefined` for an unknown/absent id. */
 export function getHighlightColor(colorId: string | undefined): HighlightColor | undefined {
-  if (!colorId) return undefined;
-  return HIGHLIGHT_COLORS.find((c) => c.id === colorId);
+  const id = resolveHighlightColorId(colorId);
+  return id ? HIGHLIGHT_COLORS.find((c) => c.id === id) : undefined;
 }
 
 /**
@@ -48,6 +66,6 @@ export function getHighlightColor(colorId: string | undefined): HighlightColor |
  * (valid) highlight — the caller then falls back to the default bookmark wash.
  */
 export function highlightWash(colorId: string | undefined): string | undefined {
-  if (!isHighlightColor(colorId)) return undefined;
-  return `var(--hl-${colorId})`;
+  const id = resolveHighlightColorId(colorId);
+  return id ? `var(--hl-${id})` : undefined;
 }

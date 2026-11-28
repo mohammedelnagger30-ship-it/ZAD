@@ -13,17 +13,16 @@ import { toArabicNumber, TOTAL_QURAN_PAGES, type SurahMeta } from '@/data/surahs
  */
 export function SurahListItem({ surah, onOpen }: { surah: SurahMeta; onOpen: () => void }) {
   return (
-    <Card className="p-4! transition-all duration-300 hover:-translate-y-1 hover:border-primary-400 hover:shadow-xl sm:p-5! group">
+    <Card className="card-enter p-4! transition-all duration-300 hover:-translate-y-1 hover:border-[var(--primary)] hover:shadow-xl sm:p-5! group">
       <button
         onClick={onOpen}
         title={`حفظ — ${surah.name}`}
         className="flex w-full min-w-0 items-center gap-4 rounded-2xl text-right outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500 dark:focus-visible:ring-gold-400 transition-colors hover:bg-primary-50/50 dark:hover:bg-primary-900/30 -mx-2 px-2 py-2"
       >
         <div className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border-2 border-primary-200 bg-linear-to-br from-primary-50 to-primary-100 shadow-md dark:border-primary-700 dark:from-primary-800/80 dark:to-primary-900 group-hover:scale-110 transition-transform">
-          <span className="text-lg font-bold text-primary-700 dark:text-gold-400">
+          <span className="surah-number text-lg font-bold text-primary-700 dark:text-gold-400">
             {toArabicNumber(surah.id)}
           </span>
-          <div className="absolute -bottom-1 -right-1 h-2.5 w-2.5 rounded-full bg-gold-400 shadow-xs" />
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 mb-1">
@@ -35,16 +34,10 @@ export function SurahListItem({ surah, onOpen }: { surah: SurahMeta; onOpen: () 
           <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
             {surah.nameLatin}
           </p>
-          <div className="mt-1.5 flex items-center gap-2 text-xs text-gray-400 dark:text-gray-500">
-            <span className="flex items-center gap-1">
-              <span className="h-1.5 w-1.5 rounded-full bg-primary-400" />
-              {toArabicNumber(surah.ayahCount)} آية
-            </span>
-            <span className="text-primary-300">·</span>
-            <span className="flex items-center gap-1">
-              <span className="h-1.5 w-1.5 rounded-full bg-gold-400" />
-              صفحة {toArabicNumber(surah.pageStart)}
-            </span>
+          <div className="mt-1.5 flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+            <span>{toArabicNumber(surah.ayahCount)} آية</span>
+            <span aria-hidden="true">·</span>
+            <span>صفحة {toArabicNumber(surah.pageStart)}</span>
           </div>
         </div>
       </button>

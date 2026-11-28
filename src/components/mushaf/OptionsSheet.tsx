@@ -4,11 +4,12 @@ import {
   PAPERS,
   ORIENTATIONS,
   DEFAULT_PREFS,
-  isDarkPaper,
   type MushafPrefs,
+  type MushafResolvedPaper,
   type Orientation,
 } from '@/components/mushaf/readerConfig';
 import { toArabicNumber } from '@/data/surahs';
+import { ToggleRow } from '@/components/ui';
 
 /**
  * How the mushaf is read: which way the sheets turn, which of the four papers it
@@ -23,11 +24,12 @@ export interface OptionsSheetProps {
   onClose: () => void;
   panelRef: RefObject<HTMLDivElement>;
   prefs: MushafPrefs;
+  resolvedPaper: MushafResolvedPaper;
   updatePrefs: (patch: Partial<MushafPrefs>) => void;
   onOrientationChange: (next: Orientation) => void;
 }
 
-export function OptionsSheet({ open, onClose, panelRef, prefs, updatePrefs, onOrientationChange }: OptionsSheetProps) {
+export function OptionsSheet({ open, onClose, panelRef, prefs, resolvedPaper, updatePrefs, onOrientationChange }: OptionsSheetProps) {
   const activeOrientation = ORIENTATIONS.find((o) => o.id === prefs.orientation) ?? ORIENTATIONS[0];
   const activePaper = PAPERS.find((p) => p.id === prefs.paper) ?? PAPERS[0];
 
@@ -37,7 +39,7 @@ export function OptionsSheet({ open, onClose, panelRef, prefs, updatePrefs, onOr
       title="خيارات القراءة"
       onClose={onClose}
       panelRef={panelRef}
-      darkSurface={isDarkPaper(prefs.paper)}
+      darkSurface={resolvedPaper === 'night'}
     >
       <section className="mushaf-section">
         <p className="mushaf-section__title">التنقّل</p>
@@ -81,11 +83,23 @@ export function OptionsSheet({ open, onClose, panelRef, prefs, updatePrefs, onOr
 
       <section className="mushaf-section">
         <p className="mushaf-section__title">القراءة</p>
+        <ToggleRow
+          label="تلوين أحكام التجويد"
+          description="إبراز هادئ لأحكام التجويد في نص المصحف"
+          value={prefs.tajweed}
+          onChange={(value) => updatePrefs({ tajweed: value })}
+        />
+        <ToggleRow
+          label="إظهار الكلمات ذات المعنى"
+          description="تسطير نقطي رفيع باللون الثانوي للكلمات التي لها معنى"
+          value={prefs.showWordMeanings}
+          onChange={(value) => updatePrefs({ showWordMeanings: value })}
+        />
         <div className="mushaf-fields">
           <label className="mushaf-field">
             <span className="mushaf-field__label">
               تباعد السطور
-              <span className="mushaf-field__value">{toArabicNumber(Math.round(prefs.lineSpacing * 100))}%</span>
+              <span className="mushaf-field__value">{toArabicNumber(Math.round(prefs.lineSpacing * 100))}٪</span>
             </span>
             <input
               className="mushaf-range"
@@ -101,7 +115,7 @@ export function OptionsSheet({ open, onClose, panelRef, prefs, updatePrefs, onOr
           <label className="mushaf-field">
             <span className="mushaf-field__label">
               مسافة الكلمات
-              <span className="mushaf-field__value">{toArabicNumber(Math.round(100 + prefs.wordSpacing * 200))}%</span>
+              <span className="mushaf-field__value">{toArabicNumber(Math.round(100 + prefs.wordSpacing * 200))}٪</span>
             </span>
             <input
               className="mushaf-range"

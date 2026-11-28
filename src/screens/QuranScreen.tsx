@@ -17,6 +17,7 @@ import { JuzGrid } from '@/components/quran/JuzGrid';
 import { ReaderHeader } from '@/components/quran/ReaderHeader';
 import { HifzControls } from '@/components/quran/HifzControls';
 import { HifzTestModal } from '@/components/quran/HifzTestModal';
+import { Skeleton } from '@/components/ui';
 import { ReaderAyahMarks } from '@/components/quran/ReaderAyahMarks';
 import { ReaderNavigation } from '@/components/quran/ReaderNavigation';
 import { AyahVoiceSheet } from '@/components/mushaf/AyahVoiceSheet';
@@ -146,6 +147,9 @@ export function QuranScreen({ settings, params }: QuranScreenProps) {
   }, [savedState]);
 
   const [browseMode, setBrowseMode] = useState<BrowseMode>('surah');
+  // The surah table is bundled, but a frame of skeleton gives the list a visible
+  // arrival instead of one instant swap. No setting, no schema: it is only paint.
+  const [listLoading, setListLoading] = useState(true);
   const [revelationFilter, setRevelationFilter] = useState<RevelationFilter>('all');
   const [viewMode, setViewMode] = useState<ViewMode>(savedState?.viewMode ?? 'list');
   const [searchQuery, setSearchQuery] = useState('');
@@ -599,6 +603,12 @@ export function QuranScreen({ settings, params }: QuranScreenProps) {
   const [surahMeanings, setSurahMeanings] = useState<Map<number, Set<number>>>(new Map());
 
   useEffect(() => {
+    setListLoading(true);
+    const timer = window.setTimeout(() => setListLoading(false), 350);
+    return () => window.clearTimeout(timer);
+  }, [browseMode]);
+
+  useEffect(() => {
     let cancelled = false;
     void loadBundledMeaningIndex().then((index) => {
       if (!cancelled) setBundledIndex(index);
@@ -672,33 +682,31 @@ export function QuranScreen({ settings, params }: QuranScreenProps) {
     return (
       <div className="space-y-6 pb-6">
         {/* Enhanced Hero Section */}
-        <section className="app-brand-panel relative isolate overflow-hidden rounded-[2rem] bg-linear-to-br from-primary-600 via-primary-700 to-primary-900 px-6 py-6 text-white shadow-2xl sm:px-8 sm:py-8">
-          {/* Decorative patterns */}
-          <div className="pointer-events-none absolute -right-20 -top-20 -z-10 h-64 w-64 rounded-full border-4 border-white/5" />
-          <div className="pointer-events-none absolute -right-10 top-10 -z-10 h-40 w-40 rounded-full border-4 border-white/5" />
-          <div className="pointer-events-none absolute right-1/3 bottom-0 -z-10 h-48 w-48 rounded-full border-4 border-white/5 opacity-50" />
-          <BookOpen className="pointer-events-none absolute -right-8 bottom-0 -z-10 h-40 w-40 rotate-12 text-white/[0.05] sm:right-10 sm:h-52 sm:w-52" />
+        <section className="app-brand-panel relative isolate overflow-hidden rounded-[2rem] bg-linear-to-br from-primary-600 via-primary-700 to-primary-900 px-5 py-6 text-white shadow-2xl md:px-8 md:py-8">
+          {/* One quiet tessellation at 6% — the same veil as home and prayer. */}
+          <div className="qura-hero-pattern" aria-hidden="true" />
 
-          <div className="relative flex items-start justify-between gap-6">
-            <div className="flex-1">
+          <div className="relative flex flex-col gap-4 md:flex-row md:items-start md:justify-between md:gap-6">
+            <div className="flex-1 min-w-0">
               <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 backdrop-blur-xs">
                 <span className="h-2 w-2 rounded-full bg-gold-400 animate-pulse" />
                 <p className="text-xs font-semibold tracking-wide text-white/90">نور وهدى للقلوب</p>
               </div>
-              <h1 className="text-3xl font-bold leading-tight sm:text-4xl lg:text-5xl bg-linear-to-r from-white to-white/80 bg-clip-text">
+              <h1 className="qura-hero-title bg-linear-to-r from-white to-white/80 bg-clip-text font-bold">
                 القرآن الكريم
               </h1>
-              <p className="mt-3 max-w-md text-base leading-relaxed text-white/80 sm:text-lg">
+              <p className="qura-hero-copy mt-3 max-w-md text-white/80">
                 اقرأ، واستمع، وتتبع تلاوتك مع كتاب الله العزيز
               </p>
             </div>
-            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-3xl border-2 border-white/20 bg-white/15 shadow-2xl backdrop-blur-md sm:h-20 sm:w-20">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-3xl border-2 border-white/20 bg-white/15 shadow-2xl backdrop-blur-md md:h-20 md:w-20">
               <BookOpen size={36} strokeWidth={1.5} />
             </div>
           </div>
 
-          {/* Quick Stats & Actions */}
-          <div className="relative mt-6 flex flex-wrap items-center gap-3">
+          {/* The CTA leads; the three counts stack directly under it on a phone so
+              they never crowd the title or wrap into an orphan. */}
+          <div className="relative mt-6 flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center">
             <button
               onClick={() => {
                 // Land on the pinned spot — not on wherever a jump from
@@ -710,23 +718,23 @@ export function QuranScreen({ settings, params }: QuranScreenProps) {
                 }
                 setViewMode('mushaf');
               }}
-              className="group inline-flex min-h-12 items-center gap-2.5 rounded-2xl bg-white px-5 py-3 text-base font-bold text-primary-800 shadow-lg transition-all hover:scale-105 hover:bg-primary-50 hover:shadow-xl focus-visible:outline-hidden focus-visible:ring-4 focus-visible:ring-white/50"
+              className="group inline-flex min-h-12 items-center justify-center gap-2.5 rounded-2xl bg-white px-5 py-3 text-base font-bold text-primary-800 shadow-lg transition-all hover:scale-105 hover:bg-primary-50 hover:shadow-xl focus-visible:outline-hidden focus-visible:ring-4 focus-visible:ring-white/50"
             >
               <BookText size={20} className="group-hover:scale-110 transition-transform" />
               {resumePage !== null
                 ? `متابعة من موضعك · الصفحة ${toArabicNumber(resumePage)}`
                 : 'افتح المصحف'}
             </button>
-            <div className="flex items-center gap-2">
-              <div className="rounded-2xl border border-white/20 bg-white/10 px-4 py-2.5 backdrop-blur-xs">
+            <div className="grid grid-cols-3 gap-2 sm:flex sm:items-center">
+              <div className="rounded-2xl border border-white/20 bg-white/10 px-3 py-2.5 text-center backdrop-blur-xs sm:px-4">
                 <p className="text-xs text-white/70">السور</p>
                 <p className="text-lg font-bold">{toArabicNumber(SURAHS.length)}</p>
               </div>
-              <div className="rounded-2xl border border-white/20 bg-white/10 px-4 py-2.5 backdrop-blur-xs">
+              <div className="rounded-2xl border border-white/20 bg-white/10 px-3 py-2.5 text-center backdrop-blur-xs sm:px-4">
                 <p className="text-xs text-white/70">الأجزاء</p>
                 <p className="text-lg font-bold">{toArabicNumber(JUZ_INFO.length)}</p>
               </div>
-              <div className="rounded-2xl border border-white/20 bg-white/10 px-4 py-2.5 backdrop-blur-xs">
+              <div className="rounded-2xl border border-white/20 bg-white/10 px-3 py-2.5 text-center backdrop-blur-xs sm:px-4">
                 <p className="text-xs text-white/70">الصفحات</p>
                 <p className="text-lg font-bold">{toArabicNumber(TOTAL_QURAN_PAGES)}</p>
               </div>
@@ -742,8 +750,8 @@ export function QuranScreen({ settings, params }: QuranScreenProps) {
           <div className="grid grid-cols-4 gap-1.5">
             {([
               { mode: 'surah' as const, label: 'السور', icon: BookOpen, desc: 'تصفح جميع السور' },
-              { mode: 'juz' as const, label: 'الأجزاء', icon: Layers, desc: 'تقسيم 30 جزء' },
-              { mode: 'page' as const, label: 'الصفحات', icon: BookText, desc: `${TOTAL_QURAN_PAGES} صفحة` },
+              { mode: 'juz' as const, label: 'الأجزاء', icon: Layers, desc: 'تقسيم ٣٠ جزء' },
+              { mode: 'page' as const, label: 'الصفحات', icon: BookText, desc: `${toArabicNumber(TOTAL_QURAN_PAGES)} صفحة` },
               { mode: 'ayah' as const, label: 'الآيات', icon: Search, desc: 'ابحث في النص' },
             ]).map((tab) => (
               <button
@@ -758,10 +766,7 @@ export function QuranScreen({ settings, params }: QuranScreenProps) {
               >
                 <tab.icon size={20} strokeWidth={2} className={`transition-transform ${browseMode === tab.mode ? 'scale-110' : 'group-hover:scale-110'}`} />
                 <span className="text-sm font-bold">{tab.label}</span>
-                <span className="hidden text-[0.625rem] opacity-70 sm:block">{tab.desc}</span>
-                {browseMode === tab.mode && (
-                  <div className="absolute bottom-1.5 h-1 w-8 rounded-full bg-white/50" />
-                )}
+                <span className="text-xs leading-tight opacity-80">{tab.desc}</span>
               </button>
             ))}
           </div>
@@ -769,25 +774,25 @@ export function QuranScreen({ settings, params }: QuranScreenProps) {
 
         {browseMode === 'surah' && (
           <>
-            {/* Enhanced Search */}
-            <div className="relative group">
-              <div className="absolute inset-0 rounded-3xl bg-linear-to-r from-primary-500 to-primary-600 opacity-0 group-focus-within:opacity-100 transition-opacity duration-300 blur-lg" />
-              <Search size={20} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-primary-500 dark:text-primary-300 transition-colors group-focus-within:text-primary-600" />
+            {/* One capped, RTL-aware search field for the surah shelf. */}
+            <div className="app-search-wrap">
+              <Search size={20} className="app-search-icon" aria-hidden="true" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="ابحث باسم السورة أو رقمها..."
                 aria-label="ابحث عن سورة"
-                className="relative min-h-14 w-full rounded-3xl border-2 border-primary-200 bg-white py-3.5 pl-12 pr-12 text-base text-primary-800 shadow-lg outline-hidden transition-all duration-300 focus:border-primary-500 focus:ring-4 focus:ring-primary-100/70 placeholder:text-gray-400 dark:border-primary-800 dark:bg-primary-900/40 dark:text-primary-100 dark:focus:ring-primary-900/60"
+                className="app-search-input app-search-input--clear text-base outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
               />
               {searchQuery && (
                 <button
+                  type="button"
                   onClick={() => setSearchQuery('')}
                   aria-label="مسح البحث"
-                  className="absolute left-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-2xl text-gray-400 transition-all hover:bg-primary-100 hover:text-primary-700 dark:hover:bg-primary-800 dark:hover:text-primary-100"
+                  className="app-search-clear focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
                 >
-                  <X size={18} />
+                  <X size={18} aria-hidden="true" />
                 </button>
               )}
             </div>
@@ -822,8 +827,16 @@ export function QuranScreen({ settings, params }: QuranScreenProps) {
             </div>
 
             {/* Enhanced Surah List */}
-            {filteredSurahs.length > 0 ? (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+            {listLoading ? (
+              <div className="grid auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {Array.from({ length: 6 }, (_, index) => (
+                  <div key={index} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
+                    <Skeleton lines={3} />
+                  </div>
+                ))}
+              </div>
+            ) : filteredSurahs.length > 0 ? (
+              <div className="grid auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {filteredSurahs.map((surah) => (
                   <SurahListItem
                     key={surah.id}
@@ -1122,6 +1135,7 @@ export function QuranScreen({ settings, params }: QuranScreenProps) {
         onClose={() => setViewMode('list')}
         onPageChange={updateMushafPage}
         ayahHighlights={ayahHighlights}
+        onAyahMarkChange={loadBookmarks}
       />
     );
   }

@@ -20,6 +20,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import type { ReactElement, RefObject } from 'react';
 
 import { AyahVoiceSheet } from '@/components/mushaf/AyahVoiceSheet';
+import { HIGHLIGHT_COLORS } from '@/utils/quran/ayahHighlights';
 
 type Props = Parameters<typeof AyahVoiceSheet>[0];
 
@@ -31,6 +32,7 @@ function sheet(
   spy: (...args: unknown[]) => void,
   onEnded?: (...args: unknown[]) => void,
   ayahChoice: { surahId: number; ayahNumber: number } = { surahId: 1, ayahNumber: 1 },
+  actions?: Props['actions'],
 ): ReactElement {
   const props: Props = {
     ayahChoice,
@@ -61,6 +63,7 @@ function sheet(
     handleVoiceTime: spy as Props['handleVoiceTime'],
     handleVoiceEnded: (onEnded ?? (() => {})) as Props['handleVoiceEnded'],
     followedAyah: null,
+    ...(actions ? { actions } : {}),
   };
   return <AyahVoiceSheet {...props} />;
 }
@@ -100,10 +103,72 @@ describe('AyahVoiceSheet recitation transport', () => {
     expect(container.textContent).toContain('التلاوة');
   });
 
-  it('saves the selected highlight colour from the picker', async () => {
+  const click = async (element: Element | null) => {
+    expect(element).not.toBeNull();
     await act(async () => {
-      root.render(sheet(spy, undefined, undefined) as ReactElement);
+      element!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
+  };
+
+  it('saves the selected highlight colour from the picker', async () => {
+    const picked: (string | null)[] = [];
+    await act(async () => {
+      root.render(
+        sheet(spy, undefined, undefined, {
+          onCopy: () => {},
+          onShare: () => {},
+          highlightColor: null,
+          onSetHighlightColor: (color) => picked.push(color),
+          onPlayFromHere: () => {},
+        }) as ReactElement,
+      );
+    });
+
+    const swatches = [...container.querySelectorAll('.mushaf-highlight-picker__swatch')];
+    expect(swatches).toHaveLength(HIGHLIGHT_COLORS.length);
+    await click(swatches[0]);
+    expect(picked).toEqual([HIGHLIGHT_COLORS[0].id]);
+    await click(container.querySelector('.mushaf-highlight-picker__clear'));
+    expect(picked).toEqual([HIGHLIGHT_COLORS[0].id, null]);
+  });
+
+  it('keeps Copy inside Share instead of as its own action', async () => {
+    const copies: unknown[][] = [];
+    const shares: unknown[][] = [];
+    await act(async () => {
+      root.render(
+        sheet(spy, undefined, undefined, {
+          onCopy: (...args) => copies.push(args),
+          onShare: (...args) => shares.push(args),
+          highlightColor: null,
+          onSetHighlightColor: () => {},
+          onPlayFromHere: () => {},
+        }) as ReactElement,
+      );
+    });
+
+    expect(container.querySelectorAll('.mushaf-ayah-actions__button')).toHaveLength(3);
+    expect(container.textContent).not.toContain('نسخ الآية');
+
+    const shareButton = [...container.querySelectorAll('.mushaf-ayah-actions__button')].find(
+      (button) => button.getAttribute('aria-label') === 'خيارات مشاركة الآية',
+    );
+    await click(shareButton ?? null);
+    expect(container.textContent).toContain('مشاركة مع التطبيقات');
+    expect(container.textContent).toContain('نسخ الآية');
+
+    const items = [...container.querySelectorAll('.mushaf-ayah-share-menu__item')];
+    await click(items.find((item) => item.textContent?.includes('مشاركة مع التطبيقات')) ?? null);
+    expect(shares).toHaveLength(1);
+    expect(container.querySelector('.mushaf-ayah-share-menu')).toBeNull();
+
+    await click(shareButton ?? null);
+    await click(
+      [...container.querySelectorAll('.mushaf-ayah-share-menu__item')].find((item) =>
+        item.textContent?.includes('نسخ الآية'),
+      ) ?? null,
+    );
+    expect(copies).toHaveLength(1);
   });
 
   it('sends the timeupdate to the handler with no argument, so «انتهى» stays false', async () => {
