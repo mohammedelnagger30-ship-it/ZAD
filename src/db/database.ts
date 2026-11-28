@@ -237,6 +237,13 @@ export interface Settings {
    * the root font size on the web, so the app renders at its own scale regardless.
    */
   ignoreSystemFontScale?: boolean;
+  /**
+   * Reader's own choice, stored only on this device: hide the personal streak
+   * tiles. There is no ranking or comparison anywhere in the app.
+   */
+  hideStreaks?: boolean;
+  /** Three explicit levels for the hadith reader; optional for existing rows. */
+  hadithFontSize?: 'small' | 'medium' | 'large';
   /** Enable custom badge emojis */
   customBadgesEnabled?: boolean;
   /**
@@ -501,6 +508,8 @@ export const DEFAULT_SETTINGS: Settings = {
   longitude: 31.2357,
   iconStyle: 'lucide',
   ignoreSystemFontScale: false,
+  hideStreaks: false,
+  hadithFontSize: 'medium',
   customBadgesEnabled: true,
   showOnboardingTips: true,
   iqamahOffsets: { ...DEFAULT_IQAMAH_OFFSETS },

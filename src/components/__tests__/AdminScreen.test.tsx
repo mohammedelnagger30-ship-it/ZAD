@@ -106,7 +106,7 @@ describe('AdminScreen', () => {
     expect(container.querySelector('h1')?.textContent).toBe('لوحة الإدارة');
     expect(text()).toContain('admin@example.com');
     // Total users reach the screen as a formatted number, not raw jsonb.
-    expect(text()).toContain('1,234');
+    expect(text()).toContain('١٢٣٤');
     expect(text()).toContain('إجمالي المستخدمين');
   });
 
@@ -114,9 +114,9 @@ describe('AdminScreen', () => {
     await render();
 
     expect(text()).toContain('دخول بدون حساب');
-    expect(text()).toContain('300');
-    expect(text()).toContain('بدون حساب — 7 أيام');
-    expect(text()).toContain('فتحات بدون حساب — 7 أيام');
+    expect(text()).toContain('٣٠٠');
+    expect(text()).toContain('بدون حساب — ٧ أيام');
+    expect(text()).toContain('فتحات بدون حساب — ٧ أيام');
   });
 
   it('shows searchable account emails, confirmation state, and account activity', async () => {
@@ -141,7 +141,7 @@ describe('AdminScreen', () => {
     expect(chart?.getAttribute('aria-label')).toContain('بدون حساب');
     const bars = container.querySelectorAll('[role="img"] [title]');
     expect(bars).toHaveLength(4);
-    expect(bars[0].getAttribute('title')).toBe('2026-10-14 — حسابات: 12');
+    expect(bars[0].getAttribute('title')).toBe('2026-10-14 — حسابات: ١٢');
   });
 
   it('says plainly when the account is not on the allow-list', async () => {

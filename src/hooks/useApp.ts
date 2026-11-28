@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { getSettings, updateSettings, type Settings } from '@/db/database';
 import { COLOR_PALETTES, type ColorPalette } from '@/utils/colorThemes';
+import { recordMoreUsage } from '@/utils/moreUsage';
 
 /**
  * Pre-paint mirror of the theme settings in localStorage.
@@ -51,6 +52,15 @@ export function useSettings() {
     load();
   }, [load]);
 
+  // Reader-only presentation flags live on <html> so every screen sees them
+  // without threading settings through each one. Nothing is reported anywhere.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (settings?.hideStreaks === true) root.dataset.hideStreaks = 'true';
+    else delete root.dataset.hideStreaks;
+    root.dataset.hadithSize = settings?.hadithFontSize ?? 'medium';
+  }, [settings?.hideStreaks, settings?.hadithFontSize]);
+
   const save = useCallback(async (patch: Partial<Settings>) => {
     // updateSettings returns the row it wrote, so a save is one read + one
     // write instead of write-then-read-again.
@@ -59,6 +69,17 @@ export function useSettings() {
   }, []);
 
   return { settings, loading, error, save, reload: load };
+}
+
+/** Browser chrome: the app identity's deepest ink by day, its dark counterpart by night. */
+const THEME_COLOR_LIGHT = '#083D2D';
+const THEME_COLOR_DARK = '#0A2C21';
+
+function applyThemeColor(isDark: boolean) {
+  document.querySelector('meta[name="theme-color"]')?.setAttribute(
+    'content',
+    isDark ? THEME_COLOR_DARK : THEME_COLOR_LIGHT,
+  );
 }
 
 export function useTheme() {
@@ -79,10 +100,6 @@ export function useTheme() {
         } catch {
           // Storage unavailable: the next cold start keeps the default palette's colors.
         }
-        document.querySelector('meta[name="theme-color"]')?.setAttribute(
-          'content',
-          COLOR_PALETTES.find((item) => item.id === palette)?.color ?? '#165b39',
-        );
         applyTheme(s.theme);
       } catch {
         // useSettings reports startup database failures with a retry action.
@@ -109,6 +126,8 @@ export function useTheme() {
       isDark = mode === 'dark';
     }
     setTheme(isDark ? 'dark' : 'light');
+    applyThemeColor(isDark);
+    document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
     if (isDark) {
       document.documentElement.classList.add('dark');
     } else {
@@ -139,8 +158,7 @@ export function useTheme() {
     } catch {
       // Storage unavailable: only the pre-paint mirror is lost.
     }
-    const themeColor = COLOR_PALETTES.find((item) => item.id === palette)?.color;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeColor ?? '#165b39');
+    // The palette only changes in-app ink; browser chrome stays tied to the theme.
   };
 
   return { theme, themeMode, changeTheme, colorPalette, changeColorPalette };
@@ -247,6 +265,9 @@ export function useNavigation() {
   const TAB_ROOTS: ScreenName[] = ['home', 'quran', 'prayer', 'hadith', 'more'];
 
   const navigate = (target: ScreenName, p: NavParams = {}) => {
+    // Local, best-effort tap counts for the More page's shortcut row. Recording
+    // here (not in MoreScreen) means a section opened from anywhere counts.
+    recordMoreUsage({ screen: target, params: p });
     setParamsByScreen((current) => ({ ...current, [target]: p }));
     window.scrollTo(0, 0);
     if (target === screen) {

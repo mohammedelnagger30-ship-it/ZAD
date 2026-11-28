@@ -12,6 +12,7 @@ import {
   getLastBackupFailure,
   type AutoBackupConfig,
 } from '@/utils/sync/autoBackup';
+import { toArabicNumber } from '@/data/surahs';
 
 export function AutoBackupSection() {
   const { confirm, dialog } = useConfirm();
@@ -102,16 +103,24 @@ export function AutoBackupSection() {
           </div>
           <button
             type="button"
+            role="switch"
+            aria-checked={autoBackupConfig.enabled}
+            aria-label={autoBackupConfig.enabled ? 'إيقاف النسخ الاحتياطي التلقائي' : 'تفعيل النسخ الاحتياطي التلقائي'}
             onClick={() => handleAutoBackupConfigChange({ enabled: !autoBackupConfig.enabled })}
-            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-              autoBackupConfig.enabled ? 'bg-primary-600' : 'bg-gray-300'
-            }`}
+            className="relative inline-flex h-11 w-11 items-center justify-center rounded-full transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2"
           >
             <span
-              className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                autoBackupConfig.enabled ? 'translate-x-6' : 'translate-x-1'
+              aria-hidden="true"
+              className={`pointer-events-none inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                autoBackupConfig.enabled ? 'bg-primary-600' : 'bg-gray-300'
               }`}
-            />
+            >
+              <span
+                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                  autoBackupConfig.enabled ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            </span>
           </button>
         </div>
 
@@ -143,9 +152,9 @@ export function AutoBackupSection() {
                 onChange={(e) => handleAutoBackupConfigChange({ maxBackups: Number(e.target.value) })}
                 className="w-full rounded-lg border border-primary-200 bg-white px-3 py-2 text-sm text-primary-800 focus:border-primary-400 focus:outline-hidden dark:border-primary-800 dark:bg-primary-900/40 dark:text-primary-100"
               >
-                <option value={3}>3 نسخ</option>
-                <option value={5}>5 نسخ</option>
-                <option value={10}>10 نسخ</option>
+                <option value={3}>{toArabicNumber(3)} نسخ</option>
+                <option value={5}>{toArabicNumber(5)} نسخ</option>
+                <option value={10}>{toArabicNumber(10)} نسخ</option>
               </select>
             </div>
 
@@ -187,34 +196,37 @@ export function AutoBackupSection() {
               النسخ الاحتياطية المحفوظة
             </h3>
             <div className="space-y-2 max-h-40 overflow-y-auto">
-              {autoBackups.map((backup) => (
-                <div
-                  key={backup.key}
-                  className="flex items-center justify-between p-2 bg-primary-50 dark:bg-primary-800/30 rounded-lg"
-                >
-                  <span className="text-xs text-gray-600 dark:text-gray-300">
-                    {new Date(backup.date).toLocaleDateString('ar-EG')}
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => void handleRestoreAutoBackup(backup.key)}
-                      className="p-1.5 rounded-lg text-primary-600 hover:bg-primary-100 dark:text-primary-200 dark:hover:bg-primary-800"
-                      title="استعادة"
-                    >
-                      <Upload size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleDeleteAutoBackup(backup.key)}
-                      className="p-1.5 rounded-lg text-error-600 hover:bg-error-50 dark:text-error-300 dark:hover:bg-error-900/20"
-                      title="حذف"
-                    >
-                      <Trash2 size={14} />
-                    </button>
+              {autoBackups.map((backup) => {
+                const backupDate = new Date(backup.date).toLocaleDateString('ar-EG');
+                return (
+                  <div
+                    key={backup.key}
+                    className="flex items-center justify-between p-2 bg-primary-50 dark:bg-primary-800/30 rounded-lg"
+                  >
+                    <span className="text-xs text-gray-600 dark:text-gray-300">{backupDate}</span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void handleRestoreAutoBackup(backup.key)}
+                        className="flex min-h-11 min-w-11 items-center justify-center rounded-lg p-1.5 text-primary-600 hover:bg-primary-100 dark:text-primary-200 dark:hover:bg-primary-800"
+                        title="استعادة"
+                        aria-label={`استعادة النسخة الاحتياطية بتاريخ ${backupDate}`}
+                      >
+                        <Upload size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteAutoBackup(backup.key)}
+                        className="flex min-h-11 min-w-11 items-center justify-center rounded-lg p-1.5 text-error-600 hover:bg-error-50 dark:text-error-300 dark:hover:bg-error-900/20"
+                        title="حذف"
+                        aria-label={`حذف النسخة الاحتياطية بتاريخ ${backupDate}`}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}

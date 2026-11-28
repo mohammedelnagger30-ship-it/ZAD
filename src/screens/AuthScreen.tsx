@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BookOpen, LockKeyhole, Mail, RefreshCcw, Sun, Moon, Monitor, Sparkles, Palette, Check, X } from 'lucide-react';
+import { BookOpen, LockKeyhole, Mail, RefreshCcw, Sun, Moon, Monitor, Sparkles, Palette, Check, X, Eye, EyeOff } from 'lucide-react';
 import { supabase } from '@/utils/sync/supabaseClient';
 import { useTheme } from '@/hooks/useApp';
 import { COLOR_PALETTES, type ColorPalette } from '@/utils/colorThemes';
@@ -23,6 +23,7 @@ export function AuthScreen({ onAuthenticated, onContinueOffline, onClose, initia
   const [mode, setMode] = useState<'sign-in' | 'sign-up'>(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -33,8 +34,7 @@ export function AuthScreen({ onAuthenticated, onContinueOffline, onClose, initia
     await changeColorPalette(palette);
     // Force immediate update of CSS variables
     document.documentElement.dataset.palette = palette;
-    const themeColor = COLOR_PALETTES.find((item) => item.id === palette)?.color;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeColor ?? '#0369a1');
+    // Browser chrome is owned by useTheme, not by the palette picker.
   };
 
   const resendConfirmation = async () => {
@@ -70,7 +70,7 @@ export function AuthScreen({ onAuthenticated, onContinueOffline, onClose, initia
     }
 
     if (mode === 'sign-up' && password.length < 8) {
-      setError('كلمة المرور يجب أن تكون 8 أحرف على الأقل.');
+      setError('كلمة المرور يجب أن تكون ٨ أحرف على الأقل.');
       return;
     }
 
@@ -118,8 +118,8 @@ export function AuthScreen({ onAuthenticated, onContinueOffline, onClose, initia
               aria-label="الوضع الفاتح"
               className="rounded-lg min-h-10 min-w-10 p-2.5 md:p-3 text-xs transition"
               style={{
-                background: themeMode === 'light' ? 'var(--brand-from, #1f734e)' : 'transparent',
-                color: themeMode === 'light' ? 'white' : '#6b7280'
+                background: themeMode === 'light' ? 'var(--brand-from)' : 'transparent',
+                color: themeMode === 'light' ? 'var(--color-white)' : 'var(--text-muted)'
               }}
             >
               <Sun size={15} />
@@ -131,8 +131,8 @@ export function AuthScreen({ onAuthenticated, onContinueOffline, onClose, initia
               aria-label="الوضع الداكن"
               className="rounded-lg min-h-10 min-w-10 p-2.5 md:p-3 text-xs transition"
               style={{
-                background: themeMode === 'dark' ? 'var(--brand-from, #1f734e)' : 'transparent',
-                color: themeMode === 'dark' ? 'white' : '#6b7280'
+                background: themeMode === 'dark' ? 'var(--brand-from)' : 'transparent',
+                color: themeMode === 'dark' ? 'var(--color-white)' : 'var(--text-muted)'
               }}
             >
               <Moon size={15} />
@@ -144,8 +144,8 @@ export function AuthScreen({ onAuthenticated, onContinueOffline, onClose, initia
               aria-label="حسب النظام"
               className="rounded-lg min-h-10 min-w-10 p-2.5 md:p-3 text-xs transition"
               style={{
-                background: themeMode === 'system' ? 'var(--brand-from, #1f734e)' : 'transparent',
-                color: themeMode === 'system' ? 'white' : '#6b7280'
+                background: themeMode === 'system' ? 'var(--brand-from)' : 'transparent',
+                color: themeMode === 'system' ? 'var(--color-white)' : 'var(--text-muted)'
               }}
             >
               <Monitor size={15} />
@@ -161,21 +161,14 @@ export function AuthScreen({ onAuthenticated, onContinueOffline, onClose, initia
               aria-label="اختيار لون الواجهة"
               className="relative h-10 w-10 rounded-xl border-2 transition-all duration-300 hover:scale-110 active:scale-95 shadow-lg"
               style={{
-                borderColor: 'var(--brand-from, #1f734e)',
-                background: 'var(--brand-gradient, linear-gradient(135deg, #1f734e 0%, #2f8f64 45%, #b84414 100%))',
-                boxShadow: `0 4px 12px var(--brand-glow, rgba(31,115,78,0.22))`
+                borderColor: 'var(--brand-from)',
+                background: 'var(--brand-gradient)',
+                boxShadow: '0 4px 12px var(--brand-glow)'
               }}
             >
               <div className="absolute inset-0 flex items-center justify-center">
                 <Palette size={18} className="text-white drop-shadow-sm" />
               </div>
-              {/* Glow effect */}
-              <div
-                className="absolute inset-0 rounded-xl opacity-0 hover:opacity-30 transition-opacity"
-                style={{
-                  background: 'radial-gradient(circle, rgba(255,255,255,0.4) 0%, transparent 70%)'
-                }}
-              />
             </button>
 
             {/* Dropdown Menu */}
@@ -211,9 +204,9 @@ export function AuthScreen({ onAuthenticated, onContinueOffline, onClose, initia
                           aria-label={`سمة ${palette.name}`}
                           className="relative flex flex-col items-center gap-1.5 rounded-xl p-2 transition-all duration-300 hover:scale-105"
                           style={{
-                            background: selected ? palette.gradient : '#f9fafb',
-                            boxShadow: selected ? `0 4px 12px ${palette.glow}` : '0 1px 3px rgba(0,0,0,0.1)',
-                            border: selected ? `2px solid ${palette.color}` : '1px solid #e5e7eb'
+                            background: selected ? palette.gradient : 'var(--surface-panel)',
+                            boxShadow: selected ? `0 4px 12px ${palette.glow}` : '0 1px 3px var(--brand-glow)',
+                            border: selected ? `2px solid ${palette.color}` : '1px solid var(--line)'
                           }}
                         >
                           <div className="flex items-center gap-0.5">
@@ -222,7 +215,7 @@ export function AuthScreen({ onAuthenticated, onContinueOffline, onClose, initia
                           </div>
                           <span
                             className="text-[10px] font-bold"
-                            style={{ color: selected ? 'white' : palette.color }}
+                            style={{ color: selected ? 'var(--color-white)' : palette.color }}
                           >
                             {palette.name}
                           </span>
@@ -274,18 +267,28 @@ export function AuthScreen({ onAuthenticated, onContinueOffline, onClose, initia
             <span className="flex items-center gap-2 rounded-xl border border-primary-200 bg-primary-50/50 px-3 transition-all focus-within:border-primary-500 focus-within:ring-2 focus-within:ring-primary-500/30 dark:border-primary-700/80 dark:bg-primary-900/40">
               <LockKeyhole size={17} className="text-primary-600 dark:text-gold-400 shrink-0" />
               <input
-                type="password"
+                type={showPassword ? 'text' : 'password'}
                 autoComplete={mode === 'sign-up' ? 'new-password' : 'current-password'}
                 minLength={8}
                 required
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                className="w-full bg-transparent py-2.5 text-sm text-primary-900 outline-hidden placeholder:text-gray-400 dark:text-primary-50"
+                className="w-full min-w-0 bg-transparent py-2.5 text-sm text-primary-900 outline-hidden placeholder:text-gray-400 dark:text-primary-50"
                 placeholder="••••••••"
                 dir="ltr"
               />
+              <button
+                type="button"
+                data-compact-target
+                onClick={() => setShowPassword((shown) => !shown)}
+                aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                title={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-primary-600 transition hover:bg-primary-100 dark:text-gold-300 dark:hover:bg-primary-800"
+              >
+                {showPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
+              </button>
             </span>
-            {mode === 'sign-up' && <span className="mt-1 block text-xs text-primary-600/70 dark:text-primary-300/70">8 أحرف على الأقل</span>}
+            {mode === 'sign-up' && <span className="mt-1 block text-xs text-primary-600/70 dark:text-primary-300/70">٨ أحرف على الأقل</span>}
           </label>
 
           <button
@@ -339,7 +342,7 @@ export function AuthScreen({ onAuthenticated, onContinueOffline, onClose, initia
             }}
             className="group inline-flex items-center gap-1.5 rounded-full bg-primary-50/90 px-4 py-2 text-xs font-semibold text-primary-700 transition-all duration-200 hover:bg-primary-100 hover:scale-[1.02] active:scale-95 dark:bg-primary-900/50 dark:text-gold-300 dark:hover:bg-primary-800/60 border border-primary-200/70 dark:border-primary-700/60 shadow-2xs cursor-pointer"
           >
-            <span className="opacity-80">{mode === 'sign-up' ? 'لديك حساب بالفعل؟' : 'مستخدم جديد؟'}</span>
+            <span className="font-semibold text-primary-800 dark:text-gold-200">{mode === 'sign-up' ? 'لديك حساب بالفعل؟' : 'مستخدم جديد؟'}</span>
             <span className="font-bold text-primary-900 dark:text-white transition-colors group-hover:text-primary-600 dark:group-hover:text-gold-200">
               {mode === 'sign-up' ? 'سجّل الدخول' : 'إنشاء حساب جديد'}
             </span>
@@ -361,7 +364,7 @@ export function AuthScreen({ onAuthenticated, onContinueOffline, onClose, initia
             {onClose ? 'العودة إلى التطبيق' : 'المتابعة بدون حساب'}
           </button>
           <p className="mt-2 text-center text-[0.6875rem] leading-relaxed text-primary-700/70 dark:text-primary-300/70">
-            كل بياناتك تبقى على هذا الجهاز، ويمكنك إنشاء حساب لاحقًا لمزامنتها بين أجهزتك.
+            خططك وقراءاتك تُحفظ على جهازك، وتُزامَن تلقائياً بعد تسجيل الدخول. إن تابعت بدون حساب بقيت على هذا الجهاز، مع إحصاء فتح التطبيق بمعرّف جهاز مجهول.
           </p>
         </div>
       </section>

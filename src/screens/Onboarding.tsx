@@ -1,12 +1,11 @@
 ﻿import { useEffect, useState } from 'react';
-import { Bell, MapPin, BookOpen, Check, ChevronDown, ChevronLeft, ChevronUp, Heart, Search, Palette } from 'lucide-react';
+import { Bell, MapPin, BookOpen, Check, ChevronLeft, Heart, Search } from 'lucide-react';
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { Button } from '@/components/ui';
 import { requestNotificationPermission } from '@/utils/notifications';
 import { getProtectionStatus, openProtectionSettings } from '@/utils/adhanOverlay';
 import { CITY_PRESETS } from '@/utils/prayer/prayerTimes';
-import { COLOR_PALETTES, FEATURED_COLOR_PALETTE_IDS } from '@/utils/colorThemes';
 import { useTheme } from '@/hooks/useApp';
 import type { Settings } from '@/db/database';
 
@@ -16,13 +15,12 @@ interface OnboardingProps {
 }
 
 export function Onboarding({ onComplete }: OnboardingProps) {
-  const { colorPalette, changeColorPalette, themeMode, changeTheme } = useTheme();
+  const { colorPalette } = useTheme();
   const [step, setStep] = useState(0);
   const [selectedCity, setSelectedCity] = useState<string>('القاهرة');
   const [citySearch, setCitySearch] = useState('');
   const [notifGranted, setNotifGranted] = useState(false);
   const [notificationError, setNotificationError] = useState<string | null>(null);
-  const [showAllPalettes, setShowAllPalettes] = useState(false);
   // Whether the device still holds the adhan back via battery optimisation. Read on
   // native once the notification step is reached; on web it stays false and no prompt
   // is ever shown.
@@ -121,106 +119,6 @@ export function Onboarding({ onComplete }: OnboardingProps) {
         })();
       },
       actionLabel: notifGranted ? 'تم التفعيل - متابعة' : 'السماح بالتنبيهات',
-    },
-    // Color Palette
-    {
-      icon: <Palette size={64} style={{ color: 'var(--brand-from)' }} />,
-      title: 'اختر لونك المفضل',
-      description: 'اختر نغمة ألوان تناسب ذوقك. يمكنك تغييرها لاحقاً من الإعدادات.',
-      action: () => setStep((current) => current + 1),
-      actionLabel: 'متابعة',
-      extra: (
-        <div className="w-full mb-4">
-          <div className="grid grid-cols-3 gap-3">
-            {COLOR_PALETTES.filter(
-              (palette) =>
-                showAllPalettes ||
-                palette.id === colorPalette ||
-                FEATURED_COLOR_PALETTE_IDS.includes(palette.id),
-            ).map((palette) => {
-              const selected = colorPalette === palette.id;
-              return (
-                <button
-                  key={palette.id}
-                  type="button"
-                  onClick={() => changeColorPalette(palette.id)}
-                  className="group relative flex flex-col items-center gap-2 rounded-2xl p-3 transition-all duration-300 hover:scale-105 active:scale-95"
-                  style={{
-                    background: selected ? palette.color : 'var(--surface-panel)',
-                    boxShadow: selected
-                      ? `0 8px 24px ${palette.glow}, 0 0 0 2px ${palette.color}40`
-                      : '0 2px 8px rgba(0,0,0,0.08)',
-                  }}
-                >
-                  <div className="flex items-center gap-1">
-                    <span
-                      className="h-3 w-3 rounded-full ring-2 ring-white/30"
-                      style={{ backgroundColor: palette.color }}
-                    />
-                    <span
-                      className="h-3 w-3 rounded-full ring-2 ring-white/30"
-                      style={{ backgroundColor: palette.accent }}
-                    />
-                  </div>
-                  <div className="flex flex-col items-center text-center leading-tight">
-                    <span
-                      className="text-[11px] font-bold"
-                      style={{ color: selected ? 'white' : palette.color }}
-                    >
-                      {palette.name}
-                    </span>
-                    <span
-                      className="text-[8px] font-medium tracking-wide"
-                      style={{ color: selected ? 'rgba(255,255,255,0.8)' : 'var(--text-muted)' }}
-                    >
-                      {palette.latin}
-                    </span>
-                  </div>
-                  {selected && (
-                    <div className="absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center rounded-full shadow-md" style={{ backgroundColor: 'var(--func-primary)' }}>
-                      <Check size={12} style={{ color: '#ffffff' }} strokeWidth={3} />
-                    </div>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-          {/* Day / night mode toggle */}
-          <div className="mt-4 p-3 rounded-xl border" style={{
-            background: 'var(--surface-panel)',
-            borderColor: 'var(--line)'
-          }}>
-            <div className="flex items-center justify-between text-xs">
-              <span style={{ color: 'var(--fg)' }}>الوضع الليلي</span>
-              <button
-                type="button"
-                onClick={() => changeTheme(themeMode === 'dark' ? 'light' : 'dark')}
-                className="relative w-10 h-5 rounded-full p-0.5 focus:outline-none"
-                style={{
-                  background: themeMode === 'dark' ? 'var(--func-primary)' : 'var(--gray-400)'
-                }}
-                aria-pressed={themeMode === 'dark'}
-              >
-                <div className="h-4 w-4 rounded-full bg-white shadow-sm transition-transform" style={{
-                  transform: themeMode === 'dark' ? 'translateX(4px)' : 'translateX(0)'
-                }} />
-              </button>
-            </div>
-            <p className="text-[10px] mt-1 text-center" style={{ color: 'var(--fg-muted)' }}>
-              {themeMode === 'dark' ? 'الوضع الليلي مفعل' : 'الوضع النهاري مفعل'}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowAllPalettes((expanded) => !expanded)}
-            aria-expanded={showAllPalettes}
-            className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-primary-700 transition-colors hover:bg-primary-50 dark:text-primary-200 dark:hover:bg-primary-900/50"
-          >
-            {showAllPalettes ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-            {showAllPalettes ? 'عرض السمات الأساسية فقط' : `عرض بقية السمات (${COLOR_PALETTES.length - COLOR_PALETTES.filter((palette) => FEATURED_COLOR_PALETTE_IDS.includes(palette.id) || palette.id === colorPalette).length})`}
-          </button>
-        </div>
-      ),
     },
     // Location
     // This step only advances. It used to also call `onComplete`, which dismissed the

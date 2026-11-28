@@ -1,17 +1,44 @@
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
 import { Heart, MessageCircle, Send, UserRound } from 'lucide-react';
 import { Card } from '@/components/ui';
 import { SectionTitle } from '@/components/settings/SectionTitle';
+import { toArabicDigits } from '@/data/surahs';
 import developerPhoto from '@/assets/developer-mohamed.jpeg';
 
 const DEVELOPER_WHATSAPP = '201095236302';
+const MAX_SUGGESTION_LENGTH = 500;
+type SendStatus = { ok: boolean; text: string } | null;
 
 export function DeveloperSection() {
   const [suggestion, setSuggestion] = useState('');
+  const [status, setStatus] = useState<SendStatus>(null);
   const suggestionText = suggestion.trim();
   const whatsappUrl = `https://wa.me/${DEVELOPER_WHATSAPP}?text=${encodeURIComponent(
     `السلام عليكم م/ محمد، لدي اقتراح لتطوير تطبيق قُرّة:\n\n${suggestionText}`,
   )}`;
+
+  // The anchor keeps its real href for keyboard and "open in new tab" semantics;
+  // only a plain primary click is intercepted so the result can be reported in Arabic.
+  const handleSend = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!suggestionText) {
+      event.preventDefault();
+      setStatus({ ok: false, text: 'اكتب اقتراحك أولاً قبل الإرسال.' });
+      return;
+    }
+    event.preventDefault();
+    const opened = window.open(whatsappUrl, '_blank');
+    if (opened) {
+      // Straight to the browser, never back to this app.
+      opened.opener = null;
+      setStatus({ ok: true, text: 'تم فتح واتساب برسالتك. أكمل الإرسال من هناك.' });
+    } else {
+      setStatus({
+        ok: false,
+        text: 'تعذّر فتح واتساب. اسمح بالنوافذ المنبثقة ثم حاول مرة أخرى.',
+      });
+    }
+  };
 
   return (
     <section className="space-y-2">
@@ -21,7 +48,7 @@ export function DeveloperSection() {
           <img
             src={developerPhoto}
             alt="م/ محمد إبراهيم، مطور تطبيق قُرّة"
-            className="h-16 w-16 shrink-0 rounded-full border-2 border-gold-300 object-cover object-[center_38%] shadow-md dark:border-gold-700"
+            className="h-16 w-16 shrink-0 rounded-full border-2 border-gold-300 object-cover object-[center_38%] shadow-md brightness-[1.06] contrast-[1.02] dark:border-gold-700"
             loading="lazy"
           />
           <div>
@@ -43,35 +70,59 @@ export function DeveloperSection() {
         </div>
 
         <div className="space-y-2 border-t border-primary-100 pt-3 dark:border-primary-800/60">
-          <label
-            htmlFor="developer-suggestion"
-            className="flex items-center gap-2 text-sm font-bold text-primary-900 dark:text-primary-100"
-          >
-            <MessageCircle size={17} aria-hidden="true" />
-            اقتراح لتطوير التطبيق
-          </label>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label
+              htmlFor="developer-suggestion"
+              className="flex items-center gap-2 text-sm font-bold text-primary-900 dark:text-primary-100"
+            >
+              <MessageCircle size={17} aria-hidden="true" />
+              اقتراح لتطوير التطبيق
+            </label>
+            <span
+              id="suggestion-counter"
+              aria-live="polite"
+              className="text-xs font-semibold text-[var(--text-secondary)]"
+            >
+              {toArabicDigits(suggestion.length)} / {toArabicDigits(MAX_SUGGESTION_LENGTH)}
+            </span>
+          </div>
           <textarea
             id="developer-suggestion"
             value={suggestion}
-            onChange={(event) => setSuggestion(event.target.value)}
+            onChange={(event) => {
+              setSuggestion(event.target.value.slice(0, MAX_SUGGESTION_LENGTH));
+              setStatus(null);
+            }}
+            maxLength={MAX_SUGGESTION_LENGTH}
+            aria-describedby="suggestion-counter"
             rows={3}
             placeholder="اكتب فكرتك أو ملاحظتك هنا..."
-            className="w-full resize-y rounded-xl border border-primary-200 bg-[var(--field)] p-3 text-sm text-primary-900 placeholder:text-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:border-primary-700 dark:text-primary-50 dark:placeholder:text-gray-500"
+            className="w-full resize-y rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-sm text-primary-900 placeholder:text-gray-400 focus-visible:border-[var(--primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary-soft)] dark:text-primary-50 dark:placeholder:text-gray-500"
           />
           <a
             href={suggestionText ? whatsappUrl : undefined}
             target="_blank"
             rel="noopener noreferrer"
             aria-disabled={!suggestionText}
+            onClick={handleSend}
             className={`inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-bold transition-colors md:w-auto ${
               suggestionText
-                ? 'bg-emerald-600 text-white hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500'
-                : 'cursor-not-allowed bg-gray-200 text-gray-500 dark:bg-gray-800 dark:text-gray-500'
+                ? 'border border-transparent bg-emerald-600 text-white hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500'
+                : 'cursor-not-allowed border border-[var(--border)] bg-[var(--surface-soft)] text-[var(--text-secondary)]'
             }`}
           >
             <Send size={16} aria-hidden="true" />
             إرسال الاقتراح
           </a>
+          {status && (
+            <p
+              role={status.ok ? 'status' : 'alert'}
+              aria-live={status.ok ? 'polite' : 'assertive'}
+              className={`text-xs font-semibold ${status.ok ? 'text-[var(--success)]' : 'text-[var(--danger)]'}`}
+            >
+              {status.text}
+            </p>
+          )}
         </div>
       </Card>
     </section>

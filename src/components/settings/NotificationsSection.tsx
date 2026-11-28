@@ -32,6 +32,13 @@ import { armTestAdhanAlarm } from '@/utils/adhanOverlay';
 import { canScheduleExactAlarms, hasNotificationPermission, NOTIFICATION_WARNING_EVENT, requestExactAlarms, requestNotificationPermission } from '@/utils/notifications';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { type Settings } from '@/db/database';
+import {
+  registerAudioSource,
+  releaseAudioFocus,
+  takeAudioFocus,
+  unregisterAudioSource,
+} from '@/utils/audio/audioFocus';
+import { toArabicDigits, toArabicNumber } from '@/data/surahs';
 
 interface NotificationsSectionProps {
   settings: Settings;
@@ -40,7 +47,7 @@ interface NotificationsSectionProps {
 
 /** "3.1 ميجا" — how the download list states what a voice will cost the user. */
 function adhanSizeLabel(bytes: number): string {
-  return `${(bytes / (1024 * 1024)).toFixed(1)} ميجا`;
+  return toArabicDigits(`${(bytes / (1024 * 1024)).toFixed(1)} ميجا`);
 }
 
 export function NotificationsSection({ settings, onSaveSettings }: NotificationsSectionProps) {
@@ -277,6 +284,7 @@ export function NotificationsSection({ settings, onSaveSettings }: Notifications
     setPreviewingAdhanId(sound.id);
 
     try {
+      takeAudioFocus('preview');
       await audio.play();
       setAdhanPreviewStatus(`يُشغّل تسجيل ${sound.name} كاملًا الآن.`);
     } catch (error) {
@@ -339,6 +347,7 @@ export function NotificationsSection({ settings, onSaveSettings }: Notifications
     setPreviewingVoiceId(voice.id);
 
     try {
+      takeAudioFocus('preview');
       await audio.play();
       setAdhanPreviewStatus(`يُشغّل «${voice.name}» كصوت لتنبيهات المهام والحفظ.`);
     } catch (error) {
@@ -434,10 +443,17 @@ export function NotificationsSection({ settings, onSaveSettings }: Notifications
    */
   const selectedVoice = getNotificationVoice(settings.notificationVoiceId);
 
-  useEffect(() => () => {
-    adhanAudioRef.current?.pause();
-    adhanAudioRef.current = null;
-  }, []);
+  useEffect(() => {
+    // Auditioning any voice is a sound like any other: it joins the same one-at-a-time
+    // registry as the recitation, the lectures and the adhan page.
+    registerAudioSource('preview', stopPreview);
+    return () => {
+      unregisterAudioSource('preview');
+      releaseAudioFocus('preview');
+      adhanAudioRef.current?.pause();
+      adhanAudioRef.current = null;
+    };
+  }, [stopPreview]);
 
   const enableRandomDhikrNotifications = useCallback(async () => {
     // Scheduled reminders are armed by the native scheduler only; on the web build this
@@ -710,7 +726,7 @@ export function NotificationsSection({ settings, onSaveSettings }: Notifications
                               className="rounded-lg bg-amber-100 px-2.5 py-1 text-[0.6875rem] md:text-xs font-bold text-amber-800 dark:bg-amber-900/50 dark:text-amber-200"
                             >
                               {adhanProgress && adhanProgress.total > 0
-                                ? `${Math.floor((adhanProgress.received / adhanProgress.total) * 100)}٪ — إيقاف`
+                                ? `${toArabicNumber(Math.floor((adhanProgress.received / adhanProgress.total) * 100))}٪ — إيقاف`
                                 : 'جارٍ التنزيل — إيقاف'}
                             </button>
                           ) : (

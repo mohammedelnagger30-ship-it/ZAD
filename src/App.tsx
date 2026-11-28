@@ -2,7 +2,9 @@ import { Suspense, useState, useEffect, useCallback, useMemo, useRef } from 'rea
 import { CloudOff, X } from 'lucide-react';
 import { useSettings, useTheme, useNavigation } from '@/hooks/useApp';
 import { BottomNav } from '@/components/BottomNav';
+import { Skeleton } from '@/components/ui';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { PwaNotice } from '@/components/PwaNotice';
 import { AuthScreen } from '@/screens/AuthScreen';
 import { generateDailyTasks, markMissedTasks } from '@/utils/taskManager';
 import { rescheduleAllNotifications } from '@/utils/notificationScheduler';
@@ -44,6 +46,7 @@ import {
 import { initAutoBackup } from '@/utils/sync/autoBackup';
 import { ensurePersistentStorage } from '@/utils/sync/storagePersistence';
 import { isEgyptianLocation } from '@/utils/prayer/prayerTimes';
+import { toArabicNumber } from '@/data/surahs';
 import { getNotificationDestination } from '@/utils/notificationRouting';
 import { DhikrReminderNotice } from '@/components/DhikrReminderNotice';
 import {
@@ -140,7 +143,7 @@ function AppUpdateNotice() {
             />
           </div>
           <div className="mt-1 flex items-center justify-between text-xs text-gray-600 dark:text-gray-300">
-            <span>{percent === null ? 'جارٍ التنزيل...' : `تم ${percent}%`}</span>
+            <span>{percent === null ? 'جارٍ التنزيل...' : `تم ${toArabicNumber(percent)}٪`}</span>
             <button type="button" onClick={() => void cancelDownload()} className="underline">إلغاء</button>
           </div>
         </div>
@@ -1013,14 +1016,16 @@ function AppContent({
   return (
     <ErrorBoundary>
       <div className="app-shell min-h-screen bg-surface-light dark:bg-surface-dark text-primary-900 dark:text-primary-50" dir="rtl">
-        <main className={`min-h-screen min-h-dvh px-4 pt-4 sm:px-6 md:pr-24 md:pl-8 md:pt-8 lg:pr-32 xl:pr-36 ${
-          /* Room for the tab bar — plus, on mobile, the recitation's mini bar stacked
-             on top of it; on desktop the mini bar floats near the bottom instead, so it
-             gets its own clearance rather than the tab bar's. Without this the last row
-             of a list sits under the player forever. */
-          recitationVisible || lectureActive ? 'pb-[9.5rem] md:pb-28' : 'pb-24 md:pb-8'
+        <main className={`min-h-screen min-h-dvh px-4 pt-4 sm:px-6 md:pr-[6.75rem] md:pl-6 md:pt-8 lg:pr-[7.5rem] xl:pr-[9.5rem] ${
+          /* Room for the 64px tab bar plus the device inset — plus, on mobile, the
+             56px docked player stacked directly above it. The desktop rail has no
+             tab bar, so only the docked player needs clearance there. */
+          recitationVisible || lectureActive
+            ? 'pb-[calc(7.5rem+env(safe-area-inset-bottom,0px))] md:pb-24'
+            : 'pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:pb-8'
         }`}>
-          <div className="w-full max-w-md mx-auto sm:max-w-xl md:max-w-3xl lg:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
+          <div className="mx-auto w-full max-w-[60rem]">
+            <PwaNotice />
             <SyncNotice syncState={syncState} onSyncNow={onSyncNow} />
             {/* Hidden while the reader is on Settings: the very switch this points at is
                 already on that screen, so repeating the pitch there would be noise. */}
@@ -1034,7 +1039,7 @@ function AppContent({
               {/* Selecting the active tab again remounts its screen. */}
               {screen === 'home' && <HomeScreen key={`home-${resetNonce}`} settings={settings} navigate={navigate} />}
               {screen === 'quran' && <QuranScreen key={`quran-${resetNonce}`} settings={settings} params={params} />}
-              {screen === 'planner' && <PlannerScreen key={`planner-${resetNonce}`} navigate={navigate} />}
+              {screen === 'planner' && <PlannerScreen key={`planner-${resetNonce}`} navigate={navigate} params={params} />}
               {screen === 'prayer' && <PrayerScreen key={`prayer-${resetNonce}`} settings={settings} onSaveSettings={save} navigate={navigate} params={params} />}
               {screen === 'salah' && <PrayerGuideScreen key={`salah-${resetNonce}`} navigate={navigate} />}
               {screen === 'hadith' && <HadithScreen key={`hadith-${resetNonce}`} params={params} />}
@@ -1113,9 +1118,8 @@ function AppContent({
 
 function ScreenLoading() {
   return (
-    <div className="flex min-h-24 items-center justify-center gap-2" role="status" aria-label="جارٍ التحميل">
-      <img src="/icons/icon-192.png" alt="" className="h-8 w-8 rounded-lg" />
-      <span className="text-xs text-primary-600 dark:text-primary-300">جارٍ التحميل...</span>
+    <div className="min-h-24 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
+      <Skeleton lines={3} />
     </div>
   );
 }

@@ -40,6 +40,7 @@ import {
   type AdminUser,
 } from '@/utils/adminStats';
 import { supabase } from '@/utils/sync/supabaseClient';
+import { toArabicDigits, toArabicNumber } from '@/data/surahs';
 
 interface AdminScreenProps {
   /** The allow-listed account that opened this dashboard. */
@@ -57,7 +58,7 @@ type LoadState =
 type AdminTab = 'all' | 'analytics' | 'users' | 'system' | 'tools';
 
 function formatCount(value: number): string {
-  return value.toLocaleString('en-US');
+  return toArabicNumber(value);
 }
 
 /** "منذ ٣ دقائق" — a dashboard's timestamp nobody has to decode. */
@@ -67,13 +68,13 @@ function timeAgo(iso: string | null): string | null {
   if (!Number.isFinite(at)) return null;
   const minutes = Math.round((Date.now() - at) / 60_000);
   if (minutes < 1) return 'الآن';
-  if (minutes < 60) return `منذ ${minutes} دقيقة`;
+  if (minutes < 60) return toArabicDigits(`منذ ${minutes} دقيقة`);
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `منذ ${hours} ساعة`;
+  if (hours < 24) return toArabicDigits(`منذ ${hours} ساعة`);
   const days = Math.round(hours / 24);
-  if (days < 30) return `منذ ${days} يوم`;
+  if (days < 30) return toArabicDigits(`منذ ${days} يوم`);
   const months = Math.round(days / 30);
-  return `منذ ${months} شهر`;
+  return toArabicDigits(`منذ ${months} شهر`);
 }
 
 function formatDate(iso: string | null): string {
@@ -661,7 +662,7 @@ function KpiHighlightsBar({ stats }: { stats: AdminStats }) {
           <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">نسبة تحويل الزوار إلى حسابات</p>
           <div className="mt-0.5 flex items-baseline gap-1.5">
             <span className="text-xl font-black text-primary-900 dark:text-primary-50" dir="ltr">
-              {conversionRate}%
+              {toArabicDigits(conversionRate)}٪
             </span>
             <span className="text-[0.6875rem] text-gray-500">من إجمالي الأجهزة</span>
           </div>
@@ -676,9 +677,9 @@ function KpiHighlightsBar({ stats }: { stats: AdminStats }) {
           <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">معدل النشاط الأسبوعي</p>
           <div className="mt-0.5 flex items-baseline gap-1.5">
             <span className="text-xl font-black text-primary-900 dark:text-primary-50" dir="ltr">
-              {activeRate7d}%
+              {toArabicDigits(activeRate7d)}٪
             </span>
-            <span className="text-[0.6875rem] text-gray-500">نشطون في 7 أيام</span>
+            <span className="text-[0.6875rem] text-gray-500">نشطون في ٧ أيام</span>
           </div>
         </div>
       </Card>
@@ -691,7 +692,7 @@ function KpiHighlightsBar({ stats }: { stats: AdminStats }) {
           <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">حصة فتحات الحسابات المسجلة</p>
           <div className="mt-0.5 flex items-baseline gap-1.5">
             <span className="text-xl font-black text-primary-900 dark:text-primary-50" dir="ltr">
-              {registeredOpensRate}%
+              {toArabicDigits(registeredOpensRate)}٪
             </span>
             <span className="text-[0.6875rem] text-gray-500">من كل الفتحات</span>
           </div>
@@ -719,7 +720,7 @@ function DailyChart({ daily }: { daily: AdminStats['daily'] }) {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <h2 className="text-sm font-bold text-primary-900 dark:text-primary-50">آخر 14 يوم</h2>
+            <h2 className="text-sm font-bold text-primary-900 dark:text-primary-50">آخر ١٤ يوم</h2>
             <span className="rounded-full bg-primary-100 px-2 py-0.5 text-[0.625rem] font-bold text-primary-800 dark:bg-primary-900 dark:text-primary-200">
               {formatCount(totalUsersPeriod + totalGuestsPeriod)} إجمالي الفتحات
             </span>
@@ -779,7 +780,7 @@ function DailyChart({ daily }: { daily: AdminStats['daily'] }) {
         <div className="mt-3 flex items-center justify-between rounded-xl bg-primary-50/70 px-3 py-1.5 text-xs font-semibold text-primary-900 dark:bg-primary-900/50 dark:text-primary-100 animate-fade-in">
           <span>التاريخ: {hoveredDay.day}</span>
           <div className="flex items-center gap-4">
-            <span className="text-primary-700 dark:text-primary-300">حسابات: {hoveredDay.users}</span>
+            <span className="text-primary-700 dark:text-primary-300">حسابات: {toArabicNumber(hoveredDay.users)}</span>
             <span className="text-gold-600 dark:text-gold-400">بدون حساب: {hoveredDay.guests}</span>
             <span className="text-gray-500">المجموع: {hoveredDay.users + hoveredDay.guests}</span>
           </div>
@@ -788,7 +789,7 @@ function DailyChart({ daily }: { daily: AdminStats['daily'] }) {
 
       <div
         role="img"
-        aria-label="عدد الحسابات النشطة والأجهزة بدون حساب يومياً خلال آخر 14 يوماً"
+        aria-label="عدد الحسابات النشطة والأجهزة بدون حساب يومياً خلال آخر ١٤ يوماً"
         className="mt-4 flex h-36 items-end gap-1"
         dir="ltr"
       >
@@ -810,7 +811,7 @@ function DailyChart({ daily }: { daily: AdminStats['daily'] }) {
                       filterMode === 'users' ? 'w-full' : 'w-1/2'
                     } rounded-t-sm bg-primary-600 transition-all hover:brightness-110`}
                     style={{ height: `${(entry.users / peak) * 100}%` }}
-                    title={`${entry.day} — حسابات: ${entry.users}`}
+                    title={`${entry.day} — حسابات: ${toArabicNumber(entry.users)}`}
                   />
                 )}
                 {showGuests && (
@@ -819,7 +820,7 @@ function DailyChart({ daily }: { daily: AdminStats['daily'] }) {
                       filterMode === 'guests' ? 'w-full' : 'w-1/2'
                     } rounded-t-sm bg-gold-400 transition-all hover:brightness-110`}
                     style={{ height: `${(entry.guests / peak) * 100}%` }}
-                    title={`${entry.day} — بدون حساب: ${entry.guests}`}
+                    title={`${entry.day} — بدون حساب: ${toArabicNumber(entry.guests)}`}
                   />
                 )}
               </div>
@@ -917,7 +918,7 @@ function SystemHealthSection({ stats }: { stats: AdminStats }) {
           <div>
             <span className="block text-xs font-semibold text-gray-500 dark:text-gray-400">حماية البيانات (RLS)</span>
             <span className="mt-0.5 block text-sm font-bold text-primary-900 dark:text-primary-50">
-              مفعّلة وصارمة بنسبة 100%
+              مفعّلة وصارمة بنسبة ١٠٠٪
             </span>
           </div>
         </Card>
@@ -963,7 +964,7 @@ function SystemHealthSection({ stats }: { stats: AdminStats }) {
           <div className="text-xs leading-relaxed text-primary-800 dark:text-primary-200">
             <p className="font-semibold">سياسة الخصوصية وحماية أجهزة الزوار:</p>
             <p className="mt-0.5 text-gray-600 dark:text-gray-300">
-              تُحتسب زيارات «بدون حساب» عبر معرّف عشوائي فريد ومشفّر يتم توليده محلياً على الجهاز دون جمع أي بيانات شخصية أو موقع جغرافي.
+              تُحتسب زيارات «بدون حساب» بمعرّف عشوائي يُولَّد محلياً، ويُخزَّن عنوان الشبكة على الخادم لمنع التكرار فقط، دون استخدامه لتحديد الموقع.
               {stats.firstTrackedAt && ` بدأ تسجيل الفعاليات منذ ${timeAgo(stats.firstTrackedAt)}.`}
             </p>
           </div>
@@ -1218,9 +1219,9 @@ export function AdminScreen({ accountEmail, onSignOut, onOpenApp }: AdminScreenP
                 className="bg-transparent font-medium text-primary-800 outline-none dark:text-primary-200"
               >
                 <option value={0}>معطل</option>
-                <option value={30}>كل 30 ث</option>
+                <option value={30}>كل ٣٠ ث</option>
                 <option value={60}>كل دقيقة</option>
-                <option value={300}>كل 5 د</option>
+                <option value={300}>كل ٥ د</option>
               </select>
             </div>
 
@@ -1318,15 +1319,15 @@ export function AdminScreen({ accountEmail, onSignOut, onOpenApp }: AdminScreenP
                 />
                 <StatCard
                   icon={<CalendarPlus size={18} />}
-                  label="حسابات جديدة — 7 أيام"
+                  label="حسابات جديدة — ٧ أيام"
                   value={stats.usersCreated7d}
-                  hint={`آخر 30 يوماً: ${formatCount(stats.usersCreated30d)}`}
+                  hint={`آخر ٣٠ يوماً: ${formatCount(stats.usersCreated30d)}`}
                 />
                 <StatCard
                   icon={<UserCheck size={18} />}
-                  label="نشطون — 7 أيام"
+                  label="نشطون — ٧ أيام"
                   value={stats.activeUsers7d}
-                  hint={`آخر 30 يوماً: ${formatCount(stats.activeUsers30d)}`}
+                  hint={`آخر ٣٠ يوماً: ${formatCount(stats.activeUsers30d)}`}
                 />
                 <StatCard
                   icon={<Smartphone size={18} />}
@@ -1337,24 +1338,24 @@ export function AdminScreen({ accountEmail, onSignOut, onOpenApp }: AdminScreenP
                 />
                 <StatCard
                   icon={<Smartphone size={18} />}
-                  label="بدون حساب — 7 أيام"
+                  label="بدون حساب — ٧ أيام"
                   value={stats.guestDevices7d}
                   hint="أجهزة فتحت التطبيق"
                 />
                 <StatCard
                   icon={<UserCheck size={18} />}
-                  label="نشطون — 30 يوماً"
+                  label="نشطون — ٣٠ يوماً"
                   value={stats.activeUsers30d}
                   hint="حسابات فتحت التطبيق"
                 />
                 <StatCard
                   icon={<Activity size={18} />}
-                  label="فتحات بدون حساب — 7 أيام"
+                  label="فتحات بدون حساب — ٧ أيام"
                   value={stats.guestOpens7d}
                 />
                 <StatCard
                   icon={<Activity size={18} />}
-                  label="فتحات التطبيق — 7 أيام"
+                  label="فتحات التطبيق — ٧ أيام"
                   value={stats.appOpens7d}
                   hint={`منها ${formatCount(stats.appOpens7d - stats.guestOpens7d)} بحسابات مسجّلة`}
                 />

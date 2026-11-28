@@ -11,12 +11,12 @@ import { PrayerTimesSection } from '@/components/settings/PrayerTimesSection';
 import { HijriSection } from '@/components/settings/HijriSection';
 import { FontSection } from '@/components/settings/FontSection';
 import { AboutSection } from '@/components/settings/AboutSection';
-import { DeveloperSection } from '@/components/settings/DeveloperSection';
 import { UISettingsSection } from '@/components/settings/UISettingsSection';
 import { type Settings } from '@/db/database';
 import { type ColorPalette } from '@/utils/colorThemes';
 import { type NavParams } from '@/hooks/useApp';
 import type { CloudSyncState, SignOutOptions, SignOutResult } from '@/utils/sync/cloudSync';
+import { scrollBehavior } from '@/utils/motion';
 
 /** Section ids a caller may ask to be scrolled into view. */
 const SCROLLABLE_SECTIONS = new Set(['notifications']);
@@ -75,7 +75,7 @@ export function SettingsScreen({
     const tryScroll = () => {
       const target = document.getElementById(id);
       if (target) {
-        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        target.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
         // Smooth scrolling is an animation, and an animation never runs in a document that
         // is not being painted (a hidden WebView, an unfocused tab). Confirm it actually
         // moved and fall back to jumping, so the reader always lands on the section.
@@ -136,7 +136,6 @@ export function SettingsScreen({
         </div>
       </div>
       <AboutSection />
-      <DeveloperSection />
     </div>
   );
 }
