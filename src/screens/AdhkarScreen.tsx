@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { scrollBehavior } from '@/utils/motion';
 import {
   Check,
   CheckCircle,
@@ -371,7 +372,7 @@ export function AdhkarScreen({ params }: AdhkarScreenProps = {}) {
     const frame = requestAnimationFrame(() => {
       document
         .getElementById(`dhikr-${deepLinkDhikrId}`)
-        ?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+        ?.scrollIntoView?.({ behavior: scrollBehavior(), block: 'center' });
     });
     return () => cancelAnimationFrame(frame);
   }, [deepLinkDhikrId]);
@@ -660,18 +661,19 @@ export function AdhkarScreen({ params }: AdhkarScreenProps = {}) {
         currentDay={state.day}
       />
 
-      <div className="relative">
-        <Search size={17} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400" />
+      <div className="app-search-wrap">
+        <Search size={17} className="app-search-icon" aria-hidden="true" />
         <input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="ابحث في نص الذكر أو المرجع..."
           aria-label="البحث في كل الأذكار"
-          className="w-full rounded-xl border border-primary-100 bg-white py-2.5 pr-10 pl-10 text-sm text-primary-800 placeholder:text-gray-400 focus:border-primary-400 focus:outline-hidden dark:border-primary-800 dark:bg-primary-900/40 dark:text-primary-100"
+          dir="rtl"
+          className="app-search-input app-search-input--clear outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
         />
         {query && (
-          <button onClick={() => setQuery('')} aria-label="مسح البحث" className="absolute left-0 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-gray-400 hover:text-gray-600">
-            <X size={16} />
+          <button type="button" onClick={() => setQuery('')} aria-label="مسح البحث" className="app-search-clear focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]">
+            <X size={16} aria-hidden="true" />
           </button>
         )}
       </div>
@@ -767,7 +769,7 @@ export function AdhkarScreen({ params }: AdhkarScreenProps = {}) {
       </Card>
 
       {notice && (
-        <div role="status" className="fixed bottom-24 left-1/2 z-50 max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-xl bg-primary-900 px-4 py-2.5 text-center text-sm text-white shadow-lg md:bottom-8">
+        <div role="status" className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] left-1/2 z-50 max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-xl bg-primary-900 px-4 py-2.5 text-center text-sm text-white shadow-lg md:bottom-8">
           {notice}
         </div>
       )}
@@ -1128,7 +1130,7 @@ function DhikrCard({
             disabled={sharing}
             aria-label="مشاركة الذكر كصورة"
             aria-busy={sharing}
-            className="flex h-10 w-10 items-center justify-center rounded-lg text-gray-400 hover:bg-primary-100 hover:text-primary-600 dark:hover:bg-primary-800/40 md:h-11 md:w-11"
+            className="app-share-action focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
           >
             {sharing ? <LoaderCircle size={16} className="animate-spin" /> : <Share2 size={16} />}
           </button>
@@ -1145,7 +1147,7 @@ function DhikrCard({
             type="button"
             onClick={onCopy}
             aria-label="نسخ الذكر ومرجعه"
-            className="flex h-10 w-10 items-center justify-center rounded-lg text-gray-400 hover:bg-primary-100 hover:text-primary-600 dark:hover:bg-primary-800/40 md:h-11 md:w-11"
+            className="app-copy-action focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
           >
             <Copy size={16} />
           </button>

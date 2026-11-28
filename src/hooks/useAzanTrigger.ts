@@ -13,6 +13,7 @@ import { hasNotificationPermission } from '@/utils/notifications';
 import { onAdhanOverlay, stopAdhanPlayback } from '@/utils/adhanOverlay';
 import { onClockChange, trustedNow, trustedNowMs } from '@/utils/clock';
 import { isNativeOpenFresh, isStaleAzanOpen } from '@/utils/azanOpenPolicy';
+import { releaseAudioFocus, takeAudioFocus } from '@/utils/audio/audioFocus';
 import type { PrayerKey } from '@/utils/prayer/prayerTracker';
 
 export interface AzanTriggerState {
@@ -139,6 +140,22 @@ export function useAzanTrigger(settings: Settings | null) {
       if (instant != null && !options.force && isFired(instant)) return;
       if (instant != null) markFired(instant);
 
+      // The call may be sounded by the notification channel, the native alarm speaker,
+      // or this page — whichever it is, no recitation or lecture may share the air with
+      // it. A page with the adhan sound switched off and no channel ringing stays silent,
+      // so it must not silence anything either.
+      const ringing = options.ringing;
+      const nativePlayback = options.nativePlayback;
+      const channelOrNativeRings =
+        ringing === true ||
+        nativePlayback === true ||
+        (options.fromNotification === true && ringing !== false);
+      const pageWillSpeak =
+        Boolean(settings?.adhanSound) && ringing !== true && nativePlayback !== true;
+      const adhanSounds =
+        options.isPreview === true || options.isTest === true || channelOrNativeRings || pageWillSpeak;
+      if (adhanSounds) takeAudioFocus('adhan');
+
       setAzanState((prev) => {
         if (prev.isOpen && prev.prayerKey === prayerKey) {
           // The plugin's card event and the native takeover event can both arrive for
@@ -169,11 +186,13 @@ export function useAzanTrigger(settings: Settings | null) {
         };
       });
     },
-    [isFired, markFired],
+    [isFired, markFired, settings?.adhanSound],
   );
 
   const triggerAzan = useCallback(
     (prayerKey: PrayerKey, prayerName?: string, prayerTime?: Date, isPreview = false) => {
+      // Every manual trigger asks for the adhan page to be heard, preview included.
+      takeAudioFocus('adhan');
       setAzanState({ isOpen: true, prayerKey, prayerName, prayerTime, isPreview, fromNotification: false });
     },
     [],
@@ -185,6 +204,7 @@ export function useAzanTrigger(settings: Settings | null) {
     // playing. Closing the page is the reader's explicit «stop»; never leave a call
     // running in the background after the page is gone.
     void stopAdhanPlayback();
+    releaseAudioFocus('adhan');
   }, []);
 
   const refreshNotificationPermission = useCallback(async () => {

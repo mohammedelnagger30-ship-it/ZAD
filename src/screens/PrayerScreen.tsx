@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { Moon, Sunrise, MapPin, BarChart3, Sun, Sunset, Check, X, Clock, Sparkles, BookOpen, ChevronLeft, Minus, Plus } from 'lucide-react';
+import { Moon, Sunrise, MapPin, BarChart3, Sun, Sunset, Check, Clock, Sparkles, BookOpen, ChevronLeft, ChevronDown, AlertTriangle, Minus, Plus } from 'lucide-react';
 import { Card, Button, Badge, SectionHeader, EmptyState, PageHeader } from '@/components/ui';
 import { SCREEN_METADATA } from '@/navigation/screenMetadata';
 import { PrayerStatusSheet } from '@/components/PrayerStatusSheet';
@@ -18,10 +18,12 @@ import {
   type IqamahPrayerKey,
   CITY_PRESETS,
   isEgyptianLocation,
+  isTomorrowPrayer,
 } from '@/utils/prayer/prayerTimes';
 import { useCountdownClock, usePrayerSchedule } from '@/hooks/usePrayerSchedule';
 import { useDialogBehavior } from '@/hooks/useDialogBehavior';
 import { trustedNow } from '@/utils/clock';
+import { scrollBehavior } from '@/utils/motion';
 import {
   getDayPrayerRecords,
   confirmPrayer,
@@ -40,6 +42,7 @@ import {
   type DayPrayerGrid,
 } from '@/utils/prayer/prayerTracker';
 import { todayKey, formatArabicDate, getHijriDate } from '@/utils/dateUtils';
+import { toArabicNumber } from '@/data/surahs';
 
 interface PrayerScreenProps {
   settings: Settings;
@@ -54,10 +57,10 @@ function GuideBanner({ navigate }: Pick<PrayerScreenProps, 'navigate'>) {
     <button
       type="button"
       onClick={() => navigate('salah')}
-      className="group flex w-full items-center gap-3 rounded-2xl border border-gold-300/70 bg-gold-50/40 px-4 py-3.5 text-right shadow-xs transition-all hover:border-gold-400 hover:shadow-md dark:border-[#cfa95c]/40 dark:bg-[#cfa95c]/[0.05] dark:hover:border-[#cfa95c]/70"
+      className="group flex w-full items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3.5 text-right shadow-xs transition-all hover:border-[var(--primary)] hover:shadow-md"
     >
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gold-500/15 text-gold-700 dark:bg-[#cfa95c]/15 dark:text-[#cfa95c]">
-        <BookOpen size={19} />
+      <span className="app-icon-soft flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
+        <BookOpen size={19} aria-hidden="true" />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-bold text-primary-900 dark:text-primary-50">فقه الصلاة</span>
@@ -76,11 +79,32 @@ interface SheetTarget {
   prayer: PrayerKey;
   label: string;
   isHistorical: boolean;
+  /** Passed, unlogged prayer from today: the sheet offers only the qada action. */
+  qada: boolean;
 }
 
 const PRAYER_ICONS: Record<string, typeof Moon> = {
   fajr: Sunrise, sunrise: Sun, dhuhr: Sun, asr: Sun, maghrib: Sunset, isha: Moon,
 };
+
+const REGISTRATION_EXPLAINER_KEY = 'qura:registration-explainer-seen';
+
+function registrationExplainerSeen(): boolean {
+  try {
+    return localStorage.getItem(REGISTRATION_EXPLAINER_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function rememberRegistrationExplainer(): void {
+  try {
+    localStorage.setItem(REGISTRATION_EXPLAINER_KEY, '1');
+  } catch {
+    // A private session still gets the explanation on this visit; it simply
+    // cannot be remembered once the browser forgets local storage.
+  }
+}
 
 const NOTIFIABLE_PRAYER_KEYS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 
@@ -100,6 +124,10 @@ export function PrayerScreen({ settings, onSaveSettings, navigate, params }: Pra
   const [showIqamahEditor, setShowIqamahEditor] = useState(false);
   // Which (day, prayer) the status sheet is open for, if any.
   const [sheet, setSheet] = useState<SheetTarget | null>(null);
+  // The long explanation is shown once, when the reader first meets this page;
+  // after that the summary stays and the detail is one tap away.
+  const [firstRegistrationVisit] = useState(() => !registrationExplainerSeen());
+  const [registrationOpen, setRegistrationOpen] = useState(firstRegistrationVisit);
   // Reference clock for the countdown: per-second only in the last minute before a
   // prayer (see useCountdownClock) — not for the whole day.
   const nextPrayerTargetRef = useRef<number | null>(null);
@@ -107,10 +135,14 @@ export function PrayerScreen({ settings, onSaveSettings, navigate, params }: Pra
   const today = trustedNow();
 
   useEffect(() => {
+    if (firstRegistrationVisit) rememberRegistrationExplainer();
+  }, [firstRegistrationVisit]);
+
+  useEffect(() => {
     const prayerKey = params?.prayerKey;
     if (typeof prayerKey !== 'string' || !NOTIFIABLE_PRAYER_KEYS.includes(prayerKey)) return;
     document.getElementById(`prayer-time-${prayerKey}`)?.scrollIntoView({
-      behavior: 'smooth',
+      behavior: scrollBehavior(),
       block: 'center',
     });
   }, [params]);
@@ -171,8 +203,11 @@ export function PrayerScreen({ settings, onSaveSettings, navigate, params }: Pra
   }, [load]);
 
   // The midnight rollover above re-runs `load()`; the schedule hook only re-runs
-  // on the day turning or the settings changing (see usePrayerSchedule).
-  const { prayerTimeZone: timeZone, prayerResult, nextPrayer } = usePrayerSchedule({
+  // on the day turning or the settings changing (see usePrayerSchedule). A retry
+  // bumps this key so a transient calculation failure can be tried again in place.
+  const [scheduleRetryKey, setScheduleRetryKey] = useState(0);
+  const retrySchedule = () => setScheduleRetryKey((key) => key + 1);
+  const { prayerTimeZone: timeZone, prayerResult, nextPrayer, prayerError } = usePrayerSchedule({
     latitude: settings.latitude,
     longitude: settings.longitude,
     calcMethod: settings.calcMethod,
@@ -181,6 +216,7 @@ export function PrayerScreen({ settings, onSaveSettings, navigate, params }: Pra
     cityName: settings.cityName,
     prayerTimeAdjustments: settings.prayerTimeAdjustments,
     now,
+    retryKey: scheduleRetryKey,
   });
 
   // The clock re-reads the ref at every wake, so pointing it at the next prayer's
@@ -277,6 +313,16 @@ export function PrayerScreen({ settings, onSaveSettings, navigate, params }: Pra
     void load();
   };
 
+  /** The grid is authoritative for the day being edited, including null. Needed
+   *  here as well as in the sheet so an unrecorded past slot stays writable as qada. */
+  const statusForSheet = (date: string, prayer: PrayerKey): PrayerStatus | null => {
+    const row = grid.find((g) => g.date === date);
+    if (row) return (row.status[prayer] ?? null) as PrayerStatus | null;
+    return date === todayKey()
+      ? ((records[prayer as string] as PrayerStatus | null) ?? null)
+      : null;
+  };
+
   const handleLocationPick = async (lat: number, lng: number, name: string) => {
     const city = CITY_PRESETS.find((preset) => preset.name === name);
     onSaveSettings({
@@ -322,12 +368,26 @@ export function PrayerScreen({ settings, onSaveSettings, navigate, params }: Pra
       <div className="space-y-4 pb-4">
         <PageHeader title="مواقيت الصلاة" icon={<SCREEN_METADATA.prayer.icon size={20} />} />
         <GuideBanner navigate={navigate} />
-        <EmptyState
-          icon={<MapPin size={48} />}
-          title="حدد موقعك"
-          description="اختر مدينتك أو اسمح بتحديد موقعك تلقائياً لحساب مواقيت الصلاة"
-          action={<Button onClick={() => setShowLocation(true)} variant="primary">تحديد الموقع</Button>}
-        />
+        {prayerError ? (
+          <EmptyState
+            icon={<AlertTriangle size={48} />}
+            title="تعذّر حساب المواقيت"
+            description={prayerError}
+            action={
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button onClick={retrySchedule} variant="primary">إعادة المحاولة</Button>
+                <Button onClick={() => setShowLocation(true)} variant="secondary">تحديد الموقع</Button>
+              </div>
+            }
+          />
+        ) : (
+          <EmptyState
+            icon={<MapPin size={48} />}
+            title="حدد موقعك"
+            description="اختر مدينتك أو اسمح بتحديد موقعك تلقائياً لحساب مواقيت الصلاة"
+            action={<Button onClick={() => setShowLocation(true)} variant="primary">تحديد الموقع</Button>}
+          />
+        )}
         {showLocation && (
           <LocationPicker
             onPick={handleLocationPick}
@@ -348,7 +408,7 @@ export function PrayerScreen({ settings, onSaveSettings, navigate, params }: Pra
   ) as Partial<Record<IqamahPrayerKey, Date>>;
 
   return (
-    <div className="space-y-6 pb-6">
+    <div className="mx-auto w-full max-w-[60rem] space-y-6 pb-6">
       <PageHeader
         title="مواقيت الصلاة"
         description={`${formatArabicDate(today)} — ${getHijriDate(today, settings.hijriAdjustment)}`}
@@ -370,28 +430,45 @@ export function PrayerScreen({ settings, onSaveSettings, navigate, params }: Pra
       {/* Only when the device itself can silence the adhan — nothing to show otherwise. */}
       <DeviceProtectionBanner />
 
+      {prayerError && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[var(--surface-soft)] px-4 py-3 text-sm font-bold text-[var(--danger)]">
+          <span>{prayerError}</span>
+          <button
+            type="button"
+            onClick={retrySchedule}
+            className="rounded-lg border border-[var(--danger)] px-3 py-1.5 text-xs font-bold text-[var(--danger)] transition hover:bg-[var(--danger)] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--danger)]"
+          >
+            إعادة المحاولة
+          </button>
+        </div>
+      )}
+
       {/* Enhanced Next Prayer Highlight — deep high-contrast gradient that stays readable on every palette */}
       {nextPrayer && (
-        <div className="relative isolate overflow-hidden rounded-[2rem] p-6 shadow-2xl backdrop-blur-sm">
-          {/* Deep primary gradient: light mode uses 600→900 for strong contrast, dark mode uses 700→950 */}
+        <div className="relative isolate overflow-hidden rounded-[2rem] p-5 shadow-2xl backdrop-blur-sm md:p-8">
           <div className="app-brand-panel absolute inset-0 rounded-[2rem] bg-gradient-to-br from-primary-600 via-primary-700 to-primary-900 dark:from-primary-700 dark:via-primary-800 dark:to-primary-950" />
-          {/* Ambient accent glow for depth */}
-          <div className="pointer-events-none absolute -top-8 -right-8 -z-10 h-48 w-48 rounded-full bg-[var(--func-accent)]/25 blur-3xl dark:bg-[var(--func-accent)]/15" />
-          {/* Decorative patterns — clearer borders for light mode */}
-          <div className="pointer-events-none absolute -right-20 -top-20 -z-10 h-64 w-64 rounded-full border-4 border-white/20 dark:border-white/10" />
-          <div className="pointer-events-none absolute -right-10 top-10 -z-10 h-40 w-40 rounded-full border-4 border-white/20 dark:border-white/10" />
-          <div className="pointer-events-none absolute right-1/3 bottom-0 -z-10 h-48 w-48 rounded-full border-4 border-white/20 dark:border-white/10 opacity-70" />
-          <Clock className="pointer-events-none absolute -right-8 bottom-0 -z-10 h-40 w-40 rotate-12 text-white/[0.12] dark:text-white/[0.08]" />
+          <div className="qura-hero-pattern" aria-hidden="true" />
 
-          <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-            <div className="flex-1">
-              <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/25 px-3 py-1.5 backdrop-blur-xs border border-white/30 dark:border-white/15">
-                <span className="h-2 w-2 rounded-full bg-[var(--func-accent)] animate-pulse shadow-[0_0_16px_var(--func-accent)]" />
-                <p className="text-xs font-semibold text-white">الصلاة القادمة</p>
+          <div className="relative flex flex-col gap-4 md:flex-row md:items-center md:justify-between md:gap-6">
+            <div className="min-w-0 flex-1">
+              <div
+                className="mb-3 inline-flex items-center gap-2 rounded-full px-3 py-1.5 backdrop-blur-md"
+                style={{ background: 'rgba(0,0,0,.18)', border: '1px solid rgba(255,255,255,.14)' }}
+              >
+                <span
+                  className="h-2 w-2 animate-pulse rounded-full"
+                  style={{ backgroundColor: 'var(--gold)' }}
+                  aria-hidden="true"
+                />
+                <p className="text-sm font-semibold text-white/90">
+                  {isTomorrowPrayer(nextPrayer, now, timeZone) ? 'فجر الغد' : 'الصلاة القادمة'}
+                </p>
               </div>
-              <h2 className="text-4xl font-bold leading-tight sm:text-5xl text-white">{nextPrayer.arabicName}</h2>
-              <p className="mt-3 text-xl font-semibold text-gold-300 drop-shadow-[0_2px_6px_rgba(0,0,0,0.55)]">
-                {getTimeUntil(nextPrayer.time, now)}
+              <h2 className="qura-hero-title font-bold text-white">{nextPrayer.arabicName}</h2>
+              {/* The countdown lives in the prayer card below, so the hero never
+                  repeats the same «بعد X» badge twice on one screen. */}
+              <p className="qura-hero-copy mt-3 font-semibold text-white/90 drop-shadow-[0_2px_6px_rgba(0,0,0,0.55)]">
+                مواقيت اليوم محسوبة على موقعك
               </p>
               <button
                 type="button"
@@ -416,18 +493,29 @@ export function PrayerScreen({ settings, onSaveSettings, navigate, params }: Pra
                 عرض صفحة الأذان
               </button>
             </div>
-            <div className="flex flex-col items-center justify-center rounded-3xl bg-white/25 backdrop-blur-xs px-6 py-4 border border-white/30 shadow-xl dark:bg-white/10 dark:border-white/15">
-              <p className="text-5xl font-bold text-white sm:text-6xl">
+            {/* The same glass plate as the home hero: no gold frame, just a quiet
+                dark veil on the gradient. Wider and shallower so the larger clock
+                has room without turning the hero into a square. */}
+            <div
+              className="flex w-full min-w-0 flex-col items-center justify-center rounded-2xl px-5 py-2 sm:w-[24rem] md:w-[28rem] md:px-8"
+              style={{
+                background: 'rgba(0,0,0,.18)',
+                border: '1px solid rgba(255,255,255,.14)',
+                backdropFilter: 'blur(10px)',
+                WebkitBackdropFilter: 'blur(10px)',
+              }}
+            >
+              <p className="prayer-hero-time font-bold text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.55)]">
                 {formatTime12h(nextPrayer.time, timeZone)}
               </p>
-              <p className="mt-1 text-xs text-white/90 dark:text-white/80">وقت الصلاة</p>
+              <p className="mt-0.5 text-sm font-semibold text-white/90">وقت الصلاة</p>
             </div>
           </div>
         </div>
       )}
 
       {/* Enhanced Prayer Times List */}
-      <div>
+      <div className="w-full">
         <SectionHeader
           title="صلوات اليوم"
           icon={<Moon size={20} />}
@@ -443,39 +531,120 @@ export function PrayerScreen({ settings, onSaveSettings, navigate, params }: Pra
           }
         />
         <div className="mb-4 rounded-2xl bg-primary-50 dark:bg-primary-900/30 p-4 border border-primary-100 dark:border-primary-800">
-          <p className="text-sm leading-relaxed text-gray-600 dark:text-gray-300">
-            هذه مواقيت الفرائض الخمس: الأذان والإقامة لكل صلاة. تُفتح كل صلاة للتسجيل من ميعاد
-            أذانها وتُغلق بتأذين التي بعدها — فلا يقبل التسجيل خارج وقتها. تصحيح صلوات الأمس
-            متاح طوال اليوم التالي. وأما السنن الرواتب والنوافل فمكانها صفحة «النوافل».
+          <p className="line-clamp-2 text-sm leading-relaxed text-[var(--text-secondary)]">
+            هذه مواقيت الفرائض الخمس: الأذان والإقامة لكل صلاة. تُفتح كل صلاة للتسجيل من أذانها وتُغلق بأذان التي بعدها، وما فات من اليوم يُسجَّل قضاءً.
           </p>
+          <button
+            type="button"
+            onClick={() => setRegistrationOpen((open) => !open)}
+            aria-expanded={registrationOpen}
+            aria-controls="registration-explainer"
+            className="mt-2 flex min-h-11 items-center gap-1.5 text-sm font-bold text-[var(--primary-dark)] transition-colors hover:text-[var(--primary)]"
+          >
+            <span>كيف يعمل التسجيل؟</span>
+            <ChevronDown
+              size={16}
+              aria-hidden="true"
+              className={`transition-transform duration-200 ${registrationOpen ? 'rotate-180' : ''}`}
+            />
+          </button>
+          {registrationOpen && (
+            <p id="registration-explainer" className="mt-1 text-sm leading-relaxed text-[var(--text-secondary)]">
+              لا يُقبل التسجيل في وقت الصلاة خارج نافذتها: من أذانها إلى أذان التي بعدها. وما فات من اليوم يُسجَّل قضاءً، وتصحيح صلوات الأمس متاح طوال اليوم التالي. وأما السنن الرواتب والنوافل فمكانها صفحة «النوافل».
+            </p>
+          )}
         </div>
         <div className="space-y-4">
           {prayerResult.prayers.map((prayer) => {
             const isSunrise = prayer.name === 'sunrise';
             const Icon = PRAYER_ICONS[prayer.name] || Moon;
             const confirmed = (records[prayer.name] as PrayerStatus | null | undefined) ?? null;
-            // Recordable only inside its own window: from this prayer's adhan
-            // until the next prayer's adhan. Before it there is nothing to
-            // record; after it the day's list shuts and tomorrow's correction
-            // rule (أمس) opens instead.
-            const answerable = !isSunrise && recordingOpen(prayer.name);
+            const inWindow = recordingOpen(prayer.name);
+            const isNext = nextPrayer?.name === prayer.name;
+            const recorded = confirmed === 'ontime' || confirmed === 'late';
+            const missed = confirmed === 'missed';
+            const open = !isSunrise && !confirmed && inWindow;
+            const passed = !isSunrise && !confirmed && !inWindow && prayer.passed;
+            const actionable = open || passed;
+
+            // One visual language: ✓ تمت for recorded, ○ انقضى وقتها for a quiet
+            // passed prayer, and a real button for the two pressable states. The
+            // expired note is deliberately small and neutral — the button says
+            // exactly what to do, so the card does not have to say it twice.
+            const status = isSunrise ? (
+              <Badge variant="gold"><Sun size={12} aria-hidden="true" /> شروق</Badge>
+            ) : recorded || missed ? (
+              <span className={`inline-flex items-center gap-1 ${
+                recorded
+                  ? 'text-sm font-bold text-[var(--success)]'
+                  : 'text-xs font-medium text-[var(--text-secondary)]'
+              }`}>
+                {recorded ? <Check size={14} aria-hidden="true" /> : <span aria-hidden="true">○</span>}
+                {recorded ? 'تمت' : 'انقضى وقتها'}
+              </span>
+            ) : passed ? (
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--text-secondary)]">
+                <span aria-hidden="true">○</span> انقضى وقتها
+              </span>
+            ) : null;
+
+            // The upcoming badge appears only in this card — never a second time
+            // in the hero. Its text and clock icon make the gold edge non-colour-only.
+            const upcomingBadge = isNext && !isSunrise ? (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--gold)] bg-[var(--gold-soft)] px-2.5 py-0.5 text-xs font-bold text-[var(--gold-text)]">
+                <Clock size={12} aria-hidden="true" />
+                {getTimeUntil(prayer.time, now)}
+              </span>
+            ) : null;
+
+            const lateBadge = confirmed === 'late' ? (
+              <Badge variant="warning"><Clock size={12} aria-hidden="true" /> قضاء</Badge>
+            ) : null;
+
+            const action = actionable ? (
+              <button
+                type="button"
+                onClick={() =>
+                  setSheet({
+                    date: todayKey(),
+                    prayer: prayer.name as PrayerKey,
+                    label: PRAYER_LABELS_AR[prayer.name as PrayerKey],
+                    isHistorical: false,
+                    qada: passed,
+                  })
+                }
+                aria-label={
+                  open
+                    ? `تسجيل صلاة ${prayer.arabicName}`
+                    : `تسجيل صلاة ${prayer.arabicName} قضاءً`
+                }
+                className="min-h-11 shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 text-[13px] font-semibold text-[var(--text-secondary)] transition hover:bg-[var(--primary-soft)] hover:text-[var(--primary-dark)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
+              >
+                {open ? 'سجّلها' : 'سجّلها قضاءً'}
+              </button>
+            ) : null;
 
             const row = (
-              <div className="flex items-center gap-4">
-                <div className={`relative flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border-2 ${
-                  prayer.passed
-                    ? 'border-primary-300 bg-gradient-to-br from-primary-100 to-primary-200 dark:border-primary-700 dark:from-primary-800 dark:to-primary-900'
-                    : 'border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-800/50'
+              <div className="flex items-center gap-3 md:gap-4">
+                <div className={`app-icon-soft flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border-2 ${
+                  isNext || prayer.passed ? 'border-[var(--primary)]' : 'border-[var(--border)] opacity-70'
                 }`}>
-                  <Icon size={24} className={prayer.passed ? 'text-primary-600 dark:text-gold-400' : 'text-gray-400'} />
-                  {prayer.passed && <div className="absolute -bottom-1 -right-1 h-2.5 w-2.5 rounded-full bg-gold-400 shadow-xs" />}
+                  <Icon size={24} aria-hidden="true" />
                 </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-lg font-bold text-primary-800 dark:text-primary-100">{prayer.arabicName}</p>
+                <div className="min-w-0 flex-1">
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                    <p className="min-w-0 truncate text-lg font-bold text-primary-800 dark:text-primary-100">{prayer.arabicName}</p>
+                    <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+                      {status}
+                      {lateBadge}
+                      {upcomingBadge}
+                      {action}
+                    </span>
+                  </div>
                   {/* The row *is* the table the reader asked for: أذان and
                       إقامة side by side. Sunrise has no جماعة, so it keeps its
                       single time. */}
-                  <p className="text-sm text-gray-500 dark:text-gray-400 font-medium">
+                  <p className="text-sm font-medium text-gray-500 dark:text-gray-400">
                     {isSunrise ? (
                       formatTime12h(prayer.time, timeZone)
                     ) : (
@@ -493,51 +662,17 @@ export function PrayerScreen({ settings, onSaveSettings, navigate, params }: Pra
                     )}
                   </p>
                 </div>
-                {isSunrise ? (
-                  <Badge variant="gold"><Sun size={12} /> شروق</Badge>
-                ) : !prayer.passed ? (
-                  <Badge variant="neutral">{getTimeUntil(prayer.time, now)}</Badge>
-                ) : (
-                  <span className="flex flex-col items-end gap-1">
-                    {confirmed === 'ontime' && <Badge variant="success"><Check size={12} /> في وقتها</Badge>}
-                    {confirmed === 'late' && <Badge variant="warning"><Clock size={12} /> قضاء</Badge>}
-                    {confirmed === 'missed' && <Badge variant="error"><X size={12} /> لم صلَّ</Badge>}
-                    {!confirmed && <Badge variant="neutral">لم تسجّلها</Badge>}
-                    <span className="text-xs text-primary-600 dark:text-gold-400 font-medium">
-                      {!answerable
-                        ? 'انتهى وقت التسجيل'
-                        : confirmed
-                          ? 'اضغط للعرض'
-                          : 'اضغط للتأكيد'}
-                    </span>
-                  </span>
-                )}
               </div>
             );
 
-            const prayerCard = !answerable ? (
-              <Card className="p-5!">{row}</Card>
-            ) : (
-              <button
-                onClick={() =>
-                  setSheet({
-                    date: todayKey(),
-                    prayer: prayer.name as PrayerKey,
-                    label: PRAYER_LABELS_AR[prayer.name as PrayerKey],
-                    isHistorical: false,
-                  })
-                }
-                aria-label={`صلاة ${prayer.arabicName} — ${
-                  confirmed ? 'مسجّلة، اضغط للعرض' : 'لم تسجّل بعد، اضغط للتأكيد'
-                }`}
-                className={`block w-full text-right p-5 rounded-3xl border-r-4 transition-all duration-300 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-100 dark:focus-visible:ring-primary-900/50 ${
-                  confirmed
-                    ? 'border-r-primary-500 bg-white dark:bg-primary-900/40 hover:bg-primary-50 dark:hover:bg-primary-800/40 shadow-md'
-                    : 'border-r-gray-200 dark:border-r-gray-700 bg-white dark:bg-primary-900/40 hover:border-r-primary-400 dark:hover:border-r-primary-600 hover:shadow-lg'
-                }`}
-              >
+            const prayerCard = (
+              <div className={`rounded-3xl p-5 transition-all duration-300 ${
+                isNext && !isSunrise
+                  ? 'border-2 border-[var(--gold)] bg-[var(--gold-soft)] shadow-md'
+                  : 'border border-[var(--border)] bg-[var(--surface)] shadow-sm'
+              }`}>
                 {row}
-              </button>
+              </div>
             );
 
             return (
@@ -560,10 +695,10 @@ export function PrayerScreen({ settings, onSaveSettings, navigate, params }: Pra
       <button
         type="button"
         onClick={() => navigate('nawafil')}
-        className="group flex w-full items-center gap-3 rounded-2xl border border-violet-300/70 bg-violet-50/50 px-4 py-3.5 text-right shadow-xs transition-all hover:border-violet-400 hover:shadow-md dark:border-violet-500/40 dark:bg-violet-500/10 dark:hover:border-violet-400/70"
+        className="group flex w-full items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3.5 text-right shadow-xs transition-all hover:border-[var(--primary)] hover:shadow-md"
       >
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-500/15 text-violet-700 dark:bg-violet-400/15 dark:text-violet-300">
-          <Sparkles size={19} />
+        <span className="app-icon-soft flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
+          <Sparkles size={19} aria-hidden="true" />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-bold text-primary-900 dark:text-primary-50">
@@ -586,15 +721,21 @@ export function PrayerScreen({ settings, onSaveSettings, navigate, params }: Pra
           <Card className="p-5!">
             <PrayerWeekGrid
               grid={grid}
-              onEdit={(date, prayer, _status, label) =>
-                setSheet({ date, prayer, label, isHistorical: date !== todayKey() })
+              onEdit={(date, prayer, status, label) =>
+                setSheet({
+                  date,
+                  prayer,
+                  label,
+                  isHistorical: date !== todayKey(),
+                  qada: date === todayKey() && !status && !recordingOpen(prayer),
+                })
               }
             />
             <div className="mt-4 rounded-2xl bg-primary-50 dark:bg-primary-900/30 p-4 border border-primary-100 dark:border-primary-800">
-              <p className="text-sm leading-relaxed text-gray-600 dark:text-gray-300">
-                يمكنك تسجيل اليوم أو أمس فقط؛ الأيام الأقدم للعرض. والتأكيد يُحفظ فور الضغط ولا يمكن تغييره بعد ذلك.
-                النقاط الصغيرة أسفل كل خانة هي السنن الرواتب المرتبطة بها: ملوّنة تعني صُلّيت، وحافّة فارغة تعني
-                لم تُسجَّل بعد — اضغط الخانة عشان تسجلها مع صلاتها في نفس الخطوة.
+              <p className="text-sm leading-[1.9] text-[var(--text-secondary)]">
+                يمكنك تسجيل اليوم أو أمس فقط؛ الأيام الأقدم للعرض. الخانة بعلامة ✓ تعني أن الصلاة
+                سُجّلت، والخلية الفارغة تعني أنها بانتظار التسجيل. المربّعات الصغيرة أسفل كل خانة
+                هي السنن الرواتب: ملوّنة تعني صُلّيت، وذات حافّة تعني أنها بانتظار التسجيل.
               </p>
             </div>
           </Card>
@@ -609,11 +750,11 @@ export function PrayerScreen({ settings, onSaveSettings, navigate, params }: Pra
             <div className="flex items-center justify-between mb-4">
               <div>
                 <p className="text-sm text-gray-500 dark:text-gray-400 font-medium">نسبة الالتزام</p>
-                <p className="text-4xl font-bold text-primary-700 dark:text-gold-400 mt-1">{stats.percentage}%</p>
+                <p className="text-4xl font-bold text-primary-700 dark:text-gold-400 mt-1">{toArabicNumber(stats.percentage)}٪</p>
               </div>
               <div className="h-20 w-20 rounded-full border-4 border-primary-200 dark:border-primary-800 flex items-center justify-center">
                 <div className="h-16 w-16 rounded-full bg-linear-to-br from-primary-500 to-gold-400 flex items-center justify-center">
-                  <span className="text-white font-bold text-lg">{stats.percentage}%</span>
+                  <span className="text-white font-bold text-lg">{toArabicNumber(stats.percentage)}٪</span>
                 </div>
               </div>
             </div>
@@ -623,29 +764,29 @@ export function PrayerScreen({ settings, onSaveSettings, navigate, params }: Pra
                 style={{ width: `${stats.percentage}%` }}
               />
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-6">
+            <div className="mt-6 grid auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div className="rounded-2xl bg-success-50 dark:bg-success-900/20 p-4 border border-success-200 dark:border-success-800 text-center">
-                <p className="text-2xl font-bold text-success-600">{stats.ontime}</p>
+                <p className="text-2xl font-bold text-success-600">{toArabicNumber(stats.ontime)}</p>
                 <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">في وقتها</p>
               </div>
               <div className="rounded-2xl bg-warning-50 dark:bg-warning-900/20 p-4 border border-warning-200 dark:border-warning-800 text-center">
-                <p className="text-2xl font-bold text-warning-600">{stats.late}</p>
+                <p className="text-2xl font-bold text-warning-600">{toArabicNumber(stats.late)}</p>
                 <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">قضاء</p>
               </div>
               <div className="rounded-2xl bg-error-50 dark:bg-error-900/20 p-4 border border-error-200 dark:border-error-800 text-center">
-                <p className="text-2xl font-bold text-error-600">{stats.missed}</p>
+                <p className="text-2xl font-bold text-error-600">{toArabicNumber(stats.missed)}</p>
                 <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">فائتة</p>
               </div>
               <div className="rounded-2xl bg-gray-50 dark:bg-gray-800/30 p-4 border border-gray-200 dark:border-gray-700 text-center">
-                <p className="text-2xl font-bold text-gray-400">{stats.unconfirmed}</p>
-                <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">لم تسجّلها</p>
+                <p className="text-2xl font-bold text-gray-400">{toArabicNumber(stats.unconfirmed)}</p>
+                <p className="text-sm text-[var(--text-secondary)] mt-1">بانتظار التسجيل</p>
               </div>
             </div>
             {stats.unconfirmed > 0 && (
               <div className="mt-4 rounded-2xl bg-primary-50 dark:bg-primary-900/30 p-4 border border-primary-100 dark:border-primary-800">
-                <p className="text-sm leading-relaxed text-gray-600 dark:text-gray-300">
-                  «لم تسجّلها» يعني إن الوقت عدّى والتسجيل مش موجود — مش إنك ما صليتهاش.
-                  اضغط على أي خانة متاحة في الشبكة فوق لتسجيلها، وخانات الأمس تُصحَّح طوال اليوم.
+                <p className="text-sm leading-[1.9] text-[var(--text-secondary)]">
+                  الخلية الفارغة تعني أن الوقت عدّى بلا تسجيل — ليست حكماً على الصلاة.
+                  اضغط على أي خانة متاحة في الشبكة فوق لتسجيلها قضاءً، وخانات الأمس تُصحَّح طوال اليوم.
                 </p>
               </div>
             )}
@@ -691,28 +832,18 @@ export function PrayerScreen({ settings, onSaveSettings, navigate, params }: Pra
             ).prayers.find((p) => p.name === sheet.prayer)!.time,
             timeZone,
           )}
-          status={(() => {
-            // The grid row is authoritative for the day being edited, *including* when
-            // its status is null. The old `??` chain fell through to `records` — which
-            // only ever holds today's five prayers — every time the grid said
-            // "unrecorded", so yesterday's cell opened with today's answer and then
-            // disagreed with the sheet for the rest of the week.
-            const row = grid.find((g) => g.date === sheet.date);
-            if (row) return (row.status[sheet.prayer] ?? null) as PrayerStatus | null;
-            // Before the grid loads, only today's list can say anything at all.
-            return sheet.date === todayKey()
-              ? ((records[sheet.prayer] as PrayerStatus | null) ?? null)
-              : null;
-          })()}
+          status={statusForSheet(sheet.date, sheet.prayer)}
           editable={
             canEditPrayerDate(sheet.date) &&
-            // Today is additionally bound to the prayer's own window (adhan →
-            // the next adhan); an idle sheet that outlives its window turns
-            // read-only instead of letting a tap land outside the prayer's time.
-            // Yesterday needs no window — the whole day is its correction time.
-            (sheet.date !== todayKey() || recordingOpen(sheet.prayer))
+            // Yesterday is fully editable. Today stays writable inside the prayer's
+            // window, and an unrecorded slot remains writable as qada after it; a
+            // recorded slot becomes read-only until tomorrow's correction window.
+            (sheet.date !== todayKey() ||
+              recordingOpen(sheet.prayer) ||
+              statusForSheet(sheet.date, sheet.prayer) === null)
           }
           isHistorical={sheet.isHistorical}
+          qada={sheet.qada}
           dateLabel={sheet.label}
           sunnahs={grid.find((g) => g.date === sheet.date)?.sunnah[sheet.prayer]}
           onToggleSunnah={(type) => void handleSheetSunnahToggle(type)}

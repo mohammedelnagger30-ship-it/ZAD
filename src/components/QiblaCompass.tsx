@@ -241,8 +241,8 @@ export function QiblaCompass({ qiblaDirection, contextLabel }: QiblaCompassProps
             <p className="mt-0.5 text-xs text-gray-400 dark:text-gray-500">{contextLabel}</p>
           )}
         </div>
-        <div className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-linear-to-br from-gold-100 to-gold-200 dark:from-gold-900/30 dark:to-gold-900/50">
-          <Compass size={26} className="text-gold-600 dark:text-gold-400" aria-hidden="true" />
+        <div className="app-icon-soft relative flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl">
+          <Compass size={26} aria-hidden="true" />
         </div>
       </div>
 
@@ -250,7 +250,7 @@ export function QiblaCompass({ qiblaDirection, contextLabel }: QiblaCompassProps
         <button
           type="button"
           onClick={() => void requestPermission()}
-          className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 text-sm font-bold text-white hover:bg-primary-700 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500"
+          className="mt-4 inline-flex min-h-11 w-full max-w-[20rem] items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 text-sm font-bold text-white hover:bg-primary-700 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500"
         >
           <Compass size={17} aria-hidden="true" />
           تفعيل البوصلة الحية
@@ -284,7 +284,7 @@ export function QiblaCompass({ qiblaDirection, contextLabel }: QiblaCompassProps
             }
             className={`relative h-52 w-52 select-none rounded-full border-4 transition-colors duration-300 ${
               aligned
-                ? 'border-success-400 bg-success-50 shadow-[0_0_30px_rgba(16,185,129,0.35)] dark:border-success-500 dark:bg-success-900/20'
+                ? 'border-success-400 bg-success-50 shadow-[0_0_30px_var(--brand-glow)] dark:border-success-500 dark:bg-success-900/20'
                 : 'border-primary-200 bg-white shadow-lg dark:border-primary-700 dark:bg-primary-900/50'
             }`}
           >

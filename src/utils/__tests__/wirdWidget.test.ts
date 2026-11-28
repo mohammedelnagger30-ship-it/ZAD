@@ -165,6 +165,6 @@ describe('composeWirdPrayers', () => {
     });
 
     expect(prayers[0].name).toBe('العصر');
-    expect(prayers[0].timeLabel).toBe('12:45 م');
+    expect(prayers[0].timeLabel).toBe('١٢:٤٥ م');
   });
 });

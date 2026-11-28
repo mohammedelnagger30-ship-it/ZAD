@@ -172,7 +172,7 @@ const CONTENT_NOTIFICATION_DAYS = 4;
 export const NOTIFICATION_BRAND = {
   smallIcon: 'ic_qaf_notification',
   largeIcon: 'ic_notification_large',
-  iconColor: '#E2E8E8',
+  iconColor: '#FFFFFF',
   summaryText: 'قُرّة',
 } as const;
 
@@ -1457,28 +1457,9 @@ async function rebuildNotifications(): Promise<void> {
     }
   }
 
-  // One line describing what this rebuild actually produced — the only way to tell,
-  // from a log, whether an entry was never built (a throw above) or built and refused
-  // by the platform (a rejection below).
-  console.log(
-    '[notify] built',
-    JSON.stringify({
-      prayerFallbacks: prayerFallbacks.length,
-      iqamah: iqamahAlerts.length,
-      overlay: overlayAlarms.length,
-      tasks: taskReminders.length,
-      nafl: naflReminders.length,
-      reviews: hifzReviewReminders.length,
-      content: hadithReminders.map(
-        (notification) => `${notification.title}@${(notification.schedule?.at as Date | undefined)?.toISOString?.() ?? '?'}`,
-      ),
-      prePrayer: prePrayerReminders.length,
-      futureContent: futureContentReminders.length,
-      friday: fridayReminders.length,
-      dhikr: dhikrFiller.length,
-    }),
-  );
-
+  // Build diagnostics are intentionally not logged in release: the queue can contain
+  // personal task titles and exact alarm times, and a failed schedule is already
+  // reported to the reader through the warning path below.
   // --- Swap phase: one cancel, one schedule, restore on failure. -------------
   // The snapshot is taken first so a rejected schedule() can put the previous queue
   // back instead of leaving nothing armed at all. Active snoozes (the adhan overlay's
@@ -1547,8 +1528,6 @@ async function rebuildNotifications(): Promise<void> {
     if (scheduled.length > 0) {
       const result = (await LocalNotifications.schedule({ notifications: scheduled })) as unknown as
         { warning?: unknown } | void;
-      console.log('[notify] armed', scheduled.length, 'notifications');
-      console.log('[notify] armed list', scheduled.map((n) => `${n.extra?.type ?? '?'}@${(n.schedule?.at as Date)?.toISOString?.() ?? '?'}`));
       // The plugin reports a refused downgrade (e.g. the exact-alarm permission
       // vanished mid-call) as `warning` — a string on some versions, an object
       // with details on others. Its mere presence means the alarms will still

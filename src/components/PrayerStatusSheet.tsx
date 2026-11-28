@@ -17,6 +17,11 @@ interface PrayerStatusSheetProps {
   onClose: () => void;
   /** True when the record shown is for a day other than today. */
   isHistorical?: boolean;
+  /**
+   * A passed, still-unlogged prayer from today. Offers one quiet action that
+   * saves `late` instead of asking the whole "did I pray it?" question again.
+   */
+  qada?: boolean;
   editable?: boolean;
   dateLabel?: string;
   /**
@@ -57,6 +62,7 @@ export function PrayerStatusSheet({
   onPick,
   onClose,
   isHistorical,
+  qada = false,
   editable = true,
   dateLabel,
   sunnahs = [],
@@ -106,7 +112,7 @@ export function PrayerStatusSheet({
         role="dialog"
         aria-modal="true"
         aria-label={`تأكيد صلاة ${PRAYER_LABELS_AR[prayer]}`}
-        className="w-full max-w-md md:max-w-lg max-h-[90vh] overflow-y-auto overscroll-contain bg-white dark:bg-primary-900 rounded-t-3xl sm:rounded-3xl shadow-2xl animate-slide-up pb-safe"
+        className="w-full max-w-md md:max-w-lg max-h-[90vh] overflow-y-auto overscroll-contain bg-white dark:bg-primary-900 rounded-t-3xl sm:rounded-3xl shadow-2xl animate-slide-up safe-bottom"
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-3 p-5 pb-3">
@@ -119,6 +125,8 @@ export function PrayerStatusSheet({
                 <span className="inline-flex items-center gap-1">
                   <Calendar size={12} /> {dateLabel}
                 </span>
+              ) : qada ? (
+                'فات وقتها — سجّلها قضاءً'
               ) : (
                 'هل صليتها؟'
               )}
@@ -156,7 +164,24 @@ export function PrayerStatusSheet({
         )}
 
         <div className="px-5 space-y-2.5">
-          {OPTIONS.map(({ status: value, label, icon: Icon, active }) => {
+          {qada && editable && (
+            <>
+              <button
+                onClick={() => void pick('late')}
+                className="flex w-full min-h-14 items-center gap-3 rounded-2xl border-2 border-[var(--gold)] bg-[var(--gold-soft)] px-4 py-3 text-right transition-smooth active:scale-[0.99]"
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--surface)] text-[var(--gold-text)]">
+                  <Clock size={20} aria-hidden="true" />
+                </span>
+                <span className="flex-1 font-semibold text-[var(--text)]">صلّيتها قضاء</span>
+                <Check size={18} className="text-[var(--success)]" aria-hidden="true" />
+              </button>
+              <p className="text-sm leading-[1.9] text-[var(--text-secondary)]">
+                سيُسجَّل قضاءً بضغطة واحدة. الأوقات ثابتة ولا تتغيّر بتسجيل القضاء.
+              </p>
+            </>
+          )}
+          {!qada && OPTIONS.map(({ status: value, label, icon: Icon, active }) => {
             const selected = status === value;
             return (
               <button

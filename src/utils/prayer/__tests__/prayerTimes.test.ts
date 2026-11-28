@@ -5,6 +5,7 @@ import {
   addCalendarDays,
   getPrayerTimeZone,
   getNextPrayer,
+  isTomorrowPrayer,
   getTimeUntil,
   getIqamahTime,
   formatTime12h,
@@ -162,24 +163,24 @@ describe('formatTime12h', () => {
   const isha = new Date('2026-10-15T16:42:00Z'); // tonight's isha instant
 
   it('renders the official Cairo wall time whatever the engine knows', () => {
-    expect(formatTime12h(isha, 'Africa/Cairo')).toBe('7:42 م'); // summer time: +03
-    expect(formatTime12h(new Date('2026-01-15T10:00:00Z'), 'Africa/Cairo')).toBe('12:00 م');
-    expect(formatTime12h(new Date('2026-01-15T02:30:00Z'), 'Africa/Cairo')).toBe('4:30 ص');
+    expect(formatTime12h(isha, 'Africa/Cairo')).toBe('٧:٤٢ م'); // summer time: +03
+    expect(formatTime12h(new Date('2026-01-15T10:00:00Z'), 'Africa/Cairo')).toBe('١٢:٠٠ م');
+    expect(formatTime12h(new Date('2026-01-15T02:30:00Z'), 'Africa/Cairo')).toBe('٤:٣٠ ص');
   });
 
   it('survives a platform formatter that throws', () => {
-    expect(withBrokenPlatformFormatter(() => formatTime12h(isha, 'Africa/Cairo'))).toBe('7:42 م');
+    expect(withBrokenPlatformFormatter(() => formatTime12h(isha, 'Africa/Cairo'))).toBe('٧:٤٢ م');
     // Paris in October (still CEST, +02 until the 25th): a city no Egyptian rule
     // covers, on an engine that knows nothing — the bundled database still
     // renders its wall clock.
-    expect(withBrokenPlatformFormatter(() => formatTime12h(isha, 'Europe/Paris'))).toBe('6:42 م');
-    expect(withBrokenPlatformFormatter(() => formatTime12h(new Date('2026-10-25T02:30:00Z'), 'Europe/Paris'))).toBe('3:30 ص');
+    expect(withBrokenPlatformFormatter(() => formatTime12h(isha, 'Europe/Paris'))).toBe('٦:٤٢ م');
+    expect(withBrokenPlatformFormatter(() => formatTime12h(new Date('2026-10-25T02:30:00Z'), 'Europe/Paris'))).toBe('٣:٣٠ ص');
   });
 
   it('renders fixed-offset zones from the bundled database', () => {
-    expect(formatTime12h(isha, 'Asia/Riyadh')).toBe('7:42 م'); // fixed +03
-    expect(formatTime12h(isha, 'Asia/Dubai')).toBe('8:42 م'); // fixed +04
-    expect(formatTime12h(isha, 'UTC')).toBe('4:42 م');
+    expect(formatTime12h(isha, 'Asia/Riyadh')).toBe('٧:٤٢ م'); // fixed +03
+    expect(formatTime12h(isha, 'Asia/Dubai')).toBe('٨:٤٢ م'); // fixed +04
+    expect(formatTime12h(isha, 'UTC')).toBe('٤:٤٢ م');
   });
 });
 
@@ -274,6 +275,22 @@ describe('getNextPrayer', () => {
     expect(next).not.toBeNull();
     expect(next!.name).not.toBe('sunrise');
     expect(Number.isFinite(next!.time.getTime())).toBe(true);
+  });
+});
+
+describe('isTomorrowPrayer', () => {
+  const now = new Date('2026-01-15T12:00:00Z');
+  const fajrAt = (time: string) => ({
+    name: 'fajr',
+    arabicName: 'الفجر',
+    time: new Date(time),
+    passed: false,
+  });
+
+  it('marks a next-day Fajr but not one still on the current city day', () => {
+    expect(isTomorrowPrayer(fajrAt('2026-01-16T06:00:00Z'), now, 'UTC')).toBe(true);
+    expect(isTomorrowPrayer(fajrAt('2026-01-15T18:00:00Z'), now, 'UTC')).toBe(false);
+    expect(isTomorrowPrayer(null, now, 'UTC')).toBe(false);
   });
 });
 

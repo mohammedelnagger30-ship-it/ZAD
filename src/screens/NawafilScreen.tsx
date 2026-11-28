@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { scrollBehavior } from '@/utils/motion';
 import {
   Moon,
   Sunrise,
@@ -20,7 +21,7 @@ import {
   LayoutGrid,
   Repeat,
 } from 'lucide-react';
-import { Card, Badge, SectionHeader, EmptyState } from '@/components/ui';
+import { Card, Badge, SectionHeader, Skeleton } from '@/components/ui';
 import type { Settings } from '@/db/database';
 import {
   formatDateKey,
@@ -376,7 +377,7 @@ export function NawafilScreen({ settings, params }: NawafilScreenProps) {
     const node = document.getElementById(`nawafil-${highlightKey}`);
     if (!node) return;
     const id = window.setTimeout(() => {
-      node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      node.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
     }, 120);
     return () => window.clearTimeout(id);
   }, [highlightKey, loading, filter]);
@@ -544,7 +545,7 @@ export function NawafilScreen({ settings, params }: NawafilScreenProps) {
                   {toArabicNumber(done)} / {toArabicNumber(TOTAL)}
                 </span>
               </div>
-              <div className="flex items-center gap-2 text-xs">
+              <div data-streak className="flex items-center gap-2 text-xs">
                 <span className="w-14 shrink-0 text-white/80">السلسلة</span>
                 <span className="font-bold">
                   {toArabicNumber(streak)} {streak === 1 ? 'يوم' : 'أيام'} متتالية
@@ -627,7 +628,7 @@ export function NawafilScreen({ settings, params }: NawafilScreenProps) {
 
       {/* ---- The نافلة whose window is open right now ---- */}
       {!loading && allDone ? (
-        <Card className="border-gold-300/60 bg-gradient-to-br from-gold-50/70 to-amber-50/50 p-4! dark:border-[#cfa95c]/40 dark:from-[#cfa95c]/[0.08] dark:to-amber-900/10">
+        <Card className="border-gold-300/60 bg-gradient-to-br from-gold-50/70 to-amber-50/50 p-4! dark:border-gold-400/40 dark:from-gold-400/[0.08] dark:to-amber-900/10">
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-gold-400 to-amber-500 text-white shadow-md">
               <Sparkles size={20} />
@@ -764,7 +765,7 @@ export function NawafilScreen({ settings, params }: NawafilScreenProps) {
                         itemDone
                           ? 'border-success-200 bg-success-50/40 dark:border-success-800 dark:bg-success-900/10'
                           : 'border-gray-200 bg-white dark:border-white/10 dark:bg-white/5'
-                      } ${isHighlighted ? 'ring-2 ring-gold-400 ring-offset-2 ring-offset-white dark:ring-[#cfa95c] dark:ring-offset-gray-950' : ''}`}
+                      } ${isHighlighted ? 'ring-2 ring-gold-400 ring-offset-2 ring-offset-white dark:ring-gold-300 dark:ring-offset-gray-950' : ''}`}
                     >
                       <div className="flex items-center gap-3">
                         <div
@@ -836,7 +837,7 @@ export function NawafilScreen({ settings, params }: NawafilScreenProps) {
                                 </p>
                               )}
                               {item.virtue && (
-                                <p className="flex items-start gap-1.5 rounded-xl bg-gold-50/60 px-3 py-2 text-xs leading-6 text-gray-700 dark:bg-[#cfa95c]/[0.07] dark:text-gray-300">
+                                <p className="flex items-start gap-1.5 rounded-xl bg-gold-50/60 px-3 py-2 text-xs leading-6 text-gray-700 dark:bg-gold-400/[0.07] dark:text-gray-300">
                                   <Star size={13} className="mt-1 shrink-0 text-gold-600 dark:text-gold-400" />
                                   <span>{item.virtue}</span>
                                 </p>
@@ -855,18 +856,16 @@ export function NawafilScreen({ settings, params }: NawafilScreenProps) {
       })}
 
       {loading && (
-        <EmptyState
-          icon={<Sparkles size={48} />}
-          title="جارٍ تحميل النوافل..."
-          description="لحظات ويظهر لك كل ما يحتاجه يومك"
-        />
+        <Card className="border-[var(--border)]">
+          <Skeleton lines={4} />
+        </Card>
       )}
 
       {/* ---- Closing tip ---- */}
       {!loading && (
-        <Card className="border-gold-300/60 bg-gradient-to-br from-gold-50/60 to-amber-50/40 p-4! dark:border-[#cfa95c]/40 dark:from-[#cfa95c]/[0.06] dark:to-amber-900/10">
+        <Card className="border-gold-300/60 bg-gradient-to-br from-gold-50/60 to-amber-50/40 p-4! dark:border-gold-400/40 dark:from-gold-400/[0.06] dark:to-amber-900/10">
           <div className="flex items-start gap-2.5">
-            <Sparkles size={17} className="mt-0.5 shrink-0 text-gold-600 dark:text-[#cfa95c]" />
+            <Sparkles size={17} className="mt-0.5 shrink-0 text-gold-600 dark:text-gold-300" />
             <p className="text-sm leading-relaxed text-gray-700 dark:text-gray-300">
               <span className="font-bold">نصيحة: </span>
               لا تُجهد نفسك، وداوم على ما تقدر عليه. الأحبّ إلى الله أدومُها وإن قل، والمقصود
@@ -988,7 +987,7 @@ function RawatibCards({
                       slotDone
                         ? 'border-2 border-success-200 bg-success-50 dark:border-success-800 dark:bg-success-900/20'
                         : 'border-2 border-gray-200 bg-white hover:border-primary-300 dark:border-gray-700 dark:bg-primary-900/40 dark:hover:border-primary-600'
-                    } ${slotHighlighted ? 'ring-2 ring-gold-400 ring-offset-2 ring-offset-white dark:ring-[#cfa95c] dark:ring-offset-gray-950' : ''}`}
+                    } ${slotHighlighted ? 'ring-2 ring-gold-400 ring-offset-2 ring-offset-white dark:ring-gold-300 dark:ring-offset-gray-950' : ''}`}
                   >
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-2">

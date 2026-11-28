@@ -102,7 +102,7 @@ export function SunnahArt({ art, uid, className = '' }: ArtProps) {
               <stop offset="100%" stopColor="currentColor" stopOpacity="0.08" />
             </linearGradient>
             <radialGradient id={`${g}-b`}>
-              <stop offset="0%" stopColor="#fff8ec" />
+              <stop offset="0%" stopColor="#FFFFFF" />
               <stop offset="100%" stopColor="currentColor" />
             </radialGradient>
           </defs>
@@ -136,7 +136,7 @@ export function SunnahArt({ art, uid, className = '' }: ArtProps) {
           ))}
           <defs>
             <linearGradient id={`${g}-a`} x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#fff" stopOpacity="0.9" />
+              <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.9" />
               <stop offset="100%" stopColor="currentColor" stopOpacity="0.55" />
             </linearGradient>
           </defs>
@@ -275,11 +275,11 @@ export function SunnahArt({ art, uid, className = '' }: ArtProps) {
           ))}
           <g className="animate-float" style={{ transformBox: 'fill-box', transformOrigin: 'center' }}>
             <path d="M50 16 C64 36 68 44 68 52 a18 18 0 0 1 -36 0 c0-8 4-16 18-36z" fill={`url(#${g}-a)`} stroke="currentColor" strokeWidth="2" />
-            <circle cx="43" cy="52" r="3.5" fill="#fff" opacity="0.85" />
+            <circle cx="43" cy="52" r="3.5" fill="#FFFFFF" opacity="0.85" />
           </g>
           <defs>
             <linearGradient id={`${g}-a`} x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#fff" stopOpacity="0.9" />
+              <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.9" />
               <stop offset="100%" stopColor="currentColor" stopOpacity="0.5" />
             </linearGradient>
           </defs>
@@ -381,7 +381,7 @@ export function SunnahArt({ art, uid, className = '' }: ArtProps) {
           ))}
           <defs>
             <linearGradient id={`${g}-a`} x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#fff" stopOpacity="0.95" />
+              <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.95" />
               <stop offset="100%" stopColor="currentColor" stopOpacity="0.55" />
             </linearGradient>
           </defs>

@@ -1,4 +1,4 @@
-import { Check, Clock, X, Minus, Sun, Moon } from 'lucide-react';
+import { Check, Sun, Moon } from 'lucide-react';
 import {
   FIVE_PRAYERS,
   PRAYER_LABELS_AR,
@@ -16,16 +16,15 @@ interface PrayerWeekGridProps {
 /**
  * Seven days × five prayers, newest day last.
  *
- * Layout redesign:
- *  - Column headers = prayer names (with sun/moon hint for fajr/isha)
- *  - Row headers = day name + date, right-aligned, today marked with a dot
- *  - Cells = larger touch targets, clear status icons, rawatib dots beneath
- *  - Not-yet-due = faint dash, never a red cross (honesty rule kept)
- *  - Today / yesterday editable; older days read-only
+ * Layout: six equal columns (day + five prayers) shared by the header and rows,
+ * a ✓ for recorded prayers, and an empty cell for everything still owed. The
+ * legend spells out both, so nothing depends on colour alone.
  */
+const GRID_COLUMNS = 'repeat(6, minmax(0, 1fr))';
+
 export function PrayerWeekGrid({ grid, onEdit }: PrayerWeekGridProps) {
 
-  // Prayer icons: fajr = sunrise (sun), isha = night (moon), others = neutral clock
+  // Prayer icons: fajr = sunrise (sun), isha = night (moon), others = neutral sun
   const PRAYER_ICONS = {
     fajr: Sun,
     dhuhr: Sun,
@@ -35,27 +34,24 @@ export function PrayerWeekGrid({ grid, onEdit }: PrayerWeekGridProps) {
   };
 
   return (
-    <div className="lg:max-w-3xl mx-auto">
+    <div className="w-full">
       {/* Section title area handled by caller; this is just the grid */}
       {/* Column headers — prayer names across the top */}
-      <div
-        className="grid gap-1 mb-3"
-        style={{ gridTemplateColumns: 'minmax(4rem,1fr) repeat(5,minmax(0,1fr))' }}
-      >
+      <div className="grid gap-1 px-2 mb-3" style={{ gridTemplateColumns: GRID_COLUMNS }}>
         <span className="sr-only">الأسبوع</span>
         {FIVE_PRAYERS.map((key) => {
           const Icon = PRAYER_ICONS[key];
           return (
             <span
               key={key}
-              className={`flex flex-col items-center gap-1 pt-1 pb-2 text-center font-semibold ${
+              className={`flex min-w-0 flex-col items-center gap-0.5 pb-2 text-center text-xs font-semibold ${
                 key === 'fajr' || key === 'isha'
                   ? 'text-accent-600 dark:text-accent-400'
                   : 'text-gray-600 dark:text-gray-400'
               }`}
             >
-              <Icon size={12} className="mb-0.5" />
-              {PRAYER_LABELS_AR[key]}
+              <Icon size={12} className="mb-0.5" aria-hidden="true" />
+              <span className="w-full truncate">{PRAYER_LABELS_AR[key]}</span>
             </span>
           );
         })}
@@ -67,16 +63,17 @@ export function PrayerWeekGrid({ grid, onEdit }: PrayerWeekGridProps) {
           <div
             key={day.date}
             className={`grid gap-1 items-start rounded-xl px-2 py-2 ${day.isToday ? 'bg-primary-50/60 dark:bg-primary-900/40 ring-1 ring-inset ring-primary-200 dark:ring-primary-700/50 shadow-sm' : 'hover:bg-gray-50 dark:hover:bg-primary-800/20'}`}
-            style={{ gridTemplateColumns: 'minmax(4rem,1fr) repeat(5,minmax(0,1fr))' }}
+            style={{ gridTemplateColumns: GRID_COLUMNS }}
           >
-            {/* Day label — fixed left column */}
-            <div className="flex flex-col items-end min-w-[4rem]">
+            {/* Day label — first of six equal columns, clipped before it can
+                ever sit on top of a prayer cell. */}
+            <div className="flex min-w-0 flex-col items-stretch text-end">
               <span
-                className={`text-xs font-semibold leading-none ${day.isToday ? 'text-primary-700 dark:text-primary-100' : 'text-gray-600 dark:text-gray-300'}`}
+                className={`w-full truncate text-xs font-semibold leading-tight ${day.isToday ? 'text-primary-700 dark:text-primary-100' : 'text-gray-600 dark:text-gray-300'}`}
               >
                 {day.isToday ? 'اليوم' : day.dayName}
               </span>
-              <span className="text-[0.625rem] md:text-xs text-gray-400 dark:text-gray-500 tabular-nums">
+              <span className="w-full truncate text-xs text-gray-400 dark:text-gray-500 tabular-nums">
                 {day.dayNumber}
               </span>
             </div>
@@ -112,22 +109,21 @@ function GridCell({
   const name = PRAYER_LABELS_AR[prayer];
   const slots = day.sunnah[prayer];
 
-  // Not time yet — nothing is owed, so this must not read as a failure.
+  // Not time yet — nothing is owed, so an empty cell is the honest answer.
   if (!due && !status) {
     return (
       <span
-        className="h-12 md:h-16 rounded-xl bg-gray-100/50 dark:bg-primary-800/20 flex items-center justify-center text-gray-300 dark:text-primary-700/50"
+        role="img"
+        className="h-12 md:h-16 rounded-xl bg-[var(--surface-soft)] flex items-center justify-center"
         aria-label={`${name} لم يحن وقتها بعد`}
         title="لم يحن وقتها بعد"
-      >
-        <Minus size={13} />
-      </span>
+      />
     );
   }
 
   const visual = VISUALS[status ?? 'unconfirmed'];
   const Icon = visual.icon;
-  const stateLabel = status ? AR_STATE[status] : 'لم تسجّلها';
+  const stateLabel = status ? AR_STATE[status] : 'بانتظار التسجيل';
 
   // Today's cell opens only inside the prayer's window — its own adhan until the
   // next adhan. Yesterday stays open for corrections all day and older days stay
@@ -139,7 +135,7 @@ function GridCell({
     slots.length === 0
       ? ''
       : doneCount === 0
-        ? '، السنة الراتبة لم تُسجَّل'
+        ? '، السنة الراتبة بانتظار التسجيل'
         : doneCount === slots.length
           ? '، السنة الراتبة صُلّيت'
           : `، ${doneCount} من ${slots.length} رواتب`;
@@ -148,7 +144,7 @@ function GridCell({
   // refusing a tap. The correction opens again when the date turns it to أمس.
   const closedNote =
     day.isToday && !day.open[prayer]
-      ? ' — انتهى وقت التسجيل، يُصحَّح غدًا كأمس'
+      ? ' — فات وقتها، تُسجَّل قضاءً'
       : '';
 
   const label = `${name} — ${stateLabel}${rawatibLabel}${closedNote}`;
@@ -159,21 +155,23 @@ function GridCell({
         {slots.map((slot) => (
           <span
             key={slot.type}
-            title={slot.label}
-            className={`h-2 w-2 rounded-full shrink-0 ${slot.done ? 'bg-success-600 dark:bg-success-400' : 'border border-gray-400 dark:border-gray-500'}`}
+            className={`h-2 w-2 rounded-[2px] shrink-0 ${slot.done ? 'bg-[var(--success)]' : 'border border-[var(--text-secondary)]'}`}
           />
         ))}
       </span>
     ) : null;
 
+  const mark = Icon ? <Icon size={16} className={visual.iconClass} aria-hidden="true" /> : null;
+
   if (!editable) {
     return (
       <span
+        role="img"
         className={`h-12 md:h-16 rounded-xl flex flex-col items-center justify-center gap-1 ${visual.cell}`}
         aria-label={label}
         title={label}
       >
-        <Icon size={14} className={visual.iconClass} />
+        {mark}
         {dots}
       </span>
     );
@@ -186,61 +184,62 @@ function GridCell({
       title={label}
       className={`h-12 md:h-16 rounded-xl flex flex-col items-center justify-center gap-1 ${visual.cell} ring-offset-1 hover:ring-2 hover:ring-primary-300 dark:hover:ring-primary-500 transition-shadow active:scale-95`}
     >
-      <Icon size={14} className={visual.iconClass} />
+      {mark}
       {dots}
     </button>
   );
 }
 
 const AR_STATE: Record<PrayerStatus, string> = {
-  ontime: 'في وقتها',
+  ontime: 'تمت',
   late: 'قضاء',
   missed: 'ما صليتهاش',
 };
 
 const VISUALS: Record<
   PrayerStatus | 'unconfirmed',
-  { cell: string; iconClass: string; icon: typeof Check }
+  { cell: string; iconClass: string; icon: typeof Check | null }
 > = {
   ontime: {
-    cell: 'bg-success-100 dark:bg-success-900/40',
-    iconClass: 'text-success-600 dark:text-success-300',
+    cell: 'bg-[var(--primary-soft)]',
+    iconClass: 'text-[var(--success)]',
     icon: Check,
   },
   late: {
-    cell: 'bg-warning-100 dark:bg-warning-900/40',
-    iconClass: 'text-warning-600 dark:text-warning-300',
-    icon: Clock,
+    cell: 'bg-[var(--gold-soft)]',
+    iconClass: 'text-[var(--gold-text)]',
+    icon: Check,
   },
   missed: {
-    cell: 'bg-error-100 dark:bg-error-900/40',
-    iconClass: 'text-error-600 dark:text-error-300',
-    icon: X,
+    cell: 'bg-[var(--surface-soft)]',
+    iconClass: 'text-[var(--text-secondary)]',
+    icon: null,
   },
   unconfirmed: {
-    // Due but never logged. Deliberately hollow rather than filled red — the user may
-    // simply not have opened the app, and a loud red cross would be a lie about the
-    // prayer itself.
-    cell: 'bg-gray-100 dark:bg-primary-800/40 border border-dashed border-gray-300 dark:border-primary-600',
-    iconClass: 'text-gray-400 dark:text-gray-500',
-    icon: Minus,
+    // Due but never logged. Empty on purpose — the reader may simply not have
+    // opened the app, and a loud cross would be a lie about the prayer itself.
+    cell: 'bg-[var(--surface-soft)] border border-dashed border-[var(--border)]',
+    iconClass: 'text-[var(--text-secondary)]',
+    icon: null,
   },
 };
 
 function Legend() {
-  const items: { label: string; cls: string }[] = [
-    { label: 'في وقتها', cls: 'rounded bg-success-100 dark:bg-success-900/40' },
-    { label: 'قضاء', cls: 'rounded bg-warning-100 dark:bg-warning-900/40' },
-    { label: 'ما صليتهاش', cls: 'rounded bg-error-100 dark:bg-error-900/40' },
-    { label: 'لم تسجّلها', cls: 'rounded bg-gray-100 dark:bg-primary-800/40 border border-dashed border-gray-300 dark:border-primary-600' },
-    { label: 'راتبة مسجّلة', cls: 'rounded-full bg-success-600 dark:bg-success-400' },
-    { label: 'راتبة لم تُسجَّل', cls: 'rounded-full bg-transparent border border-gray-400 dark:border-gray-500' },
+  const items: { label: string; cls: string; glyph?: string }[] = [
+    { label: 'تمت', cls: 'rounded bg-[var(--primary-soft)] text-[var(--success)]', glyph: '✓' },
+    { label: 'قضاء', cls: 'rounded bg-[var(--gold-soft)] text-[var(--gold-text)]', glyph: '✓' },
+    { label: 'ما صليتهاش', cls: 'rounded bg-[var(--surface-soft)]' },
+    { label: 'بانتظار التسجيل', cls: 'rounded bg-[var(--surface-soft)] border border-dashed border-[var(--border)]' },
+    { label: 'راتبة مسجّلة', cls: 'rounded-[2px] bg-[var(--success)]' },
+    { label: 'راتبة لم تُسجَّل', cls: 'rounded-[2px] border border-[var(--text-secondary)]' },
   ];
   return (
     <div className="flex flex-wrap gap-x-3 gap-y-1 mt-4 pt-2.5 border-t border-primary-100 dark:border-primary-800/50">
       {items.map((i) => (
-        <span key={i.label} className="inline-flex items-center gap-1.5 text-[0.6875rem] md:text-xs text-gray-500 dark:text-gray-400">
-          <span className={`w-3.5 h-3.5 shrink-0 ${i.cls}`} />
+        <span key={i.label} className="inline-flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+          <span className={`flex h-4 w-4 shrink-0 items-center justify-center font-bold leading-none ${i.cls}`}>
+            {i.glyph ?? ''}
+          </span>
           {i.label}
         </span>
       ))}

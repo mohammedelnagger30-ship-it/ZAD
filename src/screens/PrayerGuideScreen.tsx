@@ -8,6 +8,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { Card } from '@/components/ui';
+import { scrollBehavior } from '@/utils/motion';
 import { PrayerPosture } from '@/components/PrayerPosture';
 import {
   PRAYER_GUIDE_INTRO_QURAN,
@@ -35,7 +36,7 @@ const SECTIONS = [
 ] as const;
 
 const QUOTE_FRAME =
-  'mt-3 rounded-xl border-r-[3px] border-gold-400/80 bg-primary-50/70 px-3.5 py-3 dark:border-[#cfa95c]/70 dark:bg-[#cfa95c]/[0.06] md:text-lg lg:max-w-[62ch]';
+  'mt-3 rounded-xl border-r-[3px] border-gold-400/80 bg-primary-50/70 px-3.5 py-3 dark:border-gold-400/70 dark:bg-gold-400/[0.06] md:text-lg lg:max-w-[62ch]';
 
 function SourceLine({ item, className = '' }: { item: PrayerGuideItem; className?: string }) {
   return (
@@ -70,7 +71,7 @@ function SectionHeading({
         className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
           tone === 'error'
             ? 'bg-error-50 text-error-600 dark:bg-error-900/30 dark:text-error-400'
-            : 'bg-primary-100 text-primary-700 dark:bg-[#cfa95c]/15 dark:text-[#cfa95c]'
+            : 'bg-primary-100 text-primary-700 dark:bg-gold-400/15 dark:text-gold-300'
         }`}
       >
         {icon}
@@ -110,8 +111,8 @@ function MovementCard({ item }: { item: PrayerGuideStep }) {
         <div className="-m-1 flex shrink-0 items-center justify-center">
           <PrayerPosture
             posture={item.posture}
-            className="h-20 w-20 text-primary-800/75 dark:text-[#cfa95c]/85 md:h-28 md:w-28"
-            accentClassName="text-gold-600 dark:text-[#cfa95c]"
+            className="h-20 w-20 text-primary-800/75 dark:text-gold-300/85 md:h-28 md:w-28"
+            accentClassName="text-gold-600 dark:text-gold-300"
           />
         </div>
         <div className="min-w-0 pt-2">
@@ -151,7 +152,7 @@ function SunnahCard({ item }: { item: PrayerGuideItem }) {
   return (
     <Card className="shadow-md">
       <div className="flex items-start gap-2">
-        <Sparkles size={15} className="mt-0.5 shrink-0 text-gold-600 dark:text-[#cfa95c]" />
+        <Sparkles size={15} className="mt-0.5 shrink-0 text-gold-600 dark:text-gold-300" />
         <div className="min-w-0">
           <p className="text-sm font-bold text-primary-900 dark:text-primary-50">{item.title}</p>
           <p className="truncate text-xs text-gray-500 dark:text-gray-400">{item.hint}</p>
@@ -184,7 +185,7 @@ export function PrayerGuideScreen({ navigate }: PrayerGuideScreenProps) {
     return () => observer.disconnect();
   }, []);
 
-  const goTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const goTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
 
   return (
     <div className="space-y-5 pb-8" dir="rtl">
@@ -235,8 +236,8 @@ export function PrayerGuideScreen({ navigate }: PrayerGuideScreenProps) {
             onClick={() => goTo(section.id)}
             className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors ${
               activeSection === section.id
-                ? 'border-primary-600 bg-primary-600 text-white dark:border-[#cfa95c] dark:bg-[#cfa95c] dark:text-primary-950'
-                : 'border-primary-200 bg-white text-primary-700 hover:border-primary-400 dark:border-primary-700 dark:bg-primary-900/60 dark:text-primary-200 dark:hover:border-[#cfa95c]/60'
+                ? 'border-primary-600 bg-primary-600 text-white dark:border-gold-300 dark:bg-gold-300 dark:text-primary-950'
+                : 'border-primary-200 bg-white text-primary-700 hover:border-primary-400 dark:border-primary-700 dark:bg-primary-900/60 dark:text-primary-200 dark:hover:border-gold-300/60'
             }`}
           >
             <section.icon size={13} />
@@ -264,7 +265,7 @@ export function PrayerGuideScreen({ navigate }: PrayerGuideScreenProps) {
           subtitle="من التكبير إلى التشهد — الصورة مع النص"
           icon={<PersonStanding size={20} />}
         />
-        <Card className="border-gold-200 bg-gold-50/40 dark:border-[#cfa95c]/40 dark:bg-[#cfa95c]/[0.05]">
+        <Card className="border-gold-200 bg-gold-50/40 dark:border-gold-400/40 dark:bg-gold-400/[0.05]">
           <div className="flex items-start gap-3">
             <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gold-500 text-gray-950 shadow-xs">
               <BookOpen size={16} />
@@ -284,7 +285,7 @@ export function PrayerGuideScreen({ navigate }: PrayerGuideScreenProps) {
           <SourceLine item={PRAYER_GUIDE_MOVEMENTS_INTRO} />
         </Card>
 
-        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid auto-rows-fr grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
           {PRAYER_GUIDE_MOVEMENTS.map((item) => (
             <MovementCard key={item.id} item={item} />
           ))}
@@ -311,7 +312,7 @@ export function PrayerGuideScreen({ navigate }: PrayerGuideScreenProps) {
           subtitle="مستحبّات الصلاة، ومع كل واحد مرجعه"
           icon={<Sparkles size={20} />}
         />
-        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid auto-rows-fr grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
           {PRAYER_GUIDE_SUNAN.map((item) => (
             <SunnahCard key={item.id} item={item} />
           ))}

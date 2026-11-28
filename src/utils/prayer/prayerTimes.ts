@@ -8,6 +8,7 @@ import {
   Madhab,
 } from 'adhan';
 import { trustedNow, trustedNowMs } from '@/utils/clock';
+import { toArabicDigits } from '@/data/surahs';
 // The app's own copy of the IANA time-zone database. WebView engines never update
 // once the phone ships, so the platform's rules rot: a 2018 engine believes Egypt
 // never restored summer time, and every zone the calendar touches would drift an
@@ -183,6 +184,22 @@ export function getNextPrayer(
     adjustments,
   );
   return tomorrowTimes.prayers.find((p) => p.name !== 'sunrise') ?? tomorrowTimes.prayers[0] ?? null;
+}
+
+/** True when the next prayer belongs to the city's *next* calendar day. */
+export function isTomorrowPrayer(
+  prayer: PrayerTimeInfo | null,
+  now: Date,
+  timeZone: string,
+): boolean {
+  if (!prayer) return false;
+  const target = calendarDayInZone(prayer.time, timeZone);
+  const tomorrow = addCalendarDays(calendarDayInZone(now, timeZone), 1);
+  return (
+    target.year === tomorrow.year &&
+    target.month === tomorrow.month &&
+    target.day === tomorrow.day
+  );
 }
 
 const MAX_PRAYER_TIME_ADJUSTMENT_MINUTES = 30;
@@ -445,7 +462,7 @@ export function formatTime12h(
   const hour24 = shifted.getUTCHours();
   const hour12 = hour24 % 12 || 12;
   const minute = String(shifted.getUTCMinutes()).padStart(2, '0');
-  return `${hour12}:${minute} ${hour24 < 12 ? 'ص' : 'م'}`;
+  return toArabicDigits(`${hour12}:${minute} ${hour24 < 12 ? 'ص' : 'م'}`);
 }
 
 /**
@@ -465,14 +482,14 @@ export function getTimeUntil(date: Date, now: Date = trustedNow()): string {
 
   // If more than 1 hour, show hours
   if (hours >= 1) {
-    const hourText = hours === 1 ? 'ساعة' : hours === 2 ? 'ساعتين' : `${hours} ساعات`;
+    const hourText = toArabicDigits(hours === 1 ? 'ساعة' : hours === 2 ? 'ساعتين' : `${hours} ساعات`);
     if (minutes === 0 && seconds === 0) {
       return `بعد ${hourText}`;
     }
     if (minutes === 0) {
       return `بعد ${hourText}`;
     }
-    const minText = minutes === 1 ? 'دقيقة' : minutes === 2 ? 'دقيقتين' : `${minutes} دقيقة`;
+    const minText = toArabicDigits(minutes === 1 ? 'دقيقة' : minutes === 2 ? 'دقيقتين' : `${minutes} دقيقة`);
     return `بعد ${hourText} و ${minText}`;
   }
 
@@ -485,10 +502,10 @@ export function getTimeUntil(date: Date, now: Date = trustedNow()): string {
       return `بعد دقيقتين`;
     }
     if (minutes <= 10) {
-      return `بعد ${minutes} دقائق`;
+      return toArabicDigits(`بعد ${minutes} دقائق`);
     }
     // For 11-59 minutes, just show the number
-    return `بعد ${minutes} دقيقة`;
+    return toArabicDigits(`بعد ${minutes} دقيقة`);
   }
 
   // Less than 1 minute - show seconds
@@ -499,9 +516,9 @@ export function getTimeUntil(date: Date, now: Date = trustedNow()): string {
     return 'خلال ثانية واحدة';
   }
   if (seconds <= 10) {
-    return `خلال ${seconds} ثوانٍ`;
+    return toArabicDigits(`خلال ${seconds} ثوانٍ`);
   }
-  return `خلال ${seconds} ثانية`;
+  return toArabicDigits(`خلال ${seconds} ثانية`);
 }
 
 export const CALC_METHODS = [
