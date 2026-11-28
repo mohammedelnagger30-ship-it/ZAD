@@ -80,46 +80,48 @@ export function SmartDayCard({ now, navigate }: SmartDayCardProps) {
 
   return (
     <section
-      className={`smart-day-card smart-day-card--${phase} relative overflow-hidden rounded-3xl border border-primary-100 bg-white p-4 shadow-sm md:p-5 dark:border-primary-800/80 dark:bg-primary-950/70`}
+      className={`smart-day-card smart-day-card--${phase} relative overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm md:p-5`}
       aria-labelledby="smart-day-title"
     >
       <span className="smart-day-card__pattern" aria-hidden="true" />
 
-      <div className="relative flex items-start gap-3">
-        <span className="smart-day-card__icon">
-          <content.Icon size={21} aria-hidden="true" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-gray-500 dark:text-gray-400">
-            <span className="smart-day-card__badge">{content.label}</span>
-            <span>تذكير حسب وقتك</span>
-          </p>
-          <h2
-            id="smart-day-title"
-            className="mt-1.5 text-lg font-extrabold leading-snug text-primary-900 md:text-xl dark:text-primary-100"
-          >
-            {content.title}
-          </h2>
-          <p className="mt-1 text-xs leading-6 text-gray-600 md:text-sm dark:text-gray-300">
-            {content.body}
-          </p>
+      <div className="relative flex items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-1 items-start gap-3">
+          <span className="smart-day-card__icon">
+            <content.Icon size={21} aria-hidden="true" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="flex flex-wrap items-center gap-1.5 text-sm font-bold text-[var(--text-secondary)]">
+              <span className="smart-day-card__badge">{content.label}</span>
+              <span>تذكير حسب وقتك</span>
+            </p>
+            <h2
+              id="smart-day-title"
+              className="mt-1.5 text-lg font-extrabold leading-snug text-primary-900 md:text-xl dark:text-primary-100"
+            >
+              {content.title}
+            </h2>
+            <p className="mt-1 text-[13px] leading-[1.9] text-[var(--text-secondary)]">
+              {content.body}
+            </p>
+          </div>
         </div>
-      </div>
 
-      <div className="relative mt-3.5 flex flex-wrap gap-2">
-        {actions.map((action, index) => (
-          <button
-            key={action.label}
-            type="button"
-            onClick={() => navigate(action.screen, action.params)}
-            className={`smart-day-card__action smart-day-card__action--${
-              index === 0 ? 'primary' : 'secondary'
-            }`}
-          >
-            <action.Icon size={15} aria-hidden="true" />
-            {action.label}
-          </button>
-        ))}
+        <div className="flex shrink-0 flex-col gap-2 sm:flex-row sm:items-center">
+          {actions.map((action, index) => (
+            <button
+              key={action.label}
+              type="button"
+              onClick={() => navigate(action.screen, action.params)}
+              className={`smart-day-card__action smart-day-card__action--${
+                index === 0 ? 'primary' : 'secondary'
+              }`}
+            >
+              <action.Icon size={15} aria-hidden="true" />
+              {action.label}
+            </button>
+          ))}
+        </div>
       </div>
     </section>
   );

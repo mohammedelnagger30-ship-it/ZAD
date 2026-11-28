@@ -379,7 +379,7 @@ export function ContentLibrary({
                         />
                       </div>
                       <p className="text-xs text-primary-600 dark:text-gold-400 mt-1">
-                        {running.label} ({running.percent}%)
+                        {running.label} ({toArabicNumber(running.percent)}٪)
                       </p>
                     </div>
                   )}
@@ -528,7 +528,7 @@ export function ContentLibrary({
                         />
                       </div>
                       <p className="text-xs text-primary-600 dark:text-gold-400 mt-1">
-                        {running.label} ({running.percent}%)
+                        {running.label} ({toArabicNumber(running.percent)}٪)
                       </p>
                     </div>
                   )}
@@ -667,7 +667,7 @@ export function ContentLibrary({
                         />
                       </div>
                       <p className="text-xs text-primary-600 dark:text-gold-400 mt-1">
-                        {running.label} ({running.percent}%)
+                        {running.label} ({toArabicNumber(running.percent)}٪)
                       </p>
                     </div>
                   )}

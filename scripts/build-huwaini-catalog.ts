@@ -206,6 +206,12 @@ function normalizeTitle(raw: string): string {
   return raw.replace(TATWEEL, '').replace(HARAKAT, '').replace(/\s+/g, ' ').trim();
 }
 
+/** Display titles use Arabic-Indic digits; archive metadata and file names stay untouched. */
+const ARABIC_INDIC = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+function arabicTitle(value: string): string {
+  return value.replace(/[0-9]/g, (digit) => ARABIC_INDIC[Number(digit)]);
+}
+
 /**
  * Splits a library title into the run it belongs to and its position inside it, so
  * «سلسلة صحيح السيرة النبوية 3» and «شرح ألفية السيوطي (12)» become members instead of
@@ -667,7 +673,8 @@ function emit(value: unknown, indent = 0): string {
   const entries = Object.entries(value as Record<string, unknown>);
   const lines = entries.map(([key, entry]) => {
     const safeKey = /^[A-Za-z_$][\w$]*$/.test(key) ? key : JSON.stringify(key);
-    return `${pad}  ${safeKey}: ${emit(entry, indent + 2)}`;
+    const printed = key === 'title' && typeof entry === 'string' ? arabicTitle(entry) : entry;
+    return `${pad}  ${safeKey}: ${emit(printed, indent + 2)}`;
   });
   return `{\n${lines.join(',\n')},\n${pad}}`;
 }

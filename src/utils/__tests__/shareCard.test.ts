@@ -15,6 +15,7 @@ import {
   shareContentCard,
   wrapLines,
 } from '@/utils/shareCard';
+import { COLOR_PALETTES } from '@/utils/colorThemes';
 
 /** One unit per character: widths become counts, which are easy to reason about. */
 const measure = (line: string) => line.length;
@@ -91,8 +92,12 @@ describe('share card appearance', () => {
     const rose = getShareCardColors('rose');
 
     expect(ocean.dark).not.toBe(rose.dark);
-    expect(ocean.glow).toContain('3, 105, 161');
-    expect(rose.glow).toContain('190, 24, 93');
+    const asRgb = (hex: string) =>
+      [1, 3, 5].map((offset) => Number.parseInt(hex.slice(offset, offset + 2), 16)).join(', ');
+    const oceanColor = COLOR_PALETTES.find(({ id }) => id === 'ocean')!.color;
+    const roseColor = COLOR_PALETTES.find(({ id }) => id === 'rose')!.color;
+    expect(ocean.glow).toContain(asRgb(oceanColor));
+    expect(rose.glow).toContain(asRgb(roseColor));
   });
 
   it('reads the current app palette when a card does not provide one explicitly', () => {

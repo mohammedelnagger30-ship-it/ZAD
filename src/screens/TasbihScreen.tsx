@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { RotateCcw, Vibrate, Volume2, VolumeX, Check, Flame, Trophy, Layers, Target } from 'lucide-react';
+import { RotateCcw, Undo2, Vibrate, VibrateOff, Volume2, VolumeX, Check, Flame, Trophy, Layers, Target } from 'lucide-react';
 import { Button, Card, PageHeader } from '@/components/ui';
 import { todayKey } from '@/utils/dateUtils';
 import { SCREEN_METADATA } from '@/navigation/screenMetadata';
+import { toArabicNumber } from '@/data/surahs';
 
 const TASBIH_PRESETS = [
   { label: 'سبحان الله', text: 'سُبْحَانَ اللَّهِ', target: 33 },
@@ -58,14 +59,35 @@ function loadState(): TasbihState {
   }
 }
 
-// Tactile vibration handler across native mobile and web
-function triggerHaptic(pattern: number | number[]) {
-  if (typeof window !== 'undefined' && 'navigator' in window && 'vibrate' in navigator) {
-    try {
-      navigator.vibrate(pattern);
-    } catch {
-      // Ignore vibration permissions or restrictions
-    }
+const HAPTIC_KEY = 'qura:tasbih-haptics';
+const SOUND_KEY = 'qura:tasbih-sound';
+
+function readFlag(key: string): boolean {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw === null ? true : raw === '1';
+  } catch {
+    return true;
+  }
+}
+
+function saveFlag(key: string, value: boolean): void {
+  try {
+    localStorage.setItem(key, value ? '1' : '0');
+  } catch {
+    // A private session simply forgets the choice.
+  }
+}
+
+/** A short 10ms tap — only where the platform actually exposes vibration. */
+function triggerHaptic(pattern: number | number[]): void {
+  if (typeof navigator === 'undefined') return;
+  const vibrate = (navigator as Navigator & { vibrate?: (p: number | number[]) => boolean }).vibrate;
+  if (typeof vibrate !== 'function') return;
+  try {
+    (vibrate as (p: number | number[]) => boolean)(pattern);
+  } catch {
+    // Ignore vibration permissions or restrictions.
   }
 }
 
@@ -124,21 +146,32 @@ export function TasbihScreen({ params }: { params?: Record<string, unknown> } = 
     }
     return { ...savedState, presetIndex, count: 0 };
   });
-  const [hapticEnabled, setHapticEnabled] = useState(true);
-  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [hapticEnabled, setHapticEnabled] = useState(() => readFlag(HAPTIC_KEY));
+  const [soundEnabled, setSoundEnabled] = useState(() => readFlag(SOUND_KEY));
   const [fullScreenTap, setFullScreenTap] = useState(false);
   const [justCompleted, setJustCompleted] = useState(false);
   const [isPressing, setIsPressing] = useState(false);
+  const [undoSnapshot, setUndoSnapshot] = useState<TasbihState | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   // Live mirrors of the counter so rapid taps within one render cycle
   // still see the true count (the closure values lag a frame behind).
   const countRef = useRef(state.count);
   const presetRef = useRef(state.presetIndex);
   const pressTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const undoTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   }, [state]);
+
+  // The two feedback switches are reader choices, not temporary render state.
+  useEffect(() => saveFlag(HAPTIC_KEY, hapticEnabled), [hapticEnabled]);
+  useEffect(() => saveFlag(SOUND_KEY, soundEnabled), [soundEnabled]);
+
+  useEffect(() => () => {
+    clearTimeout(pressTimerRef.current);
+    clearTimeout(undoTimerRef.current);
+  }, []);
 
   // Hide completion banner after 3 seconds
   useEffect(() => {
@@ -169,13 +202,10 @@ export function TasbihScreen({ params }: { params?: Record<string, unknown> } = 
     const target = TASBIH_PRESETS[presetRef.current].target;
     const willComplete = countRef.current + 1 >= target;
 
-    // Haptics vibration pattern: strong double-pulse on cycle completion, crisp vibration on regular tap
+    // A crisp 10ms tap for every count, with a short celebratory pattern when a
+    // cycle closes. `triggerHaptic` already checks platform support.
     if (hapticEnabled) {
-      if (willComplete) {
-        triggerHaptic([70, 50, 70, 50, 150]);
-      } else {
-        triggerHaptic(45);
-      }
+      triggerHaptic(willComplete ? [10, 40, 10, 40, 120] : 10);
     }
 
     if (soundEnabled) {
@@ -205,14 +235,32 @@ export function TasbihScreen({ params }: { params?: Record<string, unknown> } = 
     }
   }, [hapticEnabled, soundEnabled]);
 
+  const offerUndo = (snapshot: TasbihState) => {
+    setUndoSnapshot(snapshot);
+    clearTimeout(undoTimerRef.current);
+    undoTimerRef.current = setTimeout(() => setUndoSnapshot(null), 6000);
+  };
+
   const handleReset = () => {
-    if (hapticEnabled) triggerHaptic(80);
+    if (state.count === 0) return;
+    offerUndo(state);
+    if (hapticEnabled) triggerHaptic(10);
     setState((prev) => ({ ...prev, count: 0 }));
     setJustCompleted(false);
   };
 
+  const handleUndo = () => {
+    if (!undoSnapshot) return;
+    clearTimeout(undoTimerRef.current);
+    setState(undoSnapshot);
+    setUndoSnapshot(null);
+    setJustCompleted(false);
+  };
+
   const handleSwitchPreset = (index: number) => {
-    if (hapticEnabled) triggerHaptic(30);
+    if (state.presetIndex === index) return;
+    offerUndo(state);
+    if (hapticEnabled) triggerHaptic(10);
     setState((prev) => ({ ...prev, presetIndex: index, count: 0 }));
     setJustCompleted(false);
   };
@@ -234,7 +282,7 @@ export function TasbihScreen({ params }: { params?: Record<string, unknown> } = 
         description="تسبيح تفاعلي واهتزاز عالي الدقة بدون إنترنت"
         icon={<SCREEN_METADATA.tasbih.icon size={20} />}
         actions={
-          <div className="flex items-center gap-1.5 rounded-2xl border border-primary-200/60 bg-primary-50 p-1 dark:border-primary-800/60 dark:bg-primary-900/60">
+          <div className="flex items-center gap-2 rounded-2xl border border-primary-200/60 bg-primary-50 p-1 dark:border-primary-800/60 dark:bg-primary-900/60">
           <button
             type="button"
             onClick={(e) => {
@@ -242,14 +290,15 @@ export function TasbihScreen({ params }: { params?: Record<string, unknown> } = 
               setHapticEnabled(!hapticEnabled);
             }}
             title={hapticEnabled ? 'إيقاف الاهتزاز' : 'تفعيل الاهتزاز'}
-            aria-label="تفعيل الاهتزاز"
-            className={`rounded-xl p-3 text-xs font-semibold transition md:p-3.5 ${
+            aria-label={hapticEnabled ? 'إيقاف الاهتزاز' : 'تفعيل الاهتزاز'}
+            aria-pressed={hapticEnabled}
+            className={`flex min-h-11 min-w-11 items-center justify-center rounded-xl p-3 text-xs font-semibold transition md:p-3.5 ${
               hapticEnabled
                 ? 'bg-primary-600 text-white shadow-md'
-                : 'text-gray-400 dark:text-gray-500 hover:text-primary-700'
+                : 'text-gray-500 dark:text-gray-400 hover:text-primary-700'
             }`}
           >
-            <Vibrate size={18} />
+            {hapticEnabled ? <Vibrate size={18} /> : <VibrateOff size={18} />}
           </button>
 
           <button
@@ -259,11 +308,12 @@ export function TasbihScreen({ params }: { params?: Record<string, unknown> } = 
               setSoundEnabled(!soundEnabled);
             }}
             title={soundEnabled ? 'إيقاف الصوت' : 'تفعيل الصوت'}
-            aria-label="تفعيل الصوت"
-            className={`rounded-xl p-3 text-xs font-semibold transition md:p-3.5 ${
+            aria-label={soundEnabled ? 'إيقاف الصوت' : 'تفعيل الصوت'}
+            aria-pressed={soundEnabled}
+            className={`flex min-h-11 min-w-11 items-center justify-center rounded-xl p-3 text-xs font-semibold transition md:p-3.5 ${
               soundEnabled
                 ? 'bg-primary-600 text-white shadow-md'
-                : 'text-gray-400 dark:text-gray-500 hover:text-primary-700'
+                : 'text-gray-500 dark:text-gray-400 hover:text-primary-700'
             }`}
           >
             {soundEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}
@@ -310,7 +360,7 @@ export function TasbihScreen({ params }: { params?: Record<string, unknown> } = 
               e.stopPropagation();
               handleTap();
             }}
-            aria-label={`عدّاد التسبيح، العدد الحالي ${state.count}`}
+            aria-label={`عدّاد التسبيح، العدد الحالي ${toArabicNumber(state.count)}`}
             className={`relative group rounded-full outline-none transition-transform duration-100 ${
               isPressing ? 'scale-90' : 'hover:scale-[1.02] active:scale-95'
             }`}
@@ -322,9 +372,9 @@ export function TasbihScreen({ params }: { params?: Record<string, unknown> } = 
             <svg viewBox="0 0 270 270" className="relative z-10 h-auto w-[min(72vw,270px)] drop-shadow-xl md:w-[300px] lg:w-[330px]">
               <defs>
                 <linearGradient id="ringGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#f59e0b" />
-                  <stop offset="50%" stopColor="#10b981" />
-                  <stop offset="100%" stopColor="#059669" />
+                  <stop offset="0%" style={{ stopColor: 'var(--brand-to)' }} />
+                  <stop offset="50%" style={{ stopColor: 'rgb(var(--primary-400))' }} />
+                  <stop offset="100%" style={{ stopColor: 'rgb(var(--primary-700))' }} />
                 </linearGradient>
               </defs>
 
@@ -345,7 +395,8 @@ export function TasbihScreen({ params }: { params?: Record<string, unknown> } = 
                 cy="135"
                 r="115"
                 fill="none"
-                stroke={justCompleted ? '#10b981' : 'url(#ringGradient)'}
+                stroke={justCompleted ? undefined : 'url(#ringGradient)'}
+                style={justCompleted ? { stroke: 'var(--func-success)' } : undefined}
                 strokeWidth="11"
                 strokeLinecap="round"
                 strokeDasharray={circumference}
@@ -358,12 +409,12 @@ export function TasbihScreen({ params }: { params?: Record<string, unknown> } = 
             {/* Inner Content Display */}
             <div className="absolute inset-0 z-20 flex flex-col items-center justify-center p-6 text-center pointer-events-none">
               <span className="text-xs font-semibold text-primary-600 dark:text-gold-400 bg-primary-100/70 dark:bg-primary-900/80 px-3 py-0.5 rounded-full mb-1">
-                الهدف: {currentPreset.target}
+                الهدف: {toArabicNumber(currentPreset.target)}
               </span>
 
               {/* Main Big Count Number */}
               <p className="text-6xl font-black text-primary-900 dark:text-primary-50 tracking-tight font-sans my-1 md:text-7xl">
-                {state.count}
+                {toArabicNumber(state.count)}
               </p>
 
               {/* Dhikr Arabic Phrase */}
@@ -381,8 +432,8 @@ export function TasbihScreen({ params }: { params?: Record<string, unknown> } = 
           </button>
         </div>
 
-        {/* Quick Mode & Reset Bar */}
-        <div className="mt-6 flex items-center justify-between w-full max-w-xs gap-3 sm:max-w-sm md:max-w-md">
+        {/* Quick Mode, Reset and Undo Bar */}
+        <div className="mt-6 flex flex-wrap items-center justify-center w-full max-w-xs gap-2 sm:max-w-sm md:max-w-md">
           <Button
             variant="secondary"
             onClick={handleReset}
@@ -391,6 +442,20 @@ export function TasbihScreen({ params }: { params?: Record<string, unknown> } = 
             <RotateCcw size={16} /> تصفير العداد
           </Button>
 
+          {undoSnapshot && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleUndo();
+              }}
+              aria-label="تراجع عن التصفير أو تغيير الذكر"
+              className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-[var(--primary)] bg-[var(--primary-soft)] px-3 py-2.5 text-xs font-bold text-[var(--primary-dark)] transition-colors hover:bg-primary-100 dark:hover:bg-primary-800"
+            >
+              <Undo2 size={16} /> تراجع
+            </button>
+          )}
+
           {/* Tap Anywhere Toggle */}
           <button
             type="button"
@@ -398,7 +463,8 @@ export function TasbihScreen({ params }: { params?: Record<string, unknown> } = 
               e.stopPropagation();
               setFullScreenTap(!fullScreenTap);
             }}
-            className={`flex-1 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+            aria-pressed={fullScreenTap}
+            className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-bold transition-all ${
               fullScreenTap
                 ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-md font-extrabold'
                 : 'bg-white dark:bg-primary-900/50 border-primary-200 dark:border-primary-800 text-primary-800 dark:text-primary-100'
@@ -417,7 +483,7 @@ export function TasbihScreen({ params }: { params?: Record<string, unknown> } = 
             <div className="flex items-center justify-center gap-1 text-amber-500 mb-1">
               <Trophy size={16} />
             </div>
-            <p className="text-xl font-extrabold text-primary-900 dark:text-primary-50">{state.cycles}</p>
+            <p className="text-xl font-extrabold text-primary-900 dark:text-primary-50">{toArabicNumber(state.cycles)}</p>
             <p className="text-[0.6875rem] font-semibold text-gray-500 dark:text-gray-400">دورات مكتملة اليوم</p>
           </div>
 
@@ -425,7 +491,7 @@ export function TasbihScreen({ params }: { params?: Record<string, unknown> } = 
             <div className="flex items-center justify-center gap-1 text-emerald-500 mb-1">
               <Flame size={16} />
             </div>
-            <p className="text-xl font-extrabold text-primary-900 dark:text-primary-50">{state.totalToday}</p>
+            <p className="text-xl font-extrabold text-primary-900 dark:text-primary-50">{toArabicNumber(state.totalToday)}</p>
             <p className="text-[0.6875rem] font-semibold text-gray-500 dark:text-gray-400">مجموع تسبيحات اليوم</p>
           </div>
 
@@ -433,7 +499,7 @@ export function TasbihScreen({ params }: { params?: Record<string, unknown> } = 
             <div className="flex items-center justify-center gap-1 text-primary-600 dark:text-gold-400 mb-1">
               <Target size={16} />
             </div>
-            <p className="text-xl font-extrabold text-primary-900 dark:text-primary-50">{Math.round(progress * 100)}%</p>
+            <p className="text-xl font-extrabold text-primary-900 dark:text-primary-50">{toArabicNumber(Math.round(progress * 100))}٪</p>
             <p className="text-[0.6875rem] font-semibold text-gray-500 dark:text-gray-400">التقدم بالدورة</p>
           </div>
         </div>

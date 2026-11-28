@@ -34,10 +34,10 @@ const CARD_IMAGE_TYPE = 'image/jpeg';
 const CARD_IMAGE_QUALITY = 0.9;
 
 /** The card leaves the app, so its ornaments and text use a consistent contrast. */
-const GOLD = '#d4a017';
-const GOLD_LIGHT = '#f0c83a';
-const PARCHMENT = '#fefce8';
-const PARCHMENT_DIM = '#fdf8c4';
+const GOLD = '#C29A3E';
+const GOLD_LIGHT = '#E0BC66';
+const PARCHMENT = '#F8F6F0';
+const PARCHMENT_DIM = '#F1EEE5';
 
 const FRAME_INSET = 56;
 const FRAME_INSET_INNER = 74;
@@ -417,8 +417,8 @@ function drawBackdrop(
   const centerY = cardHeight / 2;
   const glow = context.createRadialGradient(540, centerY, 100, 540, centerY, 800);
   glow.addColorStop(0, glowColor);
-  glow.addColorStop(0.72, 'rgba(0, 0, 0, 0.08)');
-  glow.addColorStop(1, 'rgba(0, 0, 0, 0.42)');
+  glow.addColorStop(0.72, 'rgba(10, 61, 46, 0.08)');
+  glow.addColorStop(1, 'rgba(8, 61, 45, 0.5)');
   context.fillStyle = glow;
   context.fillRect(0, 0, CARD_WIDTH, cardHeight);
 
@@ -525,7 +525,7 @@ export function getShareCardColors(paletteId?: ColorPalette): ShareCardColors {
     dark: darkenColor(palette.color, 0.24),
     mid: darkenColor(palette.color, 0.38),
     deeper: darkenColor(palette.color, 0.15),
-    glow: toRgba(palette.color, 0.18),
+    glow: palette.glow,
   };
 }
 
@@ -538,16 +538,9 @@ function getSelectedPalette(): ColorPalette {
 
 function darkenColor(hexColor: string, factor: number): string {
   const channels = hexColor.match(/^#([0-9a-f]{6})$/i)?.[1];
-  if (!channels) return '#143b2b';
+  if (!channels) return '#0F6B4F';
   const rgb = [0, 2, 4].map((offset) => Math.round(parseInt(channels.slice(offset, offset + 2), 16) * factor));
   return `#${rgb.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
-}
-
-function toRgba(hexColor: string, alpha: number): string {
-  const channels = hexColor.match(/^#([0-9a-f]{6})$/i)?.[1];
-  if (!channels) return `rgba(57, 111, 77, ${alpha})`;
-  const rgb = [0, 2, 4].map((offset) => parseInt(channels.slice(offset, offset + 2), 16));
-  return `rgba(${rgb.join(', ')}, ${alpha})`;
 }
 
 function drawHeader(context: CanvasRenderingContext2D, badgeLabel: string): void {
@@ -561,8 +554,8 @@ function drawHeader(context: CanvasRenderingContext2D, badgeLabel: string): void
   const badgeHeight = 42;
   const badgeX = centerX - badgeWidth / 2;
   const badgeY = CATEGORY_BADGE_BASELINE - 32;
-  context.fillStyle = 'rgba(212, 160, 23, 0.14)';
-  context.strokeStyle = 'rgba(240, 200, 58, 0.75)';
+  context.fillStyle = 'rgba(194, 154, 62, 0.16)';
+  context.strokeStyle = 'rgba(224, 188, 102, 0.82)';
   context.lineWidth = 1.5;
   roundedRect(context, badgeX, badgeY, badgeWidth, badgeHeight, 21);
   context.fill();

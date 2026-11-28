@@ -50,6 +50,28 @@ export interface HadithRecord {
   graders: string[];
 }
 
+/** A chapter name is source text; only the one translated heading is mapped at
+ *  display time so the original title stays searchable in the chapter filter. */
+const SECTION_TITLE_LABELS: Record<string, string> = {
+  Introduction: 'المقدمة',
+};
+
+export function displaySectionTitle(title: string): string {
+  return SECTION_TITLE_LABELS[title] ?? title;
+}
+
+/**
+ * Some collections (notably the bundled صحيح مسلم) carry no grader names at all.
+ * A missing-grade badge on every one of their hadiths says nothing to the reader,
+ * so it is shown only when the surrounding records do have source grading info.
+ * `graders` is the presence flag: a normalized `unknown` grade can also mean an
+ * unrecognized grade string that the source *did* supply.
+ */
+export function hasMissingSourceGrade(hadith: HadithRecord, peers: readonly HadithRecord[]): boolean {
+  if (hadith.graders.length > 0) return false;
+  return peers.some((peer) => peer.graders.length > 0 || peer.grades.length > 0);
+}
+
 export interface HadithSection {
   number: number;
   title: string;

@@ -440,6 +440,7 @@ export function HuwainiProgress() {
       unit: 'يوم',
       label: 'سلسلة الاستماع',
       accent: 'from-accent-500 to-accent-700',
+      isStreak: true,
     },
     {
       icon: Headphones,
@@ -447,6 +448,7 @@ export function HuwainiProgress() {
       unit: '',
       label: 'وقت الاستماع',
       accent: 'from-primary-600 to-primary-800',
+      isStreak: false,
     },
     {
       icon: BookOpenCheck,
@@ -454,6 +456,7 @@ export function HuwainiProgress() {
       unit: 'درسًا',
       label: 'أتممت',
       accent: 'from-success-500 to-success-700',
+      isStreak: false,
     },
     {
       icon: Sparkles,
@@ -461,6 +464,7 @@ export function HuwainiProgress() {
       unit: 'يومًا',
       label: 'أيام الاستماع',
       accent: 'from-gold-500 to-gold-700',
+      isStreak: false,
     },
   ];
 
@@ -479,6 +483,7 @@ export function HuwainiProgress() {
           return (
             <div
               key={stat.label}
+              data-streak={stat.isStreak ? '' : undefined}
               className={`huwaini-stat bg-linear-to-br ${stat.accent}`}
             >
               <span className="huwaini-stat__glow" aria-hidden="true" />

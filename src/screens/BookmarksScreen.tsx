@@ -3,7 +3,7 @@ import { Bookmark, Trash2, BookOpen, FileDown, FileText, Share2, Copy, ArrowUpRi
 import { db, type Bookmark as BookmarkType, type PageBookmark } from '@/db/database';
 import { getSurah, toArabicNumber } from '@/data/surahs';
 import { getAyah } from '@/data/quranText';
-import { Card, EmptyState, Badge, PageHeader } from '@/components/ui';
+import { Card, EmptyState, Badge, PageHeader, Skeleton } from '@/components/ui';
 import { SCREEN_METADATA } from '@/navigation/screenMetadata';
 import { useSnackbar } from '@/hooks/useSnackbar';
 import { buildBookmarksExport } from '@/utils/bookmarkExport';
@@ -223,8 +223,8 @@ export function BookmarksScreen({ navigate }: BookmarksScreenProps) {
 
   if (loading) {
     return (
-      <div className="flex min-h-48 items-center justify-center" role="status">
-        <p className="text-sm text-primary-600 dark:text-primary-300">جارٍ تحميل المحفوظات...</p>
+      <div className="min-h-48 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
+        <Skeleton lines={5} />
       </div>
     );
   }
@@ -349,7 +349,7 @@ export function BookmarksScreen({ navigate }: BookmarksScreenProps) {
                           disabled={sharingKey !== null}
                           aria-label={sharingKey === ayahKey(bm) ? 'جارٍ تجهيز صورة الآية' : 'مشاركة الآية كصورة'}
                           aria-busy={sharingKey === ayahKey(bm)}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-primary-50 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-gray-400 dark:hover:bg-primary-800/40 dark:hover:text-gold-300"
+                          className="app-share-action focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
                         >
                           {sharingKey === ayahKey(bm)
                             ? <Loader2 size={16} className="animate-spin" />
@@ -359,10 +359,8 @@ export function BookmarksScreen({ navigate }: BookmarksScreenProps) {
                           type="button"
                           onClick={() => copyAyah(bm)}
                           aria-label={copiedKey === ayahKey(bm) ? 'تم النسخ' : 'نسخ الآية'}
-                          className={`inline-flex h-9 w-9 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
-                            copiedKey === ayahKey(bm)
-                              ? 'text-success-600 dark:text-success-400'
-                              : 'text-gray-500 hover:bg-primary-50 hover:text-primary-700 dark:text-gray-400 dark:hover:bg-primary-800/40 dark:hover:text-gold-300'
+                          className={`app-copy-action focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] ${
+                            copiedKey === ayahKey(bm) ? 'text-success-600! dark:text-success-400!' : ''
                           }`}
                         >
                           <Copy size={16} />
@@ -396,7 +394,7 @@ export function BookmarksScreen({ navigate }: BookmarksScreenProps) {
             الصفحات المحفوظة
             <Badge variant="primary">{toArabicNumber(pageBookmarks.length)}</Badge>
           </h2>
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+          <div className="grid auto-rows-fr grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             {pageBookmarks.map((bm) => (
               <Card key={bm.page} className="flex items-center justify-between gap-2 p-3.5">
                 <button

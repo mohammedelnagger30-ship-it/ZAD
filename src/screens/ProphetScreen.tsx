@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { BookOpen, ChevronLeft, Heart, Sparkles } from 'lucide-react';
 import { Card } from '@/components/ui';
+import { scrollBehavior } from '@/utils/motion';
 import type { NavParams, ScreenName } from '@/hooks/useApp';
 
 interface ProphetScreenProps {
@@ -65,7 +66,7 @@ function SectionHeading({
 }) {
   return (
     <div className="flex items-center gap-3 pt-1 md:col-span-2">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary-100 text-primary-700 dark:bg-[#cfa95c]/15 dark:text-[#cfa95c]">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary-100 text-primary-700 dark:bg-gold-400/15 dark:text-gold-300">
         {icon}
       </span>
       <div className="min-w-0">
@@ -96,7 +97,7 @@ export function ProphetScreen({ navigate, params }: ProphetScreenProps) {
     return () => observer.disconnect();
   }, []);
 
-  const goTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const goTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
 
   const deepLinkSectionId = typeof params?.sectionId === 'string' ? params.sectionId : null;
   const deepLinkEntryTitle = typeof params?.entryTitle === 'string' ? params.entryTitle : null;
@@ -120,7 +121,7 @@ export function ProphetScreen({ navigate, params }: ProphetScreenProps) {
       const target = deepLinkTarget.index >= 0
         ? document.getElementById(`prophet-entry-${deepLinkTarget.sectionId}-${deepLinkTarget.index}`)
         : document.getElementById(deepLinkTarget.sectionId);
-      target?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+      target?.scrollIntoView?.({ behavior: scrollBehavior(), block: 'center' });
     });
     if (deepLinkTarget.index >= 0) setActiveSection(deepLinkTarget.sectionId);
     return () => cancelAnimationFrame(frame);
@@ -148,7 +149,9 @@ export function ProphetScreen({ navigate, params }: ProphetScreenProps) {
           <Sparkles size={13} />
           السيرة والشمائل
         </p>
-        <h1 className="mt-3 text-3xl font-bold leading-tight md:text-4xl">النبي محمد ﷺ</h1>
+        <h1 className="mt-3 text-3xl font-bold leading-tight md:text-4xl">
+          النبي محمد <span className="prophet-salla" aria-label="صلى الله عليه وسلم">ﷺ</span>
+        </h1>
         <p className="mt-1.5 text-sm leading-6 text-white/80">
           اسمه ونَسَبه وشَمائلُ خَلْقه وخُلُقه وأسرتُه وسيرتُه ومعجزاتُه — من كتاب الله وصحيح السنة
         </p>
@@ -175,8 +178,8 @@ export function ProphetScreen({ navigate, params }: ProphetScreenProps) {
             onClick={() => goTo(section.id)}
             className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors ${
               activeSection === section.id
-                ? 'border-primary-600 bg-primary-600 text-white dark:border-[#cfa95c] dark:bg-[#cfa95c] dark:text-primary-950'
-                : 'border-primary-200 bg-white text-primary-700 hover:border-primary-400 dark:border-primary-700 dark:bg-primary-900/60 dark:text-primary-200 dark:hover:border-[#cfa95c]/60'
+                ? 'border-primary-600 bg-primary-600 text-white dark:border-gold-300 dark:bg-gold-300 dark:text-primary-950'
+                : 'border-primary-200 bg-white text-primary-700 hover:border-primary-400 dark:border-primary-700 dark:bg-primary-900/60 dark:text-primary-200 dark:hover:border-gold-300/60'
             }`}
           >
             <section.icon size={13} />

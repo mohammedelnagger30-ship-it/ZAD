@@ -41,19 +41,19 @@ describe('taskManager', () => {
     });
 
     it('should describe a surah with ayah range', () => {
-      expect(describePortion('surah:2:1-10')).toBe('سورة البقرة (آية 1-10)');
+      expect(describePortion('surah:2:1-10')).toBe('سورة البقرة (آية ١-١٠)');
     });
 
     it('should describe a surah with single ayah', () => {
-      expect(describePortion('surah:2:5')).toBe('سورة البقرة (آية 5)');
+      expect(describePortion('surah:2:5')).toBe('سورة البقرة (آية ٥)');
     });
 
     it('should describe a juz', () => {
-      expect(describePortion('juz:1')).toBe('الجزء 1');
+      expect(describePortion('juz:1')).toBe('الجزء ١');
     });
 
     it('should describe a page', () => {
-      expect(describePortion('page:50')).toBe('صفحة 50');
+      expect(describePortion('page:50')).toBe('صفحة ٥٠');
     });
 
     it('should return raw portion for unknown format', () => {

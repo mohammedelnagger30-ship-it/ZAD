@@ -30,7 +30,7 @@ export interface ProphetSection {
 
 /** The frame a quoted hadith or ayah sits in inside an entry card. */
 export const QUOTE_FRAME =
-  'mt-3 rounded-xl border-r-[3px] border-gold-400/80 bg-primary-50/70 px-3.5 py-3 dark:border-[#cfa95c]/70 dark:bg-[#cfa95c]/[0.06]';
+  'mt-3 rounded-xl border-r-[3px] border-gold-400/80 bg-primary-50/70 px-3.5 py-3 dark:border-gold-400/70 dark:bg-gold-400/[0.06]';
 
 export const PROPHET_SECTIONS: ProphetSection[] = [
   {

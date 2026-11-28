@@ -1,6 +1,6 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, type ReactNode } from 'react';
 import { Search, Heart, BookText, X, ChevronLeft, ChevronRight, Filter, AlertTriangle, Library, Loader2, Download, Copy, Check, Share2 } from 'lucide-react';
-import { Card, Badge, EmptyState, PageHeader } from '@/components/ui';
+import { Card, Badge, EmptyState, PageHeader, Skeleton } from '@/components/ui';
 import { SCREEN_METADATA } from '@/navigation/screenMetadata';
 import { HadithSharh } from '@/components/HadithSharh';
 import { ContentLibrary } from '@/screens/ContentLibrary';
@@ -13,10 +13,9 @@ import {
   type HadithCollection,
   type HadithRecord,
 } from '@/data/hadiths';
-import { carriesDistinctiveTerms, countMatches } from '@/utils/hadithService';
+import { carriesDistinctiveTerms, countMatches, displaySectionTitle, hasMissingSourceGrade } from '@/utils/hadithService';
 import { arabicQueryTerms, stripTashkeel } from '@/utils/arabic';
 import { HADITH_BOOKS, HADITH_OF_DAY_BOOK, getHadithBook } from '@/data/contentCatalog';
-import type { HadithGrade } from '@/data/hadithCollections';
 import { toArabicNumber } from '@/data/surahs';
 import { db } from '@/db/database';
 import { prepareContentShare, shareContentCard, type PreparedAyahShare } from '@/utils/shareCard';
@@ -101,6 +100,7 @@ export function HadithScreen({ params }: HadithScreenProps) {
   // The query whose results are in `hits`. Distinguishes "search done, nothing found"
   // from "debounce still pending", which keeps a deep-link fallback from firing early.
   const [completedQuery, setCompletedQuery] = useState<string | null>(null);
+  const [searchRetryKey, setSearchRetryKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -136,13 +136,19 @@ export function HadithScreen({ params }: HadithScreenProps) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [query, collectionFilter, installed, favorites, showFavoritesOnly, searchPage, sahihOnly]);
+  }, [query, collectionFilter, installed, favorites, showFavoritesOnly, searchPage, sahihOnly, searchRetryKey]);
 
   useEffect(() => {
     setSearchPage(1);
   }, [query, collectionFilter, showFavoritesOnly, sahihOnly]);
 
   const visibleHits = hits;
+  // Collections whose source actually supplied grading info. Used only to decide
+  // whether a missing-grade badge means anything in a list; the data itself is unchanged.
+  const gradedCollections = useMemo(
+    () => new Set(hits.filter((h) => h.graders.length > 0 || h.grades.length > 0).map((h) => h.collectionId)),
+    [hits],
+  );
 
   // Deep-link support. Depends on the id itself, not on `params`, which gets a fresh
   // identity on every navigate() and kept forcing the detail view open.
@@ -287,7 +293,11 @@ export function HadithScreen({ params }: HadithScreenProps) {
       setBrowseData(await getHadithCollection(id));
     } catch (error) {
       setBrowseData(null);
-      setBrowseError(error instanceof Error ? error.message : 'تعذّر فتح مجموعة الأحاديث');
+      setBrowseError(
+        typeof navigator !== 'undefined' && !navigator.onLine
+          ? 'هذا الكتاب غير محفوظ على جهازك بعد. اتصل بالإنترنت لفتحه مرة واحدة، ثم سيعمل بدون اتصال.'
+          : `تعذّر فتح مجموعة الأحاديث. ${error instanceof Error ? error.message : 'تحقق من الاتصال ثم أعد المحاولة.'}`,
+      );
     } finally {
       setLoading(false);
     }
@@ -356,6 +366,10 @@ export function HadithScreen({ params }: HadithScreenProps) {
   if (viewMode === 'detail' && selected) {
     const grade = selected.grades[0] ?? 'unknown';
     const book = getHadithBook(selected.collectionId);
+    const detailPeers = detailReturnView === 'browse'
+      ? browseData?.hadiths.filter((h) => h.collectionId === selected.collectionId) ?? []
+      : hits.filter((h) => h.collectionId === selected.collectionId);
+    const showSourceBadge = hasMissingSourceGrade(selected, detailPeers);
     return (
       <div className="space-y-4 pb-4">
         <div className="flex items-center justify-between sticky top-0 z-30 bg-surface-light dark:bg-surface-dark/95 backdrop-blur-lg py-2 -mx-4 px-4 md:-mx-6 md:px-6 border-b border-primary-100 dark:border-primary-800/30">
@@ -388,9 +402,9 @@ export function HadithScreen({ params }: HadithScreenProps) {
                   {GRADE_INFO[g].label}
                 </span>
               ))}
-              {selected.grades.length === 0 && (
+              {showSourceBadge && (
                 <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${GRADE_INFO.unknown.badgeClass}`}>
-                  {GRADE_INFO.unknown.label}
+                  غير مذكور بالمصدر
                 </span>
               )}
               <Badge variant="neutral">رقم {toArabicNumber(selected.arabicNumber)}</Badge>
@@ -406,7 +420,7 @@ export function HadithScreen({ params }: HadithScreenProps) {
               </div>
             )}
 
-            {grade === 'unknown' && (
+            {showSourceBadge && (
               <div className="bg-gray-50 dark:bg-gray-800/20 rounded-xl p-3">
                 <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
                   المصدر لم يذكر درجة لهذا الحديث — لم تُخمَّن ولا تُختلق درجة.
@@ -415,10 +429,7 @@ export function HadithScreen({ params }: HadithScreenProps) {
             )}
 
             <div>
-              <p
-                className="quran-text leading-loose text-primary-900 dark:text-primary-50 whitespace-pre-line"
-                style={{ fontSize: 'clamp(21px, 2vw, 26px)', lineHeight: 2.3 }}
-              >
+              <p className="hadith-text quran-text whitespace-pre-line text-primary-900 dark:text-primary-50">
                 {selected.text}
               </p>
             </div>
@@ -428,7 +439,7 @@ export function HadithScreen({ params }: HadithScreenProps) {
                 onClick={() => void copyHadith(selected)}
                 aria-label={copiedHadithId === selected.id ? 'تم نسخ الحديث' : 'نسخ نص الحديث'}
                 title={copiedHadithId === selected.id ? 'تم نسخ الحديث' : 'نسخ نص الحديث'}
-                className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-primary-50 text-primary-700 transition-colors hover:bg-primary-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:bg-primary-800/50 dark:text-primary-200 dark:hover:bg-primary-800"
+                className="app-copy-action focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
               >
                 {copiedHadithId === selected.id ? <Check size={18} /> : <Copy size={18} />}
               </button>
@@ -438,7 +449,7 @@ export function HadithScreen({ params }: HadithScreenProps) {
                 aria-label="مشاركة الحديث كصورة"
                 aria-busy={sharingHadith}
                 title="مشاركة الحديث كصورة"
-                className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-gold-100 text-gold-800 transition-colors hover:bg-gold-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 disabled:opacity-60 dark:bg-gold-900/30 dark:text-gold-300 dark:hover:bg-gold-900/50"
+                className="app-share-action focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
               >
                 {sharingHadith ? <Loader2 size={16} className="animate-spin" /> : <Share2 size={16} />}
               </button>
@@ -449,14 +460,16 @@ export function HadithScreen({ params }: HadithScreenProps) {
             <HadithSharh hadithId={selected.id} text={selected.text} />
 
             <div className="border-t border-primary-100 dark:border-primary-800 pt-3 space-y-1">
-              {selected.sectionTitle && (
-                <p className="text-xs text-gray-500 dark:text-gray-400">
-                  <span className="font-medium">الباب:</span>{' '}
-                  <span dir="ltr">{selected.sectionTitle}</span>
-                </p>
-              )}
               <p className="text-xs text-gray-500 dark:text-gray-400">
-                <span className="font-medium">المصدر:</span> {book?.titleAr} — {book?.authorAr}
+                <span className="font-medium">المصدر:</span> {book?.titleAr}
+                {selected.sectionTitle && (
+                  <>
+                    <span aria-hidden="true"> · </span>
+                    <span dir={selected.sectionTitle === 'Introduction' ? 'rtl' : 'ltr'}>
+                      {displaySectionTitle(selected.sectionTitle)}
+                    </span>
+                  </>
+                )}
               </p>
               {selected.graders.length > 0 && (
                 <p className="text-xs text-gray-500 dark:text-gray-400">
@@ -515,8 +528,8 @@ export function HadithScreen({ params }: HadithScreenProps) {
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="font-bold text-primary-800 dark:text-primary-100">{book.titleAr}</p>
-                        <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{book.authorAr}</p>
-                        <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">
+                        <p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">{book.authorAr}</p>
+                        <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
                           {toArabicNumber(book.count)} حديث · {isInstalled ? 'متاح للتصفح دون إنترنت' : 'اضغط لعرض خيارات التنزيل'}
                         </p>
                       </div>
@@ -540,10 +553,9 @@ export function HadithScreen({ params }: HadithScreenProps) {
           </h2>
 
           {loading ? (
-            <p className="text-sm text-gray-500 dark:text-gray-400 py-6 text-center">
-              <Loader2 size={18} className="inline animate-spin ml-2" />
-              جارٍ فتح الكتاب…
-            </p>
+            <div className="py-6">
+              <Skeleton lines={4} />
+            </div>
           ) : browseError ? (
             <Card className="border-error-200 dark:border-error-800">
               <p className="text-sm text-error-700 dark:text-error-300">{browseError}</p>
@@ -552,15 +564,27 @@ export function HadithScreen({ params }: HadithScreenProps) {
               </button>
             </Card>
           ) : !browseData ? (
-            <EmptyState icon={<BookText size={40} />} title="تعذّر عرض الكتاب" description="أعد المحاولة أو تحقق من اتصال الإنترنت." />
+            <EmptyState
+              icon={<BookText size={40} />}
+              title="تعذّر عرض الكتاب"
+              description="قد لا يكون الكتاب محفوظاً على جهازك بعد. اتصل بالإنترنت لفتحه مرة واحدة، ثم سيعمل بدون اتصال."
+              action={
+                <button
+                  onClick={() => void openCollection(browseCollection)}
+                  className="min-h-11 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 text-[13px] font-semibold text-[var(--primary-dark)] transition-colors hover:bg-[var(--primary-soft)]"
+                >
+                  إعادة المحاولة
+                </button>
+              }
+            />
           ) : (
             <>
               <p className="text-xs text-gray-500 dark:text-gray-400">
                 {toArabicNumber(browseData.count)} حديث في{' '}
-                {toArabicNumber(browseData.sections.length)} باباً. تُعرض عناوين الأبواب بلغتها الأصلية كما وردت في المصدر.
+                {toArabicNumber(browseData.sections.length)} باباً. تُعرض عناوين الأبواب بلغتها الأصلية كما وردت في المصدر، عدا «المقدمة».
               </p>
-              <div className="relative">
-                <Search size={17} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400" />
+              <div className="app-search-wrap">
+                <Search size={17} className="app-search-icon" aria-hidden="true" />
                 <input
                   type="search"
                   value={browseSectionQuery}
@@ -568,7 +592,7 @@ export function HadithScreen({ params }: HadithScreenProps) {
                   placeholder="ابحث بعنوان الباب (بلغة المصدر)"
                   aria-label="البحث في أبواب الكتاب"
                   dir="auto"
-                  className="w-full rounded-xl border border-primary-100 bg-white py-2.5 pr-10 pl-3 text-sm text-primary-800 placeholder:text-gray-400 focus:border-primary-400 focus:outline-hidden dark:border-primary-800 dark:bg-primary-900/40 dark:text-primary-100"
+                  className="app-search-input outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
                 />
               </div>
               <div className="space-y-2 md:space-y-0 md:grid md:grid-cols-2 md:gap-3 md:items-start">
@@ -583,10 +607,10 @@ export function HadithScreen({ params }: HadithScreenProps) {
                   >
                     <div className="min-w-0">
                       <p className="text-xs text-gray-400 dark:text-gray-500">
-                        الباب {section.number}
+                        الباب {toArabicNumber(section.number)}
                       </p>
-                      <p className="font-medium text-primary-800 dark:text-primary-100 text-sm" dir="ltr">
-                        {section.title || '—'}
+                      <p className="font-medium text-primary-800 dark:text-primary-100 text-sm" dir={section.title === 'Introduction' ? 'rtl' : 'ltr'}>
+                        {displaySectionTitle(section.title) || '—'}
                       </p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
@@ -614,6 +638,7 @@ export function HadithScreen({ params }: HadithScreenProps) {
     const visibleSectionHadiths = sectionHadiths.slice(0, browseHadithPage * BROWSE_PAGE_SIZE);
     const sectionTitle = browseData?.sections.find((section) => section.number === browseSection)?.title;
     const hasMoreSectionHadiths = visibleSectionHadiths.length < sectionHadiths.length;
+    const sectionHasGrading = sectionHadiths.some((h) => h.graders.length > 0 || h.grades.length > 0);
 
     return (
       <div className="space-y-3 pb-4">
@@ -621,12 +646,27 @@ export function HadithScreen({ params }: HadithScreenProps) {
           setBrowseSection(null);
           setBrowseHadithPage(1);
         }} />
-        <div>
-          <h2 className="text-lg font-bold text-primary-800 dark:text-primary-100">{browseData?.titleAr}</h2>
-          {sectionTitle && <p className="mt-1 text-sm text-gray-500 dark:text-gray-400" dir="ltr">{sectionTitle}</p>}
-          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-            عرض {toArabicNumber(visibleSectionHadiths.length)} من {toArabicNumber(sectionHadiths.length)} حديثاً
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-lg font-bold text-primary-800 dark:text-primary-100">{browseData?.titleAr}</h2>
+            {sectionTitle && (
+              <p className="mt-1 text-sm text-gray-500 dark:text-gray-400" dir={sectionTitle === 'Introduction' ? 'rtl' : 'ltr'}>
+                {displaySectionTitle(sectionTitle)}
+              </p>
+            )}
+            <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
+              عرض {toArabicNumber(visibleSectionHadiths.length)} من {toArabicNumber(sectionHadiths.length)} حديثاً
+            </p>
+          </div>
+          {hasMoreSectionHadiths && (
+            <button
+              onClick={() => setBrowseHadithPage((page) => page + 1)}
+              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 text-[13px] font-semibold text-[var(--primary-dark)] transition-colors hover:bg-[var(--primary-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
+            >
+              <ChevronLeft size={15} aria-hidden="true" />
+              عرض المزيد
+            </button>
+          )}
         </div>
         <div className="space-y-3">
           {visibleSectionHadiths.map((hadith) => (
@@ -639,14 +679,19 @@ export function HadithScreen({ params }: HadithScreenProps) {
             >
               <div className="flex items-start justify-between gap-2 mb-2">
                 <div className="flex items-center gap-2 flex-wrap">
-                  {(hadith.grades.length ? hadith.grades : ['unknown' as HadithGrade]).map((g) => (
+                  {hadith.grades.map((g) => (
                     <span
                       key={g}
                       className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${GRADE_INFO[g].badgeClass}`}
                     >
-                      {g === 'unknown' ? 'غير مذكور بالمصدر' : GRADE_INFO[g].label}
+                      {GRADE_INFO[g].label}
                     </span>
                   ))}
+                  {sectionHasGrading && hadith.graders.length === 0 && (
+                    <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${GRADE_INFO.unknown.badgeClass}`}>
+                      غير مذكور بالمصدر
+                    </span>
+                  )}
                   <Badge variant="neutral">رقم {toArabicNumber(hadith.arabicNumber)}</Badge>
                 </div>
                 <button
@@ -673,14 +718,6 @@ export function HadithScreen({ params }: HadithScreenProps) {
             </Card>
           ))}
         </div>
-        {hasMoreSectionHadiths && (
-          <button
-            onClick={() => setBrowseHadithPage((page) => page + 1)}
-            className="w-full rounded-xl border border-primary-200 bg-white px-4 py-3 text-sm font-semibold text-primary-700 hover:bg-primary-50 dark:border-primary-800 dark:bg-primary-900/50 dark:text-primary-200 dark:hover:bg-primary-800"
-          >
-            عرض ٣٠ حديثاً أخرى
-          </button>
-        )}
       </div>
     );
   }
@@ -726,94 +763,84 @@ export function HadithScreen({ params }: HadithScreenProps) {
         }
       />
 
-      <Card className="border-primary-100 bg-primary-50/70 dark:border-primary-800 dark:bg-primary-900/50">
+      <Card className="card-enter border-[var(--border)] bg-[var(--surface)]">
         <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-100 text-primary-600 dark:bg-primary-800 dark:text-gold-400">
-            <BookText size={21} />
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary-dark)]">
+            <BookText size={21} aria-hidden="true" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="font-semibold text-primary-800 dark:text-primary-100">
+            <p className="font-semibold text-[var(--text)]">
               {toArabicNumber(installed.length)} من {toArabicNumber(HADITH_BOOKS.length)} مجموعات محفوظة
             </p>
-            <p className="mt-1 text-xs leading-5 text-gray-600 dark:text-gray-300">
+            <p className="mt-1 text-[13px] leading-5 text-[var(--text-secondary)]">
               {toArabicNumber(HADITH_BOOKS.filter((book) => installed.includes(book.id)).reduce((sum, book) => sum + book.count, 0))} حديث متاح على جهازك.
               الفهرس يضم المجموعات التسع المنشورة في المصدر المتصل بالتطبيق، وليس حصرًا لكل كتب وروايات الحديث.
             </p>
             <button
+              type="button"
               onClick={() => setViewMode('browse')}
-              className="mt-1 py-2.5 text-sm font-semibold text-primary-600 hover:text-primary-700 dark:text-gold-400"
+              className="mt-3 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 text-sm font-semibold text-[var(--primary-dark)] transition-colors hover:bg-[var(--primary-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
             >
+              <BookText size={16} aria-hidden="true" />
               استعراض فهرس الكتب
             </button>
           </div>
         </div>
       </Card>
 
-      <div className="relative">
-        <Search size={18} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400" />
+      <div className="app-search-wrap">
+        <Search size={18} className="app-search-icon" aria-hidden="true" />
         <input
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="ابحث في الكتب المحفوظة على جهازك..."
-          className="w-full bg-white dark:bg-primary-900/40 border border-primary-100 dark:border-primary-800 rounded-xl py-2.5 pr-10 pl-10 text-sm text-primary-800 dark:text-primary-100 placeholder:text-gray-400 focus:outline-hidden focus:border-primary-400"
+          aria-label="ابحث في الكتب المحفوظة"
+          className="app-search-input app-search-input--clear outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
         />
         {query && (
           <button
+            type="button"
             onClick={() => setQuery('')}
             aria-label="مسح البحث"
-            className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full p-2.5 text-gray-400"
+            className="app-search-clear focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
           >
-            <X size={16} />
+            <X size={16} aria-hidden="true" />
           </button>
         )}
       </div>
 
-      <div className="flex items-center gap-2 flex-wrap">
-        <button
-          onClick={() => setSahihOnly(!sahihOnly)}
-          aria-pressed={sahihOnly}
-          className={`flex items-center gap-1.5 px-3 py-2.5 rounded-lg text-sm font-medium transition-smooth ${
-            sahihOnly
-              ? 'bg-success-500 text-gray-950'
-              : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400'
-          }`}
-        >
-          <Filter size={14} />
-          وردت له درجة صحيح
-        </button>
-        <button
-          onClick={() => setShowFavoritesOnly(!showFavoritesOnly)}
-          aria-pressed={showFavoritesOnly}
-          className={`flex items-center gap-1.5 px-3 py-2.5 rounded-lg text-sm font-medium transition-smooth ${
-            showFavoritesOnly
-              ? 'bg-error-500 text-gray-950'
-              : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400'
-          }`}
-        >
-          <Heart size={14} className={showFavoritesOnly ? 'fill-white' : ''} />
-          المفضلة
-        </button>
-      </div>
-
+      {/* One shelf of filters: reset, the two toggles, then the saved book names. */}
       {installed.length > 0 && (
-        <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 -mx-4 px-4">
           <FilterChip
             label="الكل"
             active={collectionFilter === 'all'}
             onClick={() => setCollectionFilter('all')}
           />
+          <FilterChip
+            label="المفضلة"
+            icon={<Heart size={14} className={showFavoritesOnly ? 'fill-current' : ''} />}
+            active={showFavoritesOnly}
+            onClick={() => setShowFavoritesOnly(!showFavoritesOnly)}
+          />
+          <FilterChip
+            label="صحيح"
+            icon={<Filter size={14} />}
+            active={sahihOnly}
+            onClick={() => setSahihOnly(!sahihOnly)}
+          />
           {/* The default collection's chip leads; the rest follow catalogue order. */}
           {HADITH_BOOKS.filter((b) => installed.includes(b.id) && b.id === HADITH_OF_DAY_BOOK)
             .concat(HADITH_BOOKS.filter((b) => installed.includes(b.id) && b.id !== HADITH_OF_DAY_BOOK))
             .map((book) => (
-            <FilterChip
-              key={book.id}
-              label={book.titleAr}
-              active={collectionFilter === book.id}
-              onClick={() => setCollectionFilter(book.id)}
-            />
-          ))}
+              <FilterChip
+                key={book.id}
+                label={book.titleAr}
+                active={collectionFilter === book.id}
+                onClick={() => setCollectionFilter(book.id)}
+              />
+            ))}
         </div>
       )}
 
@@ -838,29 +865,33 @@ export function HadithScreen({ params }: HadithScreenProps) {
             <Card className="border-error-200 bg-error-50 dark:border-error-800 dark:bg-error-900/20">
               <div className="flex items-start gap-2 text-sm text-error-700 dark:text-error-300">
                 <AlertTriangle size={18} className="mt-0.5 shrink-0" />
-                <p>{searchError}</p>
-              </div>
-            </Card>
-          )}
-
-          {!query.trim() && !showFavoritesOnly && !searching && (
-            <Card className="border-dashed bg-gray-50 dark:bg-gray-800/20">
-              <div className="flex items-start gap-3">
-                <Search size={19} className="mt-0.5 shrink-0 text-primary-500 dark:text-gold-400" />
-                <div>
-                  <p className="text-sm font-semibold text-primary-800 dark:text-primary-100">أحاديث الكتب المحفوظة</p>
-                  <p className="mt-1 text-xs leading-5 text-gray-500 dark:text-gray-400">
-                    تظهر الأحاديث تلقائياً من الكتب المحفوظة. ابحث بكلمة أو اختر كتاباً لتصفية النتائج؛ البحث يتجاهل التشكيل.
-                  </p>
-                </div>
+                <p className="flex-1">{searchError}</p>
+                <button
+                  type="button"
+                  onClick={() => setSearchRetryKey((key) => key + 1)}
+                  className="shrink-0 rounded-lg border border-error-500 px-3 py-1.5 text-xs font-bold transition hover:bg-error-500 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error-500"
+                >
+                  إعادة المحاولة
+                </button>
               </div>
             </Card>
           )}
 
           {(installed.length > 0 || searching) && (
-            <p aria-live="polite" className="text-xs text-gray-400 dark:text-gray-500">
-              {searching ? 'جارٍ البحث…' : `${toArabicNumber(visibleHits.length)} نتيجة معروضة${hasMore ? ' — توجد نتائج أخرى' : ''}`}
-            </p>
+            <div className="flex flex-nowrap items-center justify-between gap-2">
+              <p aria-live="polite" className="text-[13px] text-[var(--text-secondary)]">
+                {searching ? 'جارٍ البحث…' : `${toArabicNumber(visibleHits.length)} نتيجة معروضة`}
+              </p>
+              {hasMore && !searching && (
+                <button
+                  onClick={() => setSearchPage((page) => page + 1)}
+                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 text-[13px] font-semibold text-[var(--primary-dark)] transition-colors hover:bg-[var(--primary-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
+                >
+                  <ChevronLeft size={15} aria-hidden="true" />
+                  عرض المزيد
+                </button>
+              )}
+            </div>
           )}
 
           {visibleHits.length === 0 && (searching || query.trim() || showFavoritesOnly || installed.length > 0) ? (
@@ -876,7 +907,7 @@ export function HadithScreen({ params }: HadithScreenProps) {
                     ? 'لا توجد مفضلات في الكتب المحفوظة على هذا الجهاز'
                     : sahihOnly
                       ? 'لم تُسجّل بيانات المصدر درجة صحيح لأحاديث هذا الكتاب.'
-                      : 'تعذّر العثور على أحاديث في المجموعة المحددة.'
+                      : 'تظهر الأحاديث تلقائياً من الكتب المحفوظة. ابحث بكلمة أو اختر كتاباً لتصفية النتائج؛ البحث يتجاهل التشكيل.'
               }
             />
           ) : visibleHits.length > 0 ? (
@@ -884,23 +915,41 @@ export function HadithScreen({ params }: HadithScreenProps) {
               {visibleHits.map((hadith) => (
                 <Card
                   key={hadith.id}
-                  onClick={() => {
-                    openHadith(hadith, 'search');
-                  }}
-                  className="hover:border-primary-300 transition-smooth animate-slide-up"
+                  className="relative hover:border-primary-300 transition-smooth animate-slide-up"
                 >
-                  <div className="flex items-start justify-between gap-2 mb-2">
+                  {/*
+                   * The open target is a sibling, not the Card itself: making the
+                   * wrapper role=button while it held the favourite button nested
+                   * focusable controls inside another control. The overlay keeps
+                   * the whole tile tappable; only the favourite lifts above it.
+                   */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      openHadith(hadith, 'search');
+                    }}
+                    aria-label={`فتح حديث ${hadith.collectionTitle} رقم ${toArabicNumber(hadith.arabicNumber)}`}
+                    className="absolute inset-0 z-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
+                  />
+                  <div className="pointer-events-none relative z-10 flex items-start justify-between gap-2 mb-2">
                     <div className="min-w-0 space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <Badge variant="primary">{hadith.collectionTitle}</Badge>
-                        {(hadith.grades.length ? hadith.grades : ['unknown' as HadithGrade]).map((g) => (
+                        {hadith.grades.map((g) => (
                           <span key={g} className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${GRADE_INFO[g].badgeClass}`}>
-                            {g === 'unknown' ? 'غير مذكور بالمصدر' : GRADE_INFO[g].label}
+                            {GRADE_INFO[g].label}
                           </span>
                         ))}
+                        {gradedCollections.has(hadith.collectionId) && hadith.graders.length === 0 && (
+                          <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${GRADE_INFO.unknown.badgeClass}`}>
+                            غير مذكور بالمصدر
+                          </span>
+                        )}
                       </div>
                       {hadith.sectionTitle && (
-                        <p className="text-xs text-gray-500 dark:text-gray-400" dir="ltr">{hadith.sectionTitle}</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400" dir={hadith.sectionTitle === 'Introduction' ? 'rtl' : 'ltr'}>
+                          {displaySectionTitle(hadith.sectionTitle)}
+                        </p>
                       )}
                     </div>
                     <button
@@ -909,7 +958,7 @@ export function HadithScreen({ params }: HadithScreenProps) {
                         void toggleFavorite(hadith.id);
                       }}
                       aria-label={favorites.has(hadith.id) ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'}
-                      className="shrink-0 -m-2.5 p-2.5"
+                      className="pointer-events-auto shrink-0 -m-2.5 p-2.5"
                     >
                       <Heart
                         size={18}
@@ -929,15 +978,6 @@ export function HadithScreen({ params }: HadithScreenProps) {
                   </p>
                 </Card>
               ))}
-              {hasMore && (
-                <button
-                  onClick={() => setSearchPage((page) => page + 1)}
-                  disabled={searching}
-                  className="w-full rounded-xl border border-primary-200 bg-white px-4 py-3 text-sm font-semibold text-primary-700 transition-smooth hover:bg-primary-50 disabled:opacity-50 dark:border-primary-800 dark:bg-primary-900/50 dark:text-primary-200 dark:hover:bg-primary-800"
-                >
-                  {searching ? 'جارٍ تحميل المزيد…' : 'عرض ٥٠ نتيجة أخرى'}
-                </button>
-              )}
             </div>
           ) : null}
         </>
@@ -959,22 +999,27 @@ function BackBar({ onBack }: { onBack: () => void }) {
 
 function FilterChip({
   label,
+  icon,
   active,
   onClick,
 }: {
   label: string;
+  icon?: ReactNode;
   active: boolean;
   onClick: () => void;
 }) {
   return (
     <button
+      type="button"
       onClick={onClick}
-      className={`px-3 py-2.5 rounded-lg text-sm font-medium whitespace-nowrap transition-smooth flex-shrink-0 ${
+      aria-pressed={active}
+      className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3.5 text-sm font-semibold whitespace-nowrap transition-smooth flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] ${
         active
-          ? 'bg-primary-600 text-white'
-          : 'bg-primary-50 dark:bg-primary-800/40 text-primary-600 dark:text-primary-200'
+          ? 'bg-[var(--primary)] text-[var(--text-on-primary)]'
+          : 'border border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)]'
       }`}
     >
+      {icon}
       {label}
     </button>
   );

@@ -1,6 +1,6 @@
 import './jsdomPolyfills';
 import { describe, expect, it } from '@jest/globals';
-import { hadithOfDayFrom, type HadithRecord } from '@/utils/hadithService';
+import { displaySectionTitle, hadithOfDayFrom, hasMissingSourceGrade, type HadithRecord } from '@/utils/hadithService';
 
 function hadith(id: string, text: string, grades: HadithRecord['grades'] = ['sahih']): HadithRecord {
   const [collectionId, numberText] = id.split(':');
@@ -37,5 +37,27 @@ describe('hadithOfDayFrom', () => {
     expect(hadithOfDayFrom([weakShort, short], new Date(2026, 0, 1))).toBe(short);
     expect(hadithOfDayFrom([weakShort], new Date(2026, 0, 1))).toBe(weakShort);
     expect(hadithOfDayFrom([], new Date(2026, 0, 1))).toBeNull();
+  });
+});
+
+describe('displaySectionTitle', () => {
+  it('translates only the source literal Introduction and leaves chapter names searchable', () => {
+    expect(displaySectionTitle('Introduction')).toBe('المقدمة');
+    expect(displaySectionTitle('Book of Faith')).toBe('Book of Faith');
+  });
+});
+
+describe('hasMissingSourceGrade', () => {
+  const ungraded = hadith('sahih_muslim:1', 'حديث بلا درجة', []);
+  const graded = hadith('jami_tirmidhi:2', 'حديث بدرجة', ['sahih']);
+  graded.graders = ['Al-Albani'];
+
+  it('stays quiet when the whole collection has no grading info', () => {
+    expect(hasMissingSourceGrade(ungraded, [ungraded])).toBe(false);
+  });
+
+  it('marks a gap inside a graded collection, but never a record the source graded', () => {
+    expect(hasMissingSourceGrade(ungraded, [graded])).toBe(true);
+    expect(hasMissingSourceGrade(graded, [graded, ungraded])).toBe(false);
   });
 });

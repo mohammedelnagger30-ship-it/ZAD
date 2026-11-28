@@ -55,12 +55,12 @@ describe('dateUtils', () => {
   describe('formatArabicDate', () => {
     it('should format date in Arabic', () => {
       const date = new Date(2024, 0, 15); // Jan 15, 2024
-      expect(formatArabicDate(date)).toBe('15 يناير 2024');
+      expect(formatArabicDate(date)).toBe('١٥ يناير ٢٠٢٤');
     });
 
     it('should handle December', () => {
       const date = new Date(2024, 11, 1);
-      expect(formatArabicDate(date)).toBe('1 ديسمبر 2024');
+      expect(formatArabicDate(date)).toBe('١ ديسمبر ٢٠٢٤');
     });
   });
 

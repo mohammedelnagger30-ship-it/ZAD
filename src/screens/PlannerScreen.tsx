@@ -1,10 +1,10 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
-import { Plus, Trash2, Sparkles, Check, X, Calendar, Clock, BookOpenCheck, Search, RotateCcw, CircleDashed } from 'lucide-react';
+import { Plus, Trash2, Sparkles, Check, X, Calendar, Clock, BookOpenCheck, Search, RotateCcw, CircleDashed, type LucideIcon } from 'lucide-react';
 import { Card, Button, Badge, EmptyState } from '@/components/ui';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useDialogBehavior } from '@/hooks/useDialogBehavior';
 import { db, type DailyTask, type HifzPlan, type HifzProgress, type HifzReview, type ProgressType, type TaskStatus } from '@/db/database';
-import { SURAHS, JUZ_INFO, getSurah, toArabicNumber, TOTAL_QURAN_PAGES } from '@/data/surahs';
+import { SURAHS, JUZ_INFO, getSurah, toArabicDigits, toArabicNumber, TOTAL_QURAN_PAGES } from '@/data/surahs';
 import { describePortion, getRecentTasks, markMissedTasks, suggestPlan, generateDailyTasks } from '@/utils/taskManager';
 import { rescheduleAllNotifications } from '@/utils/notificationScheduler';
 import { formatArabicDate, getDayNameShort } from '@/utils/dateUtils';
@@ -30,6 +30,82 @@ const SUGGESTION_EXAMPLES = [
       'حفظ الجزء الأول',
       'حفظ الجزء الثلاثين',
     ],
+  },
+];
+
+interface PlanTemplate {
+  id: string;
+  title: string;
+  description: string;
+  Icon: LucideIcon;
+  values: {
+    name: string;
+    type: 'hifz' | 'muraja';
+    portionType: 'surah' | 'juz' | 'page';
+    surahId: number;
+    juzId: number;
+    pageId: number;
+    fromAyah: number;
+    toAyah: number | null;
+    time: string;
+    days: number[];
+  };
+}
+
+const PLAN_TEMPLATES: PlanTemplate[] = [
+  {
+    id: 'short-hifz',
+    title: 'حفظ يومي قصير',
+    description: 'ابدأ بسورة قصيرة، خمس دقائق كل صباح.',
+    Icon: BookOpenCheck,
+    values: {
+      name: 'حفظ يومي قصير',
+      type: 'hifz',
+      portionType: 'surah',
+      surahId: 67,
+      juzId: 30,
+      pageId: 1,
+      fromAyah: 1,
+      toAyah: null,
+      time: '06:00',
+      days: [0, 1, 2, 3, 4, 5, 6],
+    },
+  },
+  {
+    id: 'weekly-review',
+    title: 'مراجعة أسبوعية',
+    description: 'راجع ما حفظته في نهاية الأسبوع.',
+    Icon: RotateCcw,
+    values: {
+      name: 'مراجعة أسبوعية',
+      type: 'muraja',
+      portionType: 'surah',
+      surahId: 2,
+      juzId: 30,
+      pageId: 1,
+      fromAyah: 1,
+      toAyah: null,
+      time: '20:00',
+      days: [5, 6],
+    },
+  },
+  {
+    id: 'daily-page',
+    title: 'ورد صفحة كل يوم',
+    description: 'صفحة واحدة ثابتة بعد الفجر.',
+    Icon: Calendar,
+    values: {
+      name: 'ورد صفحة كل يوم',
+      type: 'hifz',
+      portionType: 'page',
+      surahId: 1,
+      juzId: 30,
+      pageId: 1,
+      fromAyah: 1,
+      toAyah: null,
+      time: '07:00',
+      days: [0, 1, 2, 3, 4, 5, 6],
+    },
   },
 ];
 
@@ -80,8 +156,9 @@ const TASK_STATUS_VARIANTS: Record<TaskStatus, 'success' | 'warning' | 'error' |
   missed: 'error',
 };
 
-export function PlannerScreen({ navigate }: {
+export function PlannerScreen({ navigate, params }: {
   navigate: (screen: ScreenName, params?: NavParams) => void;
+  params?: NavParams;
 }) {
   const [plans, setPlans] = useState<HifzPlan[]>([]);
   const [progress, setProgress] = useState<HifzProgress[]>([]);
@@ -92,6 +169,7 @@ export function PlannerScreen({ navigate }: {
   const [taskHistoryFilter, setTaskHistoryFilter] = useState<TaskHistoryFilter>('all');
   const [surahSearch, setSurahSearch] = useState('');
   const [showCreate, setShowCreate] = useState(false);
+  const [template, setTemplate] = useState<PlanTemplate | null>(null);
   const [showSuggest, setShowSuggest] = useState(false);
   const [goalText, setGoalText] = useState('');
   /** The plan awaiting delete confirmation — a trash tap used to remove it instantly. */
@@ -121,6 +199,17 @@ export function PlannerScreen({ navigate }: {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  // A quick template chosen on Home opens the very same CreatePlanModal, prefilled.
+  // Saving still goes through the existing onSave handler below — no second path.
+  const requestedTemplateId = typeof params?.templateId === 'string' ? params.templateId : null;
+  useEffect(() => {
+    if (!requestedTemplateId) return;
+    const match = PLAN_TEMPLATES.find((item) => item.id === requestedTemplateId);
+    if (!match) return;
+    setTemplate(match);
+    setShowCreate(true);
+  }, [requestedTemplateId]);
 
   // Regenerating today's tasks and rebuilding the notification queue are both
   // slow, and neither one changes what is already on screen. Kick them off and
@@ -301,11 +390,30 @@ export function PlannerScreen({ navigate }: {
           </div>
 
           {plans.length === 0 && !showCreate && (
-        <EmptyState
-          icon={<Calendar size={48} />}
-          title="لا توجد خطط بعد"
-          description="خططك التي تنشئها أو تقترحها ستظهر هنا"
-        />
+            <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm md:p-5">
+              <h2 className="text-sm font-bold text-[var(--text)]">ابدأ من قالب جاهز</h2>
+              <p className="mt-1 text-[13px] leading-[1.8] text-[var(--text-secondary)]">
+                قوالب فارغة تفتح نافذة الخطة مع قيم أولية؛ عدّلها قبل الحفظ.
+              </p>
+              <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                {PLAN_TEMPLATES.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => { setTemplate(item); setShowCreate(true); }}
+                    className="flex min-h-20 items-start gap-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-3 text-right transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm active:scale-95"
+                  >
+                    <span className="app-icon-soft flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
+                      <item.Icon size={17} aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-extrabold text-[var(--text)]">{item.title}</span>
+                      <span className="mt-0.5 block text-[13px] leading-[1.7] text-[var(--text-secondary)]">{item.description}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </section>
           )}
 
       {/* Plans list */}
@@ -373,7 +481,7 @@ export function PlannerScreen({ navigate }: {
             <p className="text-xs font-semibold text-primary-700 dark:text-primary-200">{toArabicNumber(visibleSurahs.length)} سورة</p>
           </div>
           {visibleSurahs.length ? (
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <div className="grid auto-rows-fr grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
               {visibleSurahs.map(({ surah, summary }) => (
                 <SurahProgressCard
                   key={surah.id}
@@ -417,11 +525,13 @@ export function PlannerScreen({ navigate }: {
       {/* Create plan modal */}
       {showCreate && (
         <CreatePlanModal
-          onClose={() => setShowCreate(false)}
+          initial={template}
+          onClose={() => { setShowCreate(false); setTemplate(null); }}
           onSave={async (plan) => {
             await db.plans.add({ ...plan, createdAt: Date.now() });
             await refreshTodayTasks();
             setShowCreate(false);
+            setTemplate(null);
             load();
           }}
         />
@@ -680,7 +790,7 @@ function TaskHistory({
                     {describePortion(task.portion)}
                   </p>
                   <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                    {formatArabicDate(new Date(`${task.date}T12:00:00`))} · {task.scheduledTime}
+                    {formatArabicDate(new Date(`${task.date}T12:00:00`))} · {toArabicDigits(task.scheduledTime)}
                   </p>
                 </div>
                 <Button size="sm" variant="secondary" onClick={() => onOpen(task)}>افتح الورد</Button>
@@ -851,20 +961,28 @@ function PlanCard({ plan, onDelete, onToggle }: { plan: HifzPlan; onDelete: () =
   );
 }
 
-function CreatePlanModal({ onClose, onSave }: { onClose: () => void; onSave: (plan: Omit<HifzPlan, 'id' | 'createdAt'>) => void }) {
+function CreatePlanModal({
+  onClose,
+  onSave,
+  initial,
+}: {
+  onClose: () => void;
+  onSave: (plan: Omit<HifzPlan, 'id' | 'createdAt'>) => void;
+  initial?: PlanTemplate | null;
+}) {
   const panelRef = useRef<HTMLDivElement | null>(null);
   // Mounted only while open, so the dialog is unconditionally the top overlay.
   useDialogBehavior(true, onClose, panelRef);
-  const [name, setName] = useState('');
-  const [type, setType] = useState<'hifz' | 'muraja'>('hifz');
-  const [portionType, setPortionType] = useState<'surah' | 'juz' | 'page'>('surah');
-  const [surahId, setSurahId] = useState(1);
-  const [juzId, setJuzId] = useState(30);
-  const [pageId, setPageId] = useState(TOTAL_QURAN_PAGES);
-  const [fromAyah, setFromAyah] = useState(1);
-  const [toAyah, setToAyah] = useState<number | null>(null);
-  const [time, setTime] = useState('06:00');
-  const [days, setDays] = useState<number[]>([0, 1, 2, 3, 4, 5, 6]);
+  const [name, setName] = useState(initial?.values.name ?? '');
+  const [type, setType] = useState<'hifz' | 'muraja'>(initial?.values.type ?? 'hifz');
+  const [portionType, setPortionType] = useState<'surah' | 'juz' | 'page'>(initial?.values.portionType ?? 'surah');
+  const [surahId, setSurahId] = useState(initial?.values.surahId ?? 1);
+  const [juzId, setJuzId] = useState(initial?.values.juzId ?? 30);
+  const [pageId, setPageId] = useState(initial?.values.pageId ?? TOTAL_QURAN_PAGES);
+  const [fromAyah, setFromAyah] = useState(initial?.values.fromAyah ?? 1);
+  const [toAyah, setToAyah] = useState<number | null>(initial?.values.toAyah ?? null);
+  const [time, setTime] = useState(initial?.values.time ?? '06:00');
+  const [days, setDays] = useState<number[]>(initial?.values.days ?? [0, 1, 2, 3, 4, 5, 6]);
 
   const toggleDay = (day: number) => {
     setDays((prev) => prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day]);

@@ -241,18 +241,14 @@ function LectureRow({ lecture, item, album, queue }: LectureRowProps) {
           onClick={() => void shareLecture({ lecture, item }, album)}
           aria-label={`مشاركة ${lecture.title}`}
           title="مشاركة المحاضرة على أي تطبيق"
-          className="inline-flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-600 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-emerald-500 sm:w-auto sm:justify-start sm:px-3 dark:bg-emerald-500 dark:hover:bg-emerald-600"
+          className="app-share-action app-share-action--labeled inline-flex shrink-0 items-center justify-center gap-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
         >
           <Share2 size={15} aria-hidden="true" />
           {/* On a phone the row is too narrow for a labelled share button beside the
               delete button — the title collapses to a dozen characters. The word is
               dropped below `sm` and the icon carries it, with the label still on the
-              element for assistive technology and long-press.
-              The box is pinned to 40×40 while it is icon-only, because that is what the
-              rest of the row's controls are: sized by `px-2.5` alone it came out 35px
-              wide against the delete button's 40, and two controls of different widths
-              in one line read as a line that has slipped. `sm:w-auto` hands it back its
-              natural width the moment there is room for the word. */}
+              element for assistive technology and long-press. The touch box stays at
+              44px either way; only its width grows when the word appears. */}
           <span className="hidden sm:inline">مشاركة</span>
         </button>
       ) : phoneError ? (
@@ -617,7 +613,7 @@ export function HuwainiScreen({ navigate }: HuwainiScreenProps) {
           توفي {HUWAINI_PROFILE.died}
         </p>
 
-        <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        <div className="mt-5 grid auto-rows-fr grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
           {[
             { label: 'دورة علمية', value: toArabicDigits(HUWAINI_STATS.courses), icon: GraduationCap },
             { label: 'سلسلة', value: toArabicDigits(HUWAINI_STATS.series), icon: ListMusic },
