@@ -70,8 +70,8 @@ export default defineConfig(({ mode }) => {
         description: 'قُرّة — القرآن والصلاة والعبادة اليومية',
         dir: 'rtl',
         lang: 'ar',
-        theme_color: '#0369a1',
-        background_color: '#0f1a14',
+        theme_color: '#083D2D',
+        background_color: '#F8F6F0',
         display: 'standalone',
         orientation: 'portrait',
         icons: [
@@ -89,8 +89,17 @@ export default defineConfig(({ mode }) => {
             type: 'image/png',
             purpose: 'any',
           },
+          /* Maskable art is the same brand mark inset to the central 80% safe
+             zone on its own dark field; a full-bleed `any` icon gets cropped
+             by circular launchers. */
           {
-            src: '/icons/icon-512.png',
+            src: '/icons/icon-192-maskable.png',
+            sizes: '192x192',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
+          {
+            src: '/icons/icon-512-maskable.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'maskable',
@@ -98,7 +107,10 @@ export default defineConfig(({ mode }) => {
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2,json,mp3,ogg}'],
+        // jpeg/webp and ttf/otf are app assets too: the developer photo in About
+        // and the locally-hosted Amiri Quran face must still resolve with no
+        // network, so they belong in the install alongside png/woff2.
+        globPatterns: ['**/*.{js,css,html,svg,png,jpg,jpeg,webp,woff,woff2,ttf,otf,json,mp3,ogg}'],
         // The Quran text and the bundled صحيح مسلم payload are the two large
         // data files, and neither belongs in the install: the first is 7MB of
         // ayahs read a page at a time, the second is 8.3MB copied into IndexedDB
@@ -145,32 +157,9 @@ export default defineConfig(({ mode }) => {
               },
             },
           },
-          {
-            // The @import in index.css pulls the *stylesheet* from googleapis and the
-            // actual .woff2 files from gstatic. Caching only googleapis left every
-            // glyph uncached, so the app was not offline-capable as advertised.
-            urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-            handler: 'StaleWhileRevalidate',
-            options: {
-              cacheName: 'google-fonts-stylesheets',
-              expiration: {
-                maxEntries: 10,
-                maxAgeSeconds: 60 * 60 * 24 * 365,
-              },
-            },
-          },
-          {
-            urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'google-fonts-webfonts',
-              expiration: {
-                maxEntries: 30,
-                maxAgeSeconds: 60 * 60 * 24 * 365,
-              },
-              cacheableResponse: { statuses: [0, 200] },
-            },
-          },
+          // Google's stylesheet/webfont runtime caches are gone: the faces are
+          // self-hosted under /fonts/webfonts and picked up by globPatterns above
+          // at install time, so there is no first-use window without them.
         ],
       },
     }),

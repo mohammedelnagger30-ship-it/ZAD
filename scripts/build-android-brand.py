@@ -10,7 +10,9 @@ SOURCE = ROOT / "scripts" / "assets" / "android-brand-source.png"
 ANDROID_RES = ROOT / "android" / "app" / "src" / "main" / "res"
 PUBLIC_DIR = ROOT / "public"
 PUBLIC_ICONS = PUBLIC_DIR / "icons"
-BACKGROUND = (3, 31, 17)
+BACKGROUND = (10, 10, 10)
+HERITAGE_DARK = (10, 10, 10)
+HERITAGE_INK = (17, 17, 17)
 ADAPTIVE_ART_SCALE = 0.88
 ICON_SIZES = {
     "mipmap-mdpi": 48,
@@ -81,13 +83,13 @@ def generate_web_brand_assets(image: Image.Image) -> None:
     for x in range(width):
         blend = x / (width - 1)
         color = tuple(
-            round(BACKGROUND[channel] * (1 - blend) + (14, 51, 44)[channel] * blend)
+            round(HERITAGE_DARK[channel] * (1 - blend) + HERITAGE_INK[channel] * blend)
             for channel in range(3)
         )
         draw.line((x, 0, x, height), fill=color)
 
-    draw.ellipse((355, -165, 845, 325), outline=(42, 94, 64), width=2)
-    draw.ellipse((300, -220, 900, 380), outline=(27, 70, 46), width=2)
+    draw.ellipse((355, -165, 845, 325), outline=(201, 162, 39), width=2)
+    draw.ellipse((300, -220, 900, 380), outline=(232, 214, 150), width=2)
     mark_size = 420
     mark = image.resize((mark_size, mark_size), Image.Resampling.LANCZOS)
     background.paste(mark, ((width - mark_size) // 2, (height - mark_size) // 2))

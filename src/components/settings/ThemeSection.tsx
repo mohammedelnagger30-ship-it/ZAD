@@ -59,7 +59,7 @@ export function ThemeSection({
                         ? 'var(--brand-from)'
                         : 'color-mix(in srgb, var(--brand-from) 22%, transparent)',
                       background: active ? 'var(--brand-gradient)' : 'var(--surface-panel)',
-                      color: active ? '#ffffff' : 'rgb(var(--primary-800))',
+                      color: active ? 'var(--color-white)' : 'rgb(var(--primary-800))',
                       boxShadow: active ? '0 8px 24px var(--brand-glow)' : 'none',
                     }}
                   >
@@ -81,7 +81,7 @@ export function ThemeSection({
                     ألوان التطبيق والسمات
                   </p>
                   <span className="text-[10px] text-gray-500 dark:text-gray-400">
-                    كل سمة مبنية على 3 ألوان متناسقة (الأساسي · المكمّل · التمييز)
+                    كل سمة مبنية على ٣ ألوان متناسقة (الأساسي · المكمّل · التمييز)
                   </span>
                 </div>
               </div>
@@ -120,7 +120,7 @@ export function ThemeSection({
                           : '1px solid rgb(var(--primary-200) / 0.7)',
                         boxShadow: selected
                           ? `0 10px 24px ${palette.glow}`
-                          : '0 2px 6px rgba(0,0,0,0.03)',
+                          : '0 2px 6px var(--brand-glow)',
                       }}
                     >
                       {/* Tri-color circular swatches */}
@@ -134,7 +134,7 @@ export function ThemeSection({
                           className="h-4 w-4 rounded-full ring-2 ring-white dark:ring-gray-900 shadow-sm z-20 transition-transform group-hover:scale-110"
                           style={{
                             backgroundColor: palette.tertiary,
-                            border: palette.tertiary === '#ffffff' ? '1px solid #d1d5db' : undefined,
+                            border: palette.tertiary.toLowerCase() === '#ffffff' ? '1px solid var(--line)' : undefined,
                           }}
                           title="اللون المكمل"
                         />
@@ -154,6 +154,7 @@ export function ThemeSection({
                           {palette.name}
                         </span>
                         <span
+                          lang="en"
                           className="text-[9px] font-medium tracking-wide opacity-75 mt-0.5"
                           style={{ color: 'rgb(var(--primary-700))' }}
                         >
@@ -199,7 +200,7 @@ export function ThemeSection({
                   className="mt-4 overflow-hidden rounded-2xl border transition-all duration-500"
                   style={{
                     background: current.gradient,
-                    borderColor: 'color-mix(in srgb, white 25%, transparent)',
+                    borderColor: 'color-mix(in srgb, var(--color-white) 25%, transparent)',
                     boxShadow: `0 14px 34px ${current.glow}, 0 0 0 1px ${current.color}33`,
                   }}
                 >
@@ -215,7 +216,7 @@ export function ThemeSection({
                           className="h-7 w-7 rounded-full ring-2 ring-white shadow-md z-20"
                           style={{
                             backgroundColor: current.tertiary,
-                            border: current.tertiary === '#ffffff' ? '1px solid #e5e7eb' : undefined,
+                            border: current.tertiary.toLowerCase() === '#ffffff' ? '1px solid var(--line)' : undefined,
                           }}
                           title="اللون المكمل"
                         />

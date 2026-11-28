@@ -24,6 +24,13 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { Capacitor } from '@capacitor/core';
 import { useTheme } from '@/hooks/useApp';
 import { COLOR_PALETTES } from '@/utils/colorThemes';
+import { toArabicNumber } from '@/data/surahs';
+import {
+  registerAudioSource,
+  releaseAudioFocus,
+  takeAudioFocus,
+  unregisterAudioSource,
+} from '@/utils/audio/audioFocus';
 
 export interface AzanOverlayProps {
   isOpen: boolean;
@@ -68,6 +75,11 @@ const AFTER_AZAN_DUAA = {
   text: 'اللَّهُمَّ رَبَّ هَذِهِ الدَّعْوَةِ التَّامَّةِ، وَالصَّلاةِ الْقَائِمَةِ، آتِ مُحَمَّدًا الْوَسِيلَةَ وَالْفَضِيلَةَ، وَابْعَثْهُ مَقَامًا مَحْمُودًا الَّذِي وَعَدْتَهُ.',
   benefit: 'حلّت له شفاعتي يوم القيامة (رواة البخاري)',
 };
+
+/* This takeover is always a night sheet, whatever the app theme. Its gold text uses
+   the night value of --gold (#E0BC66) instead of a palette accent that can be much
+   darker on this fixed background. */
+const AZAN_NIGHT_GOLD = '#E0BC66';
 
 /**
  * How long the notification's own adhan counts as "still ringing".
@@ -181,6 +193,18 @@ export function AzanOverlayModal({
   const audioRef = useRef<HTMLAudioElement | null>(null);
   /** True while the modal is mounted — guards setState / callbacks fired by timers. */
   const mountedRef = useRef(true);
+  // The page's own adhan joins the app's one-sound-at-a-time registry. A recitation or
+  // a lecture can silence it, and it silences them before it speaks.
+  useEffect(() => {
+    registerAudioSource('adhan', () => {
+      audioRef.current?.pause();
+      void stopAdhanPlayback();
+    });
+    return () => {
+      unregisterAudioSource('adhan');
+      releaseAudioFocus('adhan');
+    };
+  }, []);
   /** Timers that outlive the modal (snooze reminders, web fallback) — cleared on unmount. */
   const pendingTimeouts = useRef<number[]>([]);
   const clearPending = () => {
@@ -334,6 +358,9 @@ export function AzanOverlayModal({
     };
 
     const start = () => {
+      // This branch is reached only when the page is the speaker: the channel/native
+      // speaker already ringing and the self-test stay silent and never take the floor.
+      takeAudioFocus('adhan');
       audio
         .play()
         .then(() => {
@@ -462,6 +489,8 @@ export function AzanOverlayModal({
     // If the native alarm-stream speaker took over, hand the sound back to the page
     // before replaying; otherwise the same call would play from two speakers at once.
     void stopAdhanPlayback();
+    // Replaying is an explicit request to hear this adhan, so it owns the floor again.
+    takeAudioFocus('adhan');
     const audio = audioRef.current;
     if (!audio) return;
     // Already speaking: restart rather than stacking a second position on top of it.
@@ -559,7 +588,7 @@ export function AzanOverlayModal({
               // with a prayer alert's id.
               id: notificationId.snooze(),
               title: `تذكير صلاة ${displayName}`,
-              body: `انقضت 10 دقائق على وقت صلاة ${displayName} — لا تنسَ الصلاة`,
+              body: `انقضت ${toArabicNumber(10)} دقائق على وقت صلاة ${displayName} — لا تنسَ الصلاة`,
               schedule: { at: snoozeTime },
               channelId: 'prayer-reminder',
               ...NOTIFICATION_BRAND,
@@ -586,7 +615,7 @@ export function AzanOverlayModal({
             try {
               if (Notification.permission === 'granted') {
                 new Notification(`تذكير صلاة ${displayName}`, {
-                  body: `انقضت 10 دقائق على وقت صلاة ${displayName} — لا تنسَ الصلاة`,
+                  body: `انقضت ${toArabicNumber(10)} دقائق على وقت صلاة ${displayName} — لا تنسَ الصلاة`,
                   icon: '/icons/icon-192.png',
                 });
               }
@@ -637,14 +666,14 @@ export function AzanOverlayModal({
       aria-modal="true"
       data-color-palette={colorPalette}
       data-theme-mode={themeMode}
-      style={{ backgroundColor: 'rgba(2, 8, 6, 0.94)' }}
+      style={{ backgroundColor: 'rgba(12, 21, 18, 0.96)' }}
     >
       {/* Main Container Card */}
       <div
         className="relative my-auto w-full max-w-md overflow-hidden rounded-3xl border p-4 text-white shadow-[0_32px_80px_-28px_rgba(0,0,0,0.9)] ring-1 ring-white/10 sm:p-6"
         style={{
           borderColor: `${primary}99`,
-          background: 'linear-gradient(160deg, #10251b 0%, #0a1711 42%, #07100c 100%)',
+          background: 'linear-gradient(160deg, #121E19 0%, #0C1512 42%, #08110D 100%)',
         }}
       >
         {/* Top Header Bar */}
@@ -675,7 +704,7 @@ export function AzanOverlayModal({
         </div>
 
         {/* Center Visual Circle & Sound Wave */}
-        <div className="my-5 rounded-2xl border border-white/10 p-4 text-center sm:p-5" style={{ backgroundColor: '#0d1c14' }}>
+        <div className="my-5 rounded-2xl border border-white/10 p-4 text-center sm:p-5" style={{ backgroundColor: '#172620' }}>
           <div
             className="relative mx-auto flex h-24 w-24 items-center justify-center rounded-full p-1 shadow-lg"
             style={{
@@ -689,7 +718,7 @@ export function AzanOverlayModal({
                 <div className="absolute -inset-2 animate-pulse rounded-full border" style={{ borderColor: `${accent}55` }} />
               </>
             )}
-            <div className="flex h-full w-full items-center justify-center rounded-full bg-[#07100c]">
+            <div className="flex h-full w-full items-center justify-center rounded-full bg-[#0C1512]">
               <Sparkles size={44} className="animate-pulse" style={{ color: accent }} />
             </div>
           </div>
@@ -698,8 +727,8 @@ export function AzanOverlayModal({
           <h2 className="mt-4 text-2xl font-extrabold tracking-wide text-white sm:text-3xl">
             صلاة {displayName}
           </h2>
-          <p className="mt-1 flex items-center justify-center gap-2 text-2xl font-bold" style={{ color: accent }}>
-            <Clock size={20} style={{ color: accent }} />
+          <p className="mt-1 flex items-center justify-center gap-2 text-2xl font-bold" style={{ color: AZAN_NIGHT_GOLD }}>
+            <Clock size={20} style={{ color: AZAN_NIGHT_GOLD }} />
             {displayTime}
           </p>
           {iqamahTime && (
@@ -727,7 +756,7 @@ export function AzanOverlayModal({
           <div
             className="mb-4 rounded-2xl border border-white/10 p-3.5"
             style={{
-              backgroundColor: '#102019',
+              backgroundColor: '#172620',
             }}
           >
             <div className="flex items-center justify-between gap-3">
@@ -744,7 +773,7 @@ export function AzanOverlayModal({
                   className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl font-bold transition"
                   style={{
                     backgroundImage: `linear-gradient(135deg, ${accent} 0%, ${primary} 100%)`,
-                    color: '#0b1026',
+                    color: '#062A1F',
                   }}
                   aria-label="تشغيل الأذان"
                 >
@@ -794,11 +823,14 @@ export function AzanOverlayModal({
           <div
             className="mb-4 rounded-2xl border border-white/10 p-4"
             style={{
-              backgroundColor: '#171c12',
+              backgroundColor: '#121E19',
             }}
           >
             <div className="flex items-center justify-between mb-2">
-              <h3 className="text-xs font-bold flex items-center gap-1.5" style={{ color: accent }}>
+              <h3
+                className="flex items-center gap-1.5 font-bold"
+                style={{ color: AZAN_NIGHT_GOLD, fontSize: 16, lineHeight: 2 }}
+              >
                 <Sparkles size={14} />
                 {AFTER_AZAN_DUAA.title}
               </h3>
@@ -813,10 +845,10 @@ export function AzanOverlayModal({
 
             {showDuaa && (
               <div className="space-y-2 text-right">
-                <p className="font-serif text-sm font-semibold leading-loose text-slate-100">
+                <p className="font-serif font-semibold text-slate-100" style={{ fontSize: 16, lineHeight: 2 }}>
                   «{AFTER_AZAN_DUAA.text}»
                 </p>
-                <p className="text-[0.6875rem] italic" style={{ color: accent }}>
+                <p className="italic" style={{ color: AZAN_NIGHT_GOLD, fontSize: 16, lineHeight: 2 }}>
                   {AFTER_AZAN_DUAA.benefit}
                 </p>
               </div>
@@ -838,7 +870,6 @@ export function AzanOverlayModal({
               onClick={onClose}
               className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-slate-800 py-3 px-4 text-sm font-bold text-slate-100 transition hover:bg-slate-700"
             >
-              <X size={18} />
               إنهاء المعاينة
             </button>
           ) : (
@@ -871,15 +902,15 @@ export function AzanOverlayModal({
               className="flex items-center justify-center gap-1.5 rounded-xl border py-2.5 px-3 text-xs font-semibold text-slate-100 transition hover:bg-white/10 md:py-3 md:text-sm"
               style={{
                 borderColor: `${primary}99`,
-                backgroundColor: '#102019',
+                backgroundColor: '#172620',
               }}
             >
               <Bell size={15} style={{ color: accent }} />
               {snoozed
                 ? Capacitor.isNativePlatform()
-                  ? 'تم التذكير بعد 10د'
+                  ? `تم التذكير بعد ${toArabicNumber(10)} د`
                   : 'سيصل التذكير ما دام التطبيق مفتوحًا'
-                : 'تذكير بعد 10 دقائق'}
+                : `تذكير بعد ${toArabicNumber(10)} دقائق`}
             </button>
 
             {/* Go to Adhkar Screen */}
@@ -889,7 +920,7 @@ export function AzanOverlayModal({
               className="flex items-center justify-center gap-1.5 rounded-xl border py-2.5 px-3 text-xs font-semibold text-slate-100 transition hover:bg-white/10 md:py-3 md:text-sm"
               style={{
                 borderColor: `${primary}99`,
-                backgroundColor: '#102019',
+                backgroundColor: '#172620',
               }}
             >
               <BookOpen size={15} style={{ color: primary }} />

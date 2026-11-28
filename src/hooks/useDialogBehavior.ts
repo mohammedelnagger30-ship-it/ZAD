@@ -34,7 +34,7 @@ const FOCUSABLE = [
 export function useDialogBehavior(
   open: boolean,
   onClose: () => void,
-  containerRef: RefObject<HTMLElement | null>,
+  containerRef: RefObject<HTMLElement | null> | RefObject<HTMLElement>,
 ): void {
   // Back navigation belongs to the dialog while it is open. The dismiss callback
   // goes through a ref inside `useOverlayDismiss`, so a re-render cannot reshuffle

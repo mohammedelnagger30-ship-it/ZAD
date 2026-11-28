@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { ensurePersistentStorage } from '@/utils/sync/storagePersistence';
+import { registerWebServiceWorker } from '@/utils/pwa';
 import App from './App.tsx';
 import './index.css';
 
@@ -29,11 +30,7 @@ function syncServiceWorker(): void {
   }
 
   if (!import.meta.env.PROD) return;
-  window.addEventListener('load', () => {
-    void navigator.serviceWorker
-      .register('/sw.js')
-      .catch((err) => console.warn('Service worker registration failed:', err));
-  });
+  window.addEventListener('load', registerWebServiceWorker, { once: true });
 }
 
 syncServiceWorker();

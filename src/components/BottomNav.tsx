@@ -13,87 +13,71 @@ export function BottomNav({ current, onNavigate }: BottomNavProps) {
 
   return (
     <>
-    <nav
-      aria-label="التنقل الرئيسي"
-      className="fixed bottom-2.5 left-1/2 z-50 w-[calc(100%-1.5rem)] max-w-lg -translate-x-1/2 rounded-2xl border border-primary-200/80 bg-panel shadow-md dark:border-primary-800/80 dark:bg-raised safe-bottom md:hidden"
-    >
-      <div className="flex items-center justify-around gap-1 px-2 pt-1.5 pb-1">
-        {MAIN_TAB_SCREENS.map((screen) => {
-          const item = SCREEN_METADATA[screen];
-          const Icon = item.icon;
-          const isActive = activeScreen === screen;
-          return (
-            <button
-              key={screen}
-              onClick={() => onNavigate(screen)}
-              aria-current={isActive ? 'page' : undefined}
-              className={`group relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-from)] dark:focus-visible:ring-[var(--brand-to)] ${
-                isActive
-                  ? 'shadow-xs ring-1 ring-[var(--brand-from)]/30 dark:ring-[var(--brand-to)]/30 opacity-70'
-                  : ''
-              }`}
-              style={{
-                background: isActive
-                  ? 'var(--brand-soft)'
-                  : 'transparent'
-              }}
-            >
-              <span className={`flex h-7 w-9 items-center justify-center rounded-full transition-all duration-200 ${
-                isActive
-                  ? 'text-[var(--brand-from)] dark:text-[var(--brand-to)] scale-105'
-                  : 'text-gray-500 group-hover:text-[var(--brand-from)] dark:text-gray-400 dark:group-hover:text-[var(--brand-to)]'
-              }`}>
-                <Icon size={21} strokeWidth={isActive ? 2.5 : 1.9} />
-              </span>
-              <span
-                className={`text-[0.625rem] leading-none transition-colors ${
+      <nav aria-label="التنقل الرئيسي" className="qura-tab-bar md:hidden">
+        <div className="qura-tab-bar__row">
+          {MAIN_TAB_SCREENS.map((screen) => {
+            const item = SCREEN_METADATA[screen];
+            const Icon = item.icon;
+            const isActive = activeScreen === screen;
+            return (
+              <button
+                key={screen}
+                onClick={() => onNavigate(screen)}
+                aria-current={isActive ? 'page' : undefined}
+                /* The row already gives each tab a 64px-tall, >44px-wide target at
+                   normal widths; at 200% zoom the global 44px floor would push the
+                   RTL-most tabs outside the fixed bar. */
+                data-compact-target
+                className={`flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] ${
                   isActive
-                    ? 'font-bold text-[var(--brand-from)] dark:text-[var(--brand-to)]'
-                    : 'text-gray-500 dark:text-gray-400'
+                    ? 'bg-[var(--primary-soft)] font-bold text-[var(--primary)]'
+                    : 'text-[var(--text-secondary)]'
                 }`}
               >
-                {item.label}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    </nav>
-    <nav
-      aria-label="التنقل الرئيسي"
-      className="fixed inset-y-0 right-0 z-50 hidden w-[5.25rem] flex-col items-center overflow-y-auto border-l border-primary-100/80 bg-panel py-5 shadow-xs dark:border-primary-800/50 dark:bg-raised md:flex lg:w-24 xl:w-32"
-      style={{ boxShadow: '0 4px 20px var(--brand-glow)' }}
-    >
-      <div
-        className="mb-8 flex h-11 w-11 items-center justify-center rounded-2xl text-white shadow-md shadow-primary-700/20 xl:h-12 xl:w-12"
-        style={{ background: 'var(--brand-gradient)' }}
-        aria-hidden="true"
+                <span className="qura-tab-bar__icon flex h-6 w-9 items-center justify-center" aria-hidden="true">
+                  <Icon size={20} strokeWidth={isActive ? 2.5 : 2} />
+                </span>
+                <span className="qura-tab-bar__label text-[12px] leading-none">{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+      <nav
+        aria-label="التنقل الرئيسي"
+        className="fixed inset-y-0 right-0 z-50 hidden w-[5.25rem] flex-col items-center overflow-y-auto border-l border-[var(--border)] bg-[var(--surface)] py-5 shadow-xs md:flex lg:w-24 xl:w-32"
+        style={{ boxShadow: '0 4px 20px var(--brand-glow)' }}
       >
-        <QuranIcon size={23} />
-      </div>
-      <div className="flex w-full flex-col items-center gap-2 px-2">
-        {MAIN_TAB_SCREENS.map((screen) => {
-          const item = SCREEN_METADATA[screen];
-          const Icon = item.icon;
-          const isActive = activeScreen === screen;
-          return (
-            <button
-              key={screen}
-              onClick={() => onNavigate(screen)}
-              aria-current={isActive ? 'page' : undefined}
-              className={`flex min-h-[4.25rem] w-full flex-col items-center justify-center gap-1.5 rounded-2xl text-[0.6875rem] transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-from)] dark:focus-visible:ring-[var(--brand-to)] lg:gap-2 lg:text-xs xl:text-sm ${
-                isActive
-                  ? 'bg-[var(--brand-soft)]/70 font-bold text-[var(--brand-from)] shadow-sm dark:bg-[var(--brand-from)]/20 dark:text-[var(--brand-to)] ring-1 ring-[var(--brand-from)]/30 dark:ring-[var(--brand-to)]/30'
-                  : 'text-gray-500 hover:bg-[var(--brand-soft)]/80 dark:text-gray-400 dark:hover:bg-[var(--brand-from)]/10'
-              }`}
-            >
-              <Icon size={22} strokeWidth={isActive ? 2.5 : 2} />
-              <span>{item.label}</span>
-            </button>
-          );
-        })}
-      </div>
-    </nav>
+        <div
+          className="mb-8 flex h-11 w-11 items-center justify-center rounded-2xl text-[var(--text-on-primary)] shadow-md shadow-primary-700/20 xl:h-12 xl:w-12"
+          style={{ background: 'var(--brand-gradient)' }}
+          aria-hidden="true"
+        >
+          <QuranIcon size={23} />
+        </div>
+        <div className="flex w-full flex-col items-center gap-2.5 px-2">
+          {MAIN_TAB_SCREENS.map((screen) => {
+            const item = SCREEN_METADATA[screen];
+            const Icon = item.icon;
+            const isActive = activeScreen === screen;
+            return (
+              <button
+                key={screen}
+                onClick={() => onNavigate(screen)}
+                aria-current={isActive ? 'page' : undefined}
+                className={`flex min-h-[3.5rem]! w-full flex-col items-center justify-center gap-1.5 rounded-2xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] lg:gap-2 ${
+                  isActive
+                    ? 'bg-[var(--primary-soft)] font-bold text-[var(--primary)]'
+                    : 'text-[var(--text-secondary)] hover:bg-[var(--primary-soft)]'
+                }`}
+              >
+                <Icon size={22} strokeWidth={isActive ? 2.5 : 2} aria-hidden="true" />
+                <span className="text-[12px]">{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
     </>
   );
 }

@@ -31,7 +31,7 @@ export function Snackbar({ open, message, action, onAction, onDismiss }: Snackba
   if (!open) return null;
   return (
     <div
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-[90] flex justify-center px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)]"
+      className="pointer-events-none fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] z-[90] flex justify-center px-4 md:bottom-0 md:pb-[calc(env(safe-area-inset-bottom,0px)+1rem)]"
     >
       <div
         role="status"

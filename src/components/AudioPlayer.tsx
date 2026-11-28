@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Loader2, Pause, Play, RotateCcw, RotateCw, SkipBack, SkipForward, Square, X } from 'lucide-react';
 import { AUDIO_RECITERS } from '@/data/audioReciters';
 import { toArabicDigits } from '@/data/surahs';
@@ -80,11 +80,6 @@ const REPEAT_OPTIONS = [
 
 /** How far «١٥» on either side of the play button throws the needle. */
 const SKIP_MS = 15_000;
-
-// Module-level so a dismissal survives the bar unmounting — and so it can be forgotten
-// when the thing being played changes, which is what stops hiding the recitation from
-// hiding the lecture that takes the floor after it.
-let barDismissed = false;
 
 /**
  * One engine, described in the terms the player draws.
@@ -260,34 +255,15 @@ function statusLineOf(source: PlayerSource, shownMs: number): string {
 export function AudioPlayer() {
   const source = usePlayerSource();
   const sheetOpen = useRecitationSheetOpen();
-  const [, bump] = useState(0);
-
-  const sourceKey = source?.key ?? null;
-  useEffect(() => {
-    if (sourceKey === null) return;
-    // Whatever was dismissed belonged to the thing that came before.
-    barDismissed = false;
-    bump((n) => n + 1);
-  }, [sourceKey]);
 
   if (!source) return null;
-  // Dismissing hides the bar, not the sound: the sheet is still one notification away,
-  // and the transport comes back the moment something else starts.
-  if (barDismissed && !sheetOpen) return null;
 
   return (
     <>
-      {/* The bar steps aside while the sheet is up: the sheet *is* the player, and two
-          sets of transport controls on one screen invite mis-taps. */}
-      {!sheetOpen && (
-        <PlayerMiniBar
-          source={source}
-          onDismiss={() => {
-            barDismissed = true;
-            bump((n) => n + 1);
-          }}
-        />
-      )}
+      {/* The bar is a live indicator, not a parked transport: it is present only
+          while sound is actually playing. The expanded sheet stays reachable from
+          the system card and is where a paused recitation can be resumed. */}
+      {!sheetOpen && source.isPlaying && <PlayerMiniBar source={source} />}
       {sheetOpen && <PlayerSheet source={source} onClose={() => setRecitationSheetOpen(false)} />}
     </>
   );
@@ -330,132 +306,97 @@ function seekFromLine(
   seek(target);
 }
 
-function PlayerMiniBar({ source, onDismiss }: { source: PlayerSource; onDismiss: () => void }) {
+function PlayerMiniBar({ source }: { source: PlayerSource }) {
   const durationMs = source.durationMs;
   const percent = Math.min(100, Math.max(0, (source.positionMs / durationMs) * 100));
-  /** When the line last sought — see {@link seekFromLine}. */
   const lineSeekAt = useRef(0);
   const seek = source.seek;
+  const speedIndex = Math.max(
+    0,
+    SPEED_OPTIONS.findIndex((option) => Math.abs(option.value - source.rate) < 0.001),
+  );
+  const nextSpeed = SPEED_OPTIONS[(speedIndex + 1) % SPEED_OPTIONS.length];
+  const speedLabel = SPEED_OPTIONS[speedIndex]?.label ?? `${source.rate}×`;
 
   return (
     <div
-      className="fixed z-40 left-1/2 w-[calc(100%-1.5rem)] max-w-lg -translate-x-1/2 bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:bottom-6 md:left-[calc(50%-2.625rem)] md:w-[calc(100%-9rem)] md:max-w-2xl lg:left-[calc(50%-3rem)] xl:left-[calc(50%-4rem)]"
+      className="fixed inset-x-0 bottom-[calc(4rem+1px+env(safe-area-inset-bottom,0px))] z-40 md:bottom-0 md:left-0 md:right-[6.75rem] lg:right-[7.5rem] xl:right-[9.5rem]"
       dir="rtl"
     >
-      <div className="relative overflow-hidden rounded-2xl border border-primary-200/80 bg-panel/95 shadow-[0_12px_36px_-12px_var(--brand-glow,rgba(31,115,78,0.28))] backdrop-blur-xl dark:border-primary-800/80 dark:bg-raised/95">
-        {/* The progress hairline, and the only place on the bar to scrub: enough to see
-            how far the thing has come, and a tap anywhere along it moves the needle. */}
+      {/* A docked strip, not a floating card: full width, 56px, flush above the
+          tab bar (or the side rail on desktop), and present only while playing. */}
+      <div className="relative h-14 overflow-hidden border-t border-[var(--border)] bg-[var(--surface)] shadow-[0_-8px_24px_-12px_var(--brand-glow)]">
         <div
-          className="absolute inset-x-0 top-0 h-0.5 bg-primary-100 dark:bg-primary-800"
+          className="absolute inset-x-0 top-0 h-0.5 bg-[var(--surface-soft)]"
           role="progressbar"
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(percent)}
           aria-label={source.progressLabel}
           onPointerDown={(event) => {
-            // A painted line two pixels tall is not something a thumb can land on, so the
-            // hit area lives in the invisible strip below it and its events bubble up to
-            // here. Capture keeps the drag coming back to the line even once the finger
-            // has wandered off it — the alternative is a scrub that stops half way.
             try {
               event.currentTarget.setPointerCapture(event.pointerId);
             } catch {
-              // A platform that refuses the capture still seeks on pointerdown.
+              /* A platform that refuses capture still seeks on pointerdown. */
             }
             seekFromLine(event, durationMs, seek, lineSeekAt);
           }}
           onPointerMove={(event) => seekFromLine(event, durationMs, seek, lineSeekAt, true)}
           onPointerUp={(event) => seekFromLine(event, durationMs, seek, lineSeekAt)}
         >
-          <div
-            className="h-full bg-primary-500 transition-[width] duration-200 dark:bg-gold-400"
-            style={{ width: `${percent}%` }}
-          />
-          {/* The part you can actually touch. It reaches down through the card's top
-              padding — it stops where the row's own button ink begins, so the artwork
-              keeps every pixel it draws. Positioned siblings paint above the plain block
-              below, so this strip wins the overlap rather than losing it. */}
+          <div className="h-full bg-[var(--gold)] transition-[width] duration-200" style={{ width: `${percent}%` }} />
           <div className="absolute inset-x-0 top-0 h-3 touch-none" />
         </div>
 
-        <div className="flex items-center gap-1 p-1.5">
+        <div className="mx-auto flex h-14 w-full max-w-[60rem] items-center gap-1 px-3">
           <button
             type="button"
             onClick={() => setRecitationSheetOpen(true)}
             aria-label={source.openLabel}
-            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-2 py-1.5 text-right transition-colors hover:bg-primary-50/80 dark:hover:bg-primary-800/50"
+            className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl px-1 text-right transition-colors hover:bg-[var(--surface-soft)]"
           >
-            <img src={ARTWORK} alt="" className="h-9 w-9 shrink-0 rounded-lg" />
+            <img src={ARTWORK} alt="" className="h-8 w-8 shrink-0 rounded-lg" />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-bold text-primary-800 dark:text-primary-100">
-                {source.title}
-              </span>
-              <span className="block truncate text-[0.6875rem] text-gray-500 dark:text-gray-400">
-                {statusLineOf(source, source.positionMs)}
+              <span className="block truncate text-sm font-bold text-[var(--text)]">{source.title}</span>
+              <span className="block truncate text-[0.6875rem] text-[var(--text-secondary)]">
+                {source.subtitle}
               </span>
             </span>
           </button>
 
-          {/* The dismiss control. «إيقاف» on a bar that is already paused reads as a
-              transport command; the letter of the request is «إخفاء» — put it away — so
-              it is drawn as an ✕ and says so. Stopping lives in the sheet, where it is
-              the same button for either engine. */}
           <button
             type="button"
-            onClick={onDismiss}
-            aria-label="إخفاء المشغل"
-            title="إخفاء"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-gray-500 transition-colors hover:bg-gray-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-gray-300 dark:hover:bg-primary-800"
+            onClick={() => source.setRate(nextSpeed.value)}
+            aria-label={`تغيير سرعة التلاوة، الحالية ${speedLabel}`}
+            title="سرعة التلاوة"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-soft)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
           >
-            <X size={16} aria-hidden="true" />
-          </button>
-
-          <button
-            type="button"
-            onClick={source.previous}
-            aria-label={source.previousHint}
-            title={source.previousHint}
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-primary-700 transition-colors hover:bg-primary-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500 disabled:opacity-35 dark:text-primary-200 dark:hover:bg-primary-800"
-          >
-            <SkipBack size={18} className="scale-x-[-1]" aria-hidden="true" />
+            <span className="text-xs font-bold">{speedLabel}</span>
           </button>
 
           <button
             type="button"
             onClick={source.toggle}
             disabled={source.loading}
-            aria-label={source.isPlaying ? 'إيقاف مؤقت' : source.title}
-            title={source.isPlaying ? 'إيقاف مؤقت' : 'متابعة'}
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-600 text-white transition-colors hover:bg-primary-700 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500 disabled:opacity-60"
+            aria-label="إيقاف التلاوة مؤقتاً"
+            title="إيقاف مؤقت"
+            className="mushaf-mini-play inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--primary)] disabled:opacity-60"
           >
             {source.loading ? (
               <Loader2 size={18} className="animate-spin" aria-hidden="true" />
-            ) : source.isPlaying ? (
-              <Pause size={18} aria-hidden="true" />
             ) : (
-              <Play size={18} aria-hidden="true" />
+              <Pause size={18} aria-hidden="true" />
             )}
           </button>
 
           <button
             type="button"
-            onClick={source.next}
-            disabled={!source.canGoNext}
-            aria-label={source.nextHint}
-            title={source.nextHint}
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-primary-700 transition-colors hover:bg-primary-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500 disabled:opacity-35 dark:text-primary-200 dark:hover:bg-primary-800"
-          >
-            <SkipForward size={18} className="scale-x-[-1]" aria-hidden="true" />
-          </button>
-
-          <button
-            type="button"
             onClick={source.stop}
-            aria-label={source.stopLabel}
-            title={source.stopLabel}
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-gray-500 transition-colors hover:bg-gray-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-gray-300 dark:hover:bg-primary-800"
+            aria-label="إغلاق المشغل وإيقاف التلاوة"
+            title="إغلاق"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-soft)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
           >
-            <Square size={16} aria-hidden="true" />
+            <X size={16} aria-hidden="true" />
           </button>
         </div>
       </div>
