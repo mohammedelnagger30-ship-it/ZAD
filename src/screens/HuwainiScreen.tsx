@@ -26,6 +26,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { Badge, Card, EmptyState, type BadgeProps } from '@/components/ui';
+import { LtrValue } from '@/components/LtrValue';
 import { toArabicDigits } from '@/data/surahs';
 import {
   HUWAINI_COURSES,
@@ -188,7 +189,9 @@ function LectureRow({ lecture, item, album, queue }: LectureRowProps) {
             <Clock size={11} aria-hidden="true" />
             {lectureDuration(lecture)}
           </span>
-          {lecture.bytes > 0 && <span>{formatBytes(lecture.bytes)}</span>}
+          {lecture.bytes > 0 && (
+            <span><LtrValue>{formatBytes(lecture.bytes)}</LtrValue></span>
+          )}
           {isKept && (
             <span className="inline-flex items-center gap-0.5 font-semibold text-success-600 dark:text-success-400">
               <Check size={11} aria-hidden="true" />
@@ -368,7 +371,7 @@ function CollectionCard({ id, title, blurb, item, lectures, kbps, source, icon: 
               <Badge variant={qualityVariant(kbps)}>{huwayniQualityLabel(kbps)}</Badge>
               <Badge variant="primary">{toArabicDigits(lectures.length)} درسًا</Badge>
               {seconds > 0 && <Badge variant="neutral">{formatDurationWords(seconds)}</Badge>}
-              {bytes > 0 && <Badge variant="neutral">{formatBytes(bytes)}</Badge>}
+              {bytes > 0 && <Badge variant="neutral"><LtrValue>{formatBytes(bytes)}</LtrValue></Badge>}
               {progress.complete && <Badge variant="success">مكتملة</Badge>}
             </div>
           </div>
@@ -671,7 +674,7 @@ export function HuwainiScreen({ navigate }: HuwainiScreenProps) {
 
       {/* Search + filters */}
       <div className="sticky top-0 z-20 -mx-4 border-b border-primary-100/80 bg-white/90 px-4 py-2.5 backdrop-blur-xs dark:border-primary-800/70 dark:bg-primary-950/90 md:mx-0 md:px-0">
-        <div className="relative">
+        <div className="app-search-wrap relative">
           <Search
             size={16}
             aria-hidden="true"
@@ -683,7 +686,7 @@ export function HuwainiScreen({ navigate }: HuwainiScreenProps) {
             onChange={(event) => setQuery(event.target.value)}
             placeholder="ابحث في الدورات والسلاسل والدروس…"
             aria-label="البحث في مكتبة الشيخ"
-            className="w-full rounded-2xl border border-primary-200 bg-white py-2.5 pe-9 ps-3 text-sm text-primary-900 placeholder:text-gray-400 focus:border-primary-500 focus:outline-hidden focus:ring-2 focus:ring-primary-500/30 dark:border-primary-700 dark:bg-primary-900 dark:text-primary-50"
+            className="app-search-input w-full rounded-2xl border border-primary-200 bg-white pe-9 ps-3 text-sm text-primary-900 placeholder:text-gray-400 focus:border-primary-500 focus:outline-hidden focus:ring-2 focus:ring-primary-500/30 dark:border-primary-700 dark:bg-primary-900 dark:text-primary-50"
           />
         </div>
         <div className="mt-2 flex gap-1.5 overflow-x-auto pb-0.5">
@@ -724,7 +727,7 @@ export function HuwainiScreen({ navigate }: HuwainiScreenProps) {
                       {toArabicDigits(keptCount)} درسًا محفوظة على جهازك
                     </p>
                     <p className="text-xs text-gray-500 dark:text-gray-400">
-                      {formatBytes(keptBytes)} — تعمل بلا إنترنت داخل التطبيق
+                      <LtrValue>{formatBytes(keptBytes)}</LtrValue> — تعمل بلا إنترنت داخل التطبيق
                     </p>
                   </>
                 )}
@@ -795,7 +798,7 @@ export function HuwainiScreen({ navigate }: HuwainiScreenProps) {
       {filter === 'all' && !query && <HuwainiProgress />}
 
       {showCourses && courses.length > 0 && (
-        <section className="space-y-3">
+        <section className="app-search-list space-y-3">
           <SectionHeading icon={GraduationCap} title="الدورات العلمية" subtitle="أجود النسخ، مرتّبة من الأعلى جودة" />
           {courses.map((course) => (
             <CollectionCard
@@ -814,7 +817,7 @@ export function HuwainiScreen({ navigate }: HuwainiScreenProps) {
       )}
 
       {showSeries && series.length > 0 && (
-        <section className="space-y-3">
+        <section className="app-search-list space-y-3">
           <SectionHeading icon={Library} title="السلاسل" subtitle="الدروس المتسلسلة كما ألقاها الشيخ" />
           {series.map((entry: HuwainiSeries) => (
             <CollectionCard

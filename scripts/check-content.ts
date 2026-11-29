@@ -246,7 +246,7 @@ check(
 // Same reason: a Western-digit count next to an Arabic-Indic one reads as a bug in an
 // RTL UI, so the byte formatter has to agree with `toArabicNumber`.
 check(
-  formatBytes(3_145_728) === '٣٫٠ MB',
+  formatBytes(3_145_728) === '٣٫٠\u00a0MB',
   'byte sizes use Arabic-Indic digits',
   formatBytes(3_145_728),
 );
@@ -254,6 +254,20 @@ check(
   toArabicNumber(6236) === '٦٢٣٦',
   'counts use Arabic-Indic digits',
   toArabicNumber(6236),
+);
+const managerSource = readFileSync(join(SRC, 'components', 'AudioDownloadManager.tsx'), 'utf8');
+check(
+  managerSource.includes('عدد السور المحفوظة:'),
+  'recitation counter names what it counts',
+);
+check(
+  managerSource.includes('مساحة التلاوات:'),
+  'storage counter states the unit it measures',
+);
+const librarySource = readFileSync(join(SRC, 'screens', 'ContentLibrary.tsx'), 'utf8');
+check(
+  librarySource.includes('لن تعمل التلاوات دون إنترنت حتى تنزّلها مجدداً'),
+  'delete-all confirmation explains the offline cost',
 );
 
 console.log('\n== bundled Quran text ==');

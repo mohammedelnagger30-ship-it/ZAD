@@ -1,5 +1,6 @@
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { Loader2, Pause, Play, RotateCcw, RotateCw, SkipBack, SkipForward, Square, X } from 'lucide-react';
+import { LtrValue } from '@/components/LtrValue';
 import { AUDIO_RECITERS } from '@/data/audioReciters';
 import { toArabicDigits } from '@/data/surahs';
 import { formatClock } from '@/utils/formatClock';
@@ -242,10 +243,14 @@ function usePlayerSource(): PlayerSource | null {
 }
 
 /** The line under the title, for both engines: what is happening, and where. */
-function statusLineOf(source: PlayerSource, shownMs: number): string {
+function statusLineOf(source: PlayerSource, shownMs: number): ReactNode {
   if (source.error) return source.error;
   if (source.loading) return 'جار التجهيز…';
-  return `${source.isPlaying ? source.nowLabel : 'متوقف مؤقتاً'} · ${formatClock(shownMs)}`;
+  return (
+    <>
+      {source.isPlaying ? source.nowLabel : 'متوقف مؤقتاً'} · <LtrValue>{formatClock(shownMs)}</LtrValue>
+    </>
+  );
 }
 
 /**
@@ -477,10 +482,10 @@ function PlayerSheet({ source, onClose }: { source: PlayerSource; onClose: () =>
         aria-label={source.sheetLabel}
         tabIndex={-1}
         style={dragOffset ? { transform: `translateY(${dragOffset}px)` } : undefined}
-        className="relative flex max-h-[88vh] w-full flex-col rounded-t-3xl bg-white outline-none animate-slide-up md:max-w-lg md:rounded-3xl md:border md:shadow-2xl dark:bg-primary-900"
+        className="relative flex max-h-[85dvh] w-full flex-col rounded-t-3xl bg-white outline-none animate-slide-up md:max-h-[40rem] md:max-w-lg md:rounded-3xl md:border md:shadow-2xl dark:bg-primary-900"
       >
         <div
-          className="flex touch-none justify-center pt-3 pb-1"
+          className="flex shrink-0 touch-none justify-center pt-3 pb-1"
           onPointerDown={onDragStart}
           onPointerMove={onDragMove}
           onPointerUp={onDragEnd}
@@ -489,7 +494,7 @@ function PlayerSheet({ source, onClose }: { source: PlayerSource; onClose: () =>
           <div className="h-1.5 w-12 rounded-full bg-gray-200 dark:bg-gray-700" />
         </div>
 
-        <div className="flex items-start gap-3 px-5 pt-2 pb-4">
+        <div className="flex shrink-0 items-start gap-3 px-5 pt-2 pb-4">
           <img src={ARTWORK} alt="" className="h-16 w-16 shrink-0 rounded-2xl shadow-sm" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-lg font-bold text-primary-800 dark:text-primary-100">
@@ -510,7 +515,7 @@ function PlayerSheet({ source, onClose }: { source: PlayerSource; onClose: () =>
           </button>
         </div>
 
-        <div className="space-y-1 px-5">
+        <div className="shrink-0 space-y-1 px-5">
           <input
             type="range"
             min={0}
@@ -545,12 +550,12 @@ function PlayerSheet({ source, onClose }: { source: PlayerSource; onClose: () =>
             className="h-11 w-full touch-none accent-primary-600 dark:accent-gold-400"
           />
           <div className="flex items-center justify-between text-[0.6875rem] tabular-nums text-gray-500 dark:text-gray-400">
-            <span>{formatClock(shownMs)}</span>
-            <span>{formatClock(durationMs)}</span>
+            <LtrValue>{formatClock(shownMs)}</LtrValue>
+            <LtrValue>{formatClock(durationMs)}</LtrValue>
           </div>
         </div>
 
-        <div className="flex items-center justify-center gap-2.5 px-5 py-4">
+        <div className="flex shrink-0 items-center justify-center gap-2.5 px-5 py-4">
           <button
             type="button"
             onClick={source.previous}
@@ -609,7 +614,7 @@ function PlayerSheet({ source, onClose }: { source: PlayerSource; onClose: () =>
           </button>
         </div>
 
-        <div className="space-y-3 overflow-y-auto px-5 pb-4">
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-5 pb-4">
           <div className="space-y-1.5">
             <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">السرعة</p>
             <div className="flex flex-wrap gap-1.5">
@@ -619,13 +624,13 @@ function PlayerSheet({ source, onClose }: { source: PlayerSource; onClose: () =>
                   type="button"
                   onClick={() => source.setRate(option.value)}
                   aria-pressed={source.rate === option.value}
-                  className={`min-h-10 rounded-xl px-3 text-xs font-semibold transition-colors ${
+                  className={`min-h-11 rounded-xl px-3 text-xs font-semibold transition-colors ${
                     source.rate === option.value
                       ? 'bg-gold-500 text-gray-950'
                       : 'bg-primary-50 text-primary-700 hover:bg-primary-100 dark:bg-primary-800 dark:text-primary-200 dark:hover:bg-primary-700'
                   }`}
                 >
-                  {option.label}
+                  <LtrValue>{option.label}</LtrValue>
                 </button>
               ))}
             </div>
@@ -647,7 +652,7 @@ function PlayerSheet({ source, onClose }: { source: PlayerSource; onClose: () =>
                     type="button"
                     onClick={() => repeat.set(option.value)}
                     aria-pressed={repeat.value === option.value}
-                    className={`min-h-10 rounded-xl px-3 text-xs font-semibold transition-colors ${
+                    className={`min-h-11 rounded-xl px-3 text-xs font-semibold transition-colors ${
                       repeat.value === option.value
                         ? 'bg-gold-500 text-gray-950'
                         : 'bg-primary-50 text-primary-700 hover:bg-primary-100 dark:bg-primary-800 dark:text-primary-200 dark:hover:bg-primary-700'
@@ -661,7 +666,7 @@ function PlayerSheet({ source, onClose }: { source: PlayerSource; onClose: () =>
           )}
         </div>
 
-        <div className="border-t border-primary-100 px-5 py-3 md:rounded-b-3xl dark:border-primary-800">
+        <div className="safe-bottom shrink-0 border-t border-primary-100 px-5 pt-3 md:rounded-b-3xl dark:border-primary-800">
           <button
             type="button"
             onClick={source.stop}

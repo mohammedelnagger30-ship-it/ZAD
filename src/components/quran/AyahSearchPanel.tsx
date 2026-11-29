@@ -23,13 +23,13 @@ export function AyahSearchPanel({ ayahQuery, setAyahQuery, ayahSearch, openAyahF
                 onChange={(e) => setAyahQuery(e.target.value)}
                 placeholder="ابحث في نص القرآن الكريم..."
                 aria-label="ابحث في الآيات"
-                className="relative min-h-14 w-full rounded-3xl border-2 border-primary-200 bg-white py-3.5 pl-12 pr-12 text-base text-primary-800 shadow-lg outline-hidden transition-all duration-300 focus:border-primary-500 focus:ring-4 focus:ring-primary-100/70 placeholder:text-gray-400 dark:border-primary-800 dark:bg-primary-900/40 dark:text-primary-100 dark:focus:ring-primary-900/60"
+                className="app-search-input app-search-input--clear relative min-h-11 w-full rounded-3xl text-base"
               />
               {ayahQuery && (
                 <button
                   onClick={() => setAyahQuery('')}
                   aria-label="مسح البحث"
-                  className="absolute left-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-2xl text-gray-400 transition-all hover:bg-primary-100 hover:text-primary-700 dark:hover:bg-primary-800 dark:hover:text-primary-100"
+                  className="absolute left-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-2xl text-gray-400 transition-all hover:bg-primary-100 hover:text-primary-700 dark:hover:bg-primary-800 dark:hover:text-primary-100"
                 >
                   <X size={18} />
                 </button>

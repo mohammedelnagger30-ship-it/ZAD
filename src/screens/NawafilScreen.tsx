@@ -289,31 +289,31 @@ const CATEGORY_META: Record<
     title: 'السنن الرواتب',
     subtitle: 'سنن ثابتة كان النبي ﷺ يحافظ عليها مع كل فريضة، أجرها عظيم وبها يُبنى البيت في الجنة',
     icon: Sun,
-    tint: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
+    tint: 'app-icon-soft',
   },
   witr: {
     title: 'صلاة الوتر',
     subtitle: 'وتر الليل — تختم بها صلاتك في الليل، ويحبها الله عز وجل',
     icon: Moon,
-    tint: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300',
+    tint: 'app-icon-soft',
   },
   duha: {
     title: 'صلاة الضحى',
     subtitle: 'نافلة أهل النهار، فيها شكر لنعم الله وتقبل لسوابغ فضله',
     icon: Sunrise,
-    tint: 'bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300',
+    tint: 'app-icon-soft',
   },
   qiyam: {
     title: 'قيام الليل',
     subtitle: 'أحبّ الأعمال إلى الله أدومها وإن قل — لا تدعه ولو ركعتين',
     icon: Bed,
-    tint: 'bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300',
+    tint: 'app-icon-soft',
   },
   other: {
     title: 'النوافل الأخرى',
     subtitle: 'نوافل في أوقات وحوادث مخصوصة، تُصلي عند الحاجة إليها بإذن الله',
     icon: Sparkles,
-    tint: 'bg-teal-100 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300',
+    tint: 'app-icon-soft',
   },
 };
 
@@ -328,19 +328,19 @@ const OPPORTUNITY_CONTENT: Record<
     icon: Moon,
     title: 'وقت قيام الليل',
     desc: 'الثلث الأخير من الليل — خير الدور وأحبّها إلى الله',
-    tile: 'bg-violet-500/15 text-violet-300',
+    tile: 'app-icon-soft',
   },
   witr: {
     icon: Moon,
     title: 'وقت الوتر',
     desc: 'من أذان العشاء حتى أذان الفجر — ولا تدعه إذا نمت',
-    tile: 'bg-indigo-500/15 text-indigo-300',
+    tile: 'app-icon-soft',
   },
   duha: {
     icon: Sunrise,
     title: 'وقت الضحى',
     desc: 'من الشروق حتى قبيل الظهر — صدقة على كل سلامى',
-    tile: 'bg-orange-500/15 text-orange-300',
+    tile: 'app-icon-soft',
   },
 };
 

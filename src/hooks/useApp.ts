@@ -1,20 +1,22 @@
 import { useEffect, useState, useCallback } from 'react';
 import { getSettings, updateSettings, type Settings } from '@/db/database';
-import { COLOR_PALETTES, type ColorPalette } from '@/utils/colorThemes';
 import { recordMoreUsage } from '@/utils/moreUsage';
 
 /**
- * Pre-paint mirror of the theme settings in localStorage.
+ * Pre-paint mirror of the theme *mode* in localStorage.
  *
- * The real values live in IndexedDB, which only async code can read — so on a
+ * The real value lives in IndexedDB, which only async code can read — so on a
  * cold start the page used to paint light and flip dark a beat later, every
  * single time. index.html runs a tiny blocking script before first paint that
- * reads these two keys and sets `html.dark` / `data-palette` right away; every
- * path that applies the theme also rewrites the mirror here. Keep the key
- * strings in step with that script (it cannot import this module).
+ * reads this key and sets `html.dark` right away; every path that applies the
+ * theme also rewrites the mirror here. Keep the key string in step with that
+ * script (it cannot import this module).
+ *
+ * A saved `colorPalette` is deliberately ignored: the app identity now has one
+ * fixed palette. The old local/synced field is left untouched so an old backup
+ * still restores, but nothing reads or writes it.
  */
 const THEME_MIRROR_KEY = 'zad:theme';
-const PALETTE_MIRROR_KEY = 'zad:palette';
 
 export function useSettings() {
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -85,21 +87,12 @@ function applyThemeColor(isDark: boolean) {
 export function useTheme() {
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [themeMode, setThemeMode] = useState<'light' | 'dark' | 'system'>('light');
-  const [colorPalette, setColorPalette] = useState<ColorPalette>('qurra');
 
   useEffect(() => {
     const loadTheme = async () => {
       try {
         const s = await getSettings();
         setThemeMode(s.theme);
-        const palette = COLOR_PALETTES.find((item) => item.id === s.colorPalette)?.id ?? 'qurra';
-        setColorPalette(palette);
-        document.documentElement.dataset.palette = palette;
-        try {
-          localStorage.setItem(PALETTE_MIRROR_KEY, palette);
-        } catch {
-          // Storage unavailable: the next cold start keeps the default palette's colors.
-        }
         applyTheme(s.theme);
       } catch {
         // useSettings reports startup database failures with a retry action.
@@ -149,19 +142,7 @@ export function useTheme() {
     await updateSettings({ theme: mode });
   };
 
-  const changeColorPalette = async (palette: ColorPalette) => {
-    await updateSettings({ colorPalette: palette });
-    setColorPalette(palette);
-    document.documentElement.dataset.palette = palette;
-    try {
-      localStorage.setItem(PALETTE_MIRROR_KEY, palette);
-    } catch {
-      // Storage unavailable: only the pre-paint mirror is lost.
-    }
-    // The palette only changes in-app ink; browser chrome stays tied to the theme.
-  };
-
-  return { theme, themeMode, changeTheme, colorPalette, changeColorPalette };
+  return { theme, themeMode, changeTheme };
 }
 
 // Simple navigation hook (no router library)

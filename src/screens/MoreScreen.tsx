@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { toArabicNumber } from '@/data/surahs';
 import { Card, PageHeader } from '@/components/ui';
+import { LtrValue } from '@/components/LtrValue';
 import { DeveloperSection } from '@/components/DeveloperSection';
 import { SCREEN_METADATA } from '@/navigation/screenMetadata';
 import type { ScreenName, NavParams } from '@/hooks/useApp';
@@ -204,15 +205,29 @@ function searchable(value: string): string {
     .toLowerCase();
 }
 
+/**
+ * A lone tile in the last row looks like a mistake rather than a shelf. On the
+ * two-column shelf the last odd card takes the full row; at three columns only a
+ * count that leaves a single card (e.g. 4 or 7 results) does the same.
+ */
+function orphanSpan(index: number, count: number): string {
+  if (index !== count - 1) return '';
+  const sm = count % 2 === 1 ? 'sm:col-span-2 ' : '';
+  const lg = count % 3 === 1 ? 'lg:col-span-2' : 'lg:col-span-1';
+  return `${sm}${lg}`;
+}
+
 /** One shelf entry: an icon in the theme's tint, the name, and what waits behind it. */
 function MoreCard({
   item,
   badge,
   onOpen,
+  className = '',
 }: {
   item: MoreItem;
   badge?: string;
   onOpen: () => void;
+  className?: string;
 }) {
   const Icon = SCREEN_METADATA[item.screen].icon;
 
@@ -220,7 +235,7 @@ function MoreCard({
     <button
       type="button"
       onClick={onOpen}
-      className="card-enter group flex h-full w-full items-start gap-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-2.5 text-right shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--primary)] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)] active:scale-[0.99] sm:gap-3 sm:p-3.5"
+      className={`card-enter group flex h-full w-full items-start gap-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-2.5 text-right shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--primary)] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)] active:scale-[0.99] sm:gap-3 sm:p-3.5 ${className}`}
     >
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary-dark)] transition-colors group-hover:bg-[var(--primary-soft)] sm:h-11 sm:w-11">
         <Icon size={18} strokeWidth={1.9} className="sm:h-5 sm:w-5" aria-hidden="true" />
@@ -353,15 +368,16 @@ export function MoreScreen({ navigate }: MoreScreenProps) {
 
       {needle ? (
         results.length > 0 ? (
-          <section aria-label="نتائج البحث" className="space-y-2.5">
+          <section aria-label="نتائج البحث" className="app-search-list space-y-2.5">
             <SectionTitle icon={Search} title="نتائج البحث" />
             <div className="grid auto-rows-fr grid-cols-1 items-stretch gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-              {results.map((item) => (
+              {results.map((item, index) => (
                 <MoreCard
                   key={moreItemId(item)}
                   item={item}
                   badge={badgeFor(item)}
                   onOpen={() => openItem(item)}
+                  className={orphanSpan(index, results.length)}
                 />
               ))}
             </div>
@@ -445,12 +461,13 @@ export function MoreScreen({ navigate }: MoreScreenProps) {
               <section key={group.title} aria-label={group.title} className="space-y-2.5">
                 <SectionTitle icon={GroupIcon} title={group.title} />
                 <div className="grid auto-rows-fr grid-cols-1 items-stretch gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                  {group.items.map((item) => (
+                  {group.items.map((item, index) => (
                     <MoreCard
                       key={moreItemId(item)}
                       item={item}
                       badge={badgeFor(item)}
                       onOpen={() => openItem(item)}
+                      className={orphanSpan(index, group.items.length)}
                     />
                   ))}
                 </div>
@@ -491,7 +508,9 @@ export function MoreScreen({ navigate }: MoreScreenProps) {
                 رفيقك اليومي لتلاوة وتدبر وحفظ القرآن الكريم وإتمام الأذكار والصلوات بدون إنترنت.
               </p>
               <p className="mt-1.5 text-sm font-semibold text-[var(--text-secondary)]">
-                الإصدار <span lang="en" dir="ltr">v{import.meta.env.VITE_APP_VERSION ?? '2.1.25'}</span> • تطوير متكامل
+                الإصدار{'\u00a0'}
+                <LtrValue>v{import.meta.env.VITE_APP_VERSION ?? '2.1.26'}</LtrValue>
+                {'\u00a0'}• تطوير متكامل
               </p>
             </div>
           </div>

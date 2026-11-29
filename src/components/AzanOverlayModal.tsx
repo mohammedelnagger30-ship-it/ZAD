@@ -23,7 +23,6 @@ import { useOverlayDismiss } from '@/hooks/useOverlayDismiss';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { Capacitor } from '@capacitor/core';
 import { useTheme } from '@/hooks/useApp';
-import { COLOR_PALETTES } from '@/utils/colorThemes';
 import { toArabicNumber } from '@/data/surahs';
 import {
   registerAudioSource,
@@ -77,9 +76,14 @@ const AFTER_AZAN_DUAA = {
 };
 
 /* This takeover is always a night sheet, whatever the app theme. Its gold text uses
-   the night value of --gold (#E0BC66) instead of a palette accent that can be much
-   darker on this fixed background. */
+   the night value of --gold (#E0BC66) so it stays legible on this fixed background;
+   every other accent resolves from the app's one fixed token set. */
 const AZAN_NIGHT_GOLD = '#E0BC66';
+const AZAN_PRIMARY = 'var(--primary)';
+const AZAN_ACCENT = 'var(--gold)';
+const AZAN_PRIMARY_EDGE = 'color-mix(in srgb, var(--primary) 60%, transparent)';
+const AZAN_PRIMARY_GLOW = 'color-mix(in srgb, var(--primary) 40%, transparent)';
+const AZAN_ACCENT_EDGE = 'color-mix(in srgb, var(--gold) 33%, transparent)';
 
 /**
  * How long the notification's own adhan counts as "still ringing".
@@ -159,19 +163,7 @@ export function AzanOverlayModal({
   onClose,
   onNavigateToAdhkar,
 }: AzanOverlayProps) {
-  const theme = useTheme();
-  let colorPalette = theme?.colorPalette;
-  if (!colorPalette) {
-    try {
-      colorPalette = (localStorage.getItem('zad:palette') ?? 'ocean') as typeof colorPalette;
-    } catch {
-      colorPalette = 'ocean';
-    }
-  }
-  const themeMode = theme?.themeMode || 'light';
-  const palette = COLOR_PALETTES.find((p) => p.id === colorPalette) ?? COLOR_PALETTES[0];
-  const primary = palette.color;
-  const accent = palette.accent;
+  const { themeMode } = useTheme();
   const [isPlaying, setIsPlaying] = useState(false);
   /** The WebView refused to start the adhan/iqamah without a gesture — fallback control. */
   const [blocked, setBlocked] = useState(false);
@@ -660,11 +652,10 @@ export function AzanOverlayModal({
 
   return (
     <div
-      className="fixed inset-0 z-[9999] flex items-start md:items-center justify-center overflow-y-auto bg-black/90 p-3 py-4 backdrop-blur-sm transition-all duration-300 sm:p-4 sm:py-6"
+      className="azan-overlay fixed inset-0 z-[9999] flex items-start md:items-center justify-center overflow-y-auto bg-black/90 p-3 py-4 backdrop-blur-sm transition-all duration-300 sm:p-4 sm:py-6"
       dir="rtl"
       role="dialog"
       aria-modal="true"
-      data-color-palette={colorPalette}
       data-theme-mode={themeMode}
       style={{ backgroundColor: 'rgba(12, 21, 18, 0.96)' }}
     >
@@ -672,7 +663,7 @@ export function AzanOverlayModal({
       <div
         className="relative my-auto w-full max-w-md overflow-hidden rounded-3xl border p-4 text-white shadow-[0_32px_80px_-28px_rgba(0,0,0,0.9)] ring-1 ring-white/10 sm:p-6"
         style={{
-          borderColor: `${primary}99`,
+          borderColor: AZAN_PRIMARY_EDGE,
           background: 'linear-gradient(160deg, #121E19 0%, #0C1512 42%, #08110D 100%)',
         }}
       >
@@ -681,7 +672,7 @@ export function AzanOverlayModal({
           className="flex items-center justify-between border-b border-white/10 pb-4"
         >
           <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/10" style={{ color: accent }}>
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/10" style={{ color: AZAN_ACCENT }}>
               <Bell size={16} />
             </span>
             <span className="text-xs font-bold tracking-wide text-slate-200">
@@ -708,18 +699,18 @@ export function AzanOverlayModal({
           <div
             className="relative mx-auto flex h-24 w-24 items-center justify-center rounded-full p-1 shadow-lg"
             style={{
-              backgroundImage: `linear-gradient(135deg, ${primary} 0%, ${accent} 100%)`,
-              boxShadow: `0 25px 60px -30px ${primary}80`,
+              backgroundImage: `linear-gradient(135deg, ${AZAN_PRIMARY} 0%, ${AZAN_ACCENT} 100%)`,
+              boxShadow: `0 25px 60px -30px ${AZAN_PRIMARY_GLOW}`,
             }}
           >
             {isPlaying && (
               <>
-                <div className="absolute inset-0 animate-ping rounded-full duration-1000" style={{ backgroundColor: `${primary}40` }} />
-                <div className="absolute -inset-2 animate-pulse rounded-full border" style={{ borderColor: `${accent}55` }} />
+                <div className="absolute inset-0 animate-ping rounded-full duration-1000" style={{ backgroundColor: AZAN_PRIMARY_GLOW }} />
+                <div className="absolute -inset-2 animate-pulse rounded-full border" style={{ borderColor: AZAN_ACCENT_EDGE }} />
               </>
             )}
             <div className="flex h-full w-full items-center justify-center rounded-full bg-[#0C1512]">
-              <Sparkles size={44} className="animate-pulse" style={{ color: accent }} />
+              <Sparkles size={44} className="animate-pulse" style={{ color: AZAN_ACCENT }} />
             </div>
           </div>
 
@@ -733,7 +724,7 @@ export function AzanOverlayModal({
           </p>
           {iqamahTime && (
             <p className="mt-1.5 flex items-center justify-center gap-2 text-sm font-semibold text-slate-200">
-              <Clock size={15} style={{ color: primary }} />
+              <Clock size={15} style={{ color: AZAN_PRIMARY }} />
               الإقامة {iqamahTime}
             </p>
           )}
@@ -741,7 +732,7 @@ export function AzanOverlayModal({
           {/* Location & Date */}
           <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 border-t border-white/10 pt-3 text-xs text-slate-300">
             <span className="flex items-center gap-1.5">
-              <MapPin size={14} style={{ color: accent }} />
+              <MapPin size={14} style={{ color: AZAN_ACCENT }} />
               <span>{settings.cityName || 'الموقع الحالي'}</span>
             </span>
             <span className="hidden text-slate-600 sm:inline">•</span>
@@ -772,7 +763,7 @@ export function AzanOverlayModal({
                   onClick={replayAudio}
                   className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl font-bold transition"
                   style={{
-                    backgroundImage: `linear-gradient(135deg, ${accent} 0%, ${primary} 100%)`,
+                    backgroundImage: `linear-gradient(135deg, ${AZAN_ACCENT} 0%, ${AZAN_PRIMARY} 100%)`,
                     color: '#062A1F',
                   }}
                   aria-label="تشغيل الأذان"
@@ -792,10 +783,10 @@ export function AzanOverlayModal({
               {/* Soundwaves effect when playing */}
               {isPlaying && (
                 <div className="flex items-end gap-1 h-6 px-2">
-                  <span className="w-1 rounded-full animate-[bounce_1s_infinite_100ms] h-4" style={{ backgroundColor: accent }} />
-                  <span className="w-1 rounded-full animate-[bounce_1s_infinite_300ms] h-6" style={{ backgroundColor: primary }} />
-                  <span className="w-1 rounded-full animate-[bounce_1s_infinite_200ms] h-3" style={{ backgroundColor: accent }} />
-                  <span className="w-1 rounded-full animate-[bounce_1s_infinite_400ms] h-5" style={{ backgroundColor: primary }} />
+                  <span className="w-1 rounded-full animate-[bounce_1s_infinite_100ms] h-4" style={{ backgroundColor: AZAN_ACCENT }} />
+                  <span className="w-1 rounded-full animate-[bounce_1s_infinite_300ms] h-6" style={{ backgroundColor: AZAN_PRIMARY }} />
+                  <span className="w-1 rounded-full animate-[bounce_1s_infinite_200ms] h-3" style={{ backgroundColor: AZAN_ACCENT }} />
+                  <span className="w-1 rounded-full animate-[bounce_1s_infinite_400ms] h-5" style={{ backgroundColor: AZAN_PRIMARY }} />
                 </div>
               )}
 
@@ -882,10 +873,10 @@ export function AzanOverlayModal({
             className="flex w-full items-center justify-center gap-2 rounded-xl py-3 px-4 text-sm font-bold text-white shadow-lg transition-all"
             style={
               confirmed
-                ? { backgroundColor: primary }
+                ? { backgroundColor: AZAN_PRIMARY }
                 : {
-                    backgroundImage: `linear-gradient(90deg, ${primary} 0%, ${accent} 100%)`,
-                    boxShadow: `0 20px 40px -20px ${primary}66`,
+                    backgroundImage: `linear-gradient(90deg, ${AZAN_PRIMARY} 0%, ${AZAN_ACCENT} 100%)`,
+                    boxShadow: `0 20px 40px -20px ${AZAN_PRIMARY_GLOW}`,
                   }
             }
           >
@@ -901,11 +892,11 @@ export function AzanOverlayModal({
               disabled={snoozed}
               className="flex items-center justify-center gap-1.5 rounded-xl border py-2.5 px-3 text-xs font-semibold text-slate-100 transition hover:bg-white/10 md:py-3 md:text-sm"
               style={{
-                borderColor: `${primary}99`,
+                borderColor: AZAN_PRIMARY_EDGE,
                 backgroundColor: '#172620',
               }}
             >
-              <Bell size={15} style={{ color: accent }} />
+              <Bell size={15} style={{ color: AZAN_ACCENT }} />
               {snoozed
                 ? Capacitor.isNativePlatform()
                   ? `تم التذكير بعد ${toArabicNumber(10)} د`
@@ -919,11 +910,11 @@ export function AzanOverlayModal({
               onClick={handleGoToAdhkar}
               className="flex items-center justify-center gap-1.5 rounded-xl border py-2.5 px-3 text-xs font-semibold text-slate-100 transition hover:bg-white/10 md:py-3 md:text-sm"
               style={{
-                borderColor: `${primary}99`,
+                borderColor: AZAN_PRIMARY_EDGE,
                 backgroundColor: '#172620',
               }}
             >
-              <BookOpen size={15} style={{ color: primary }} />
+              <BookOpen size={15} style={{ color: AZAN_PRIMARY }} />
               أذكار الصلاة
             </button>
           </div>

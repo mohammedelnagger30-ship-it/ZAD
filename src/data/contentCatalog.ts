@@ -355,10 +355,11 @@ export function surahBytes(edition: TafsirEdition, surah: number): number {
   return edition.surahBytes[surah] ?? 0;
 }
 
-/** Formats a byte count for the UI. */
+/** Formats a byte count for the UI. The NBSP keeps each number and Latin unit together. */
 export function formatBytes(bytes: number): string {
-  if (bytes >= 1073741824) return `${toArabicDigits((bytes / 1073741824).toFixed(1))} GB`;
-  if (bytes >= 1048576) return `${toArabicDigits((bytes / 1048576).toFixed(1))} MB`;
-  if (bytes >= 1024) return `${toArabicDigits(Math.round(bytes / 1024))} KB`;
+  const space = '\u00a0';
+  if (bytes >= 1073741824) return `${toArabicDigits((bytes / 1073741824).toFixed(1))}${space}GB`;
+  if (bytes >= 1048576) return `${toArabicDigits((bytes / 1048576).toFixed(1))}${space}MB`;
+  if (bytes >= 1024) return `${toArabicDigits(Math.round(bytes / 1024))}${space}KB`;
   return `${toArabicDigits(bytes)} بايت`;
 }

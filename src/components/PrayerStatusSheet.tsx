@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, Clock, X, Calendar } from 'lucide-react';
 import { Button } from '@/components/ui';
-import { useOverlayDismiss } from '@/hooks/useOverlayDismiss';
+import { useDialogBehavior } from '@/hooks/useDialogBehavior';
 import {
   PRAYER_LABELS_AR,
   type PrayerKey,
@@ -73,24 +73,19 @@ export function PrayerStatusSheet({
   // Outside it (`editable === false`) nothing is, and the banner explains why.
   const canChange = editable;
 
-  // A sheet that cannot be dismissed with the keyboard traps focus on a phone with a
-  // hardware keyboard, and it leaves the page scrollable behind it.
+  // The page behind a bottom sheet must not scroll with it.
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKey);
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
-      document.removeEventListener('keydown', onKey);
       document.body.style.overflow = previous;
     };
-  }, [onClose]);
+  }, []);
 
-  // The sheet is mounted only while open, so it owns the back button for its
-  // whole lifetime — back dismisses it instead of navigating underneath.
-  useOverlayDismiss(true, onClose);
+  // One dialog contract for all of them: Escape, the Android back button, focus
+  // in and back out, and Tab that cannot walk into the page underneath.
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDialogBehavior(true, onClose, panelRef);
 
   const pick = async (value: PrayerStatus) => {
     setActionError('');
@@ -109,12 +104,15 @@ export function PrayerStatusSheet({
       }}
     >
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
+        tabIndex={-1}
         aria-label={`تأكيد صلاة ${PRAYER_LABELS_AR[prayer]}`}
-        className="w-full max-w-md md:max-w-lg max-h-[90vh] overflow-y-auto overscroll-contain bg-white dark:bg-primary-900 rounded-t-3xl sm:rounded-3xl shadow-2xl animate-slide-up safe-bottom"
+        className="flex w-full max-w-md flex-col md:max-w-lg max-h-[85dvh] overflow-hidden bg-white dark:bg-primary-900 rounded-t-3xl sm:rounded-3xl shadow-2xl animate-slide-up outline-none"
       >
-        {/* Header */}
+        {/* Header stays put; only the answers and the rawatib list scroll. */}
+        <div className="shrink-0 border-b border-[var(--border)]">
         <div className="flex items-start justify-between gap-3 p-5 pb-3">
           <div>
             <h2 className="text-xl font-bold text-primary-800 dark:text-primary-100">
@@ -163,7 +161,9 @@ export function PrayerStatusSheet({
           </p>
         )}
 
-        <div className="px-5 space-y-2.5">
+        </div>
+
+        <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-5 pb-5 safe-bottom">
           {qada && editable && (
             <>
               <button
@@ -207,7 +207,6 @@ export function PrayerStatusSheet({
               </button>
             );
           })}
-        </div>
 
         {/* The rawatib owed with this prayer, recorded for the same day. A rawatib
             is its own record: saving the prayer locks its answer, never the
@@ -250,6 +249,7 @@ export function PrayerStatusSheet({
           <Button variant="ghost" size="md" fullWidth onClick={onClose}>
             {status ? 'إغلاق' : 'لاحقاً'}
           </Button>
+        </div>
         </div>
       </div>
     </div>

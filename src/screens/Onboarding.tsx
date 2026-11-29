@@ -1,12 +1,11 @@
 ﻿import { useEffect, useState } from 'react';
-import { Bell, MapPin, BookOpen, Check, ChevronLeft, Heart, Search } from 'lucide-react';
+import { BarChart3, BatteryCharging, Bell, BellRing, BookOpen, BookText, Check, ChevronLeft, ListChecks, MapPin, Search, Sparkles, type LucideIcon } from 'lucide-react';
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { Button } from '@/components/ui';
 import { requestNotificationPermission } from '@/utils/notifications';
 import { getProtectionStatus, openProtectionSettings } from '@/utils/adhanOverlay';
 import { CITY_PRESETS } from '@/utils/prayer/prayerTimes';
-import { useTheme } from '@/hooks/useApp';
 import type { Settings } from '@/db/database';
 
 interface OnboardingProps {
@@ -14,8 +13,22 @@ interface OnboardingProps {
   onComplete: (patch: Partial<Settings>) => void;
 }
 
+/** Linear icons in one emerald family replace the mixed-colour emoji list. */
+interface Feature {
+  icon: LucideIcon;
+  label: string;
+}
+
+const CORE_FEATURES: Feature[] = [
+  { icon: BookOpen, label: 'القرآن الكريم مع التلاوة الصوتية' },
+  { icon: Bell, label: 'مواقيت الصلاة مع التنبيهات' },
+  { icon: ListChecks, label: 'خطط الحفظ والمراجعة الذكية' },
+  { icon: BookText, label: 'مكتبة أحاديث أوفلاين' },
+  { icon: Sparkles, label: 'أذكار ومسبحة إلكترونية' },
+  { icon: BarChart3, label: 'تتبع التقدم والإحصائيات' },
+];
+
 export function Onboarding({ onComplete }: OnboardingProps) {
-  const { colorPalette } = useTheme();
   const [step, setStep] = useState(0);
   const [selectedCity, setSelectedCity] = useState<string>('القاهرة');
   const [citySearch, setCitySearch] = useState('');
@@ -50,33 +63,21 @@ export function Onboarding({ onComplete }: OnboardingProps) {
     };
   }, []);
 
-  // Apply selected palette in real-time during onboarding
-  useEffect(() => {
-    document.documentElement.dataset.palette = colorPalette;
-  }, [colorPalette]);
-
   const steps: Array<{
     icon: React.ReactNode;
     title: string;
     description: string;
-    tips?: string[];
+    tips?: Feature[];
     extra?: React.ReactNode;
     action: () => void;
     actionLabel: string;
   }> = [
     // Welcome
     {
-      icon: <Heart size={64} style={{ color: 'var(--brand-from)' }} />,
+      icon: <BookOpen size={64} style={{ color: 'var(--brand-from)' }} />,
       title: 'مرحباً بك في قُرّة',
-      description: 'تطبيقك الشامل لحفظ القرآن الكريم وتتبع العبادات اليومية. يعمل بالكامل بدون إنترنت.',
-      tips: [
-        '📖 القرآن الكريم مع التلاوة الصوتية',
-        '🕌 مواقيت الصلاة مع التنبيهات',
-        '📚 خطط الحفظ والمراجعة الذكية',
-        '📖 مكتبة أحاديث كاملة أوفلاين',
-        '🤲 أذكار ومسبحة إلكترونية',
-        '📊 تتبع التقدم والإحصائيات',
-      ],
+      description: 'تطبيقك الشامل لحفظ القرآن الكريم وتتبع العبادات اليومية. يعمل دون إنترنت بعد تنزيل المحتوى.',
+      tips: CORE_FEATURES,
       action: () => setStep((current) => current + 1),
       actionLabel: 'ابدأ',
     },
@@ -86,14 +87,14 @@ export function Onboarding({ onComplete }: OnboardingProps) {
       title: 'تفعيل التنبيهات',
       description: 'تنبيهات لمواعيد الحفظ والمراجعة وأوقات الصلاة. نحتاج إذنك لإرسالها في الوقت المحدد حتى لو كان التطبيق مغلقاً.',
       tips: [
-        '⏰ تنبيهات الأذان لكل صلاة',
-        '📝 تذكيرات المهام اليومية',
-        '🤲 تذكيرات الأذكار',
-        '🔔 تنبيهات قابلة للتخصيص',
+        { icon: Bell, label: 'تنبيهات الأذان لكل صلاة' },
+        { icon: ListChecks, label: 'تذكيرات المهام اليومية' },
+        { icon: Sparkles, label: 'تذكيرات الأذكار' },
+        { icon: BellRing, label: 'تنبيهات قابلة للتخصيص' },
         // Shown only on the devices that asked for the battery exemption above — it
         // explains the extra system page instead of leaving it a mystery.
         ...(batteryRestricted
-          ? ['🔋 أضف التطبيق إلى قائمة الاستثناء ليُرنّ الأذان والتطبيق مغلق']
+          ? [{ icon: BatteryCharging, label: 'أضف التطبيق إلى قائمة الاستثناء ليُرنّ الأذان والتطبيق مغلق' }]
           : []),
       ],
       action: () => {
@@ -194,9 +195,8 @@ export function Onboarding({ onComplete }: OnboardingProps) {
                 cityName: city.name,
                 timeZone: city.timeZone,
                 locationMethod: 'manual',
-                colorPalette: colorPalette,
               }
-            : { colorPalette: colorPalette },
+            : {},
         );
       },
       actionLabel: 'ابدأ التطبيق',
@@ -207,7 +207,7 @@ export function Onboarding({ onComplete }: OnboardingProps) {
     icon: React.ReactNode;
     title: string;
     description: string;
-    tips?: string[];
+    tips?: Feature[];
     extra?: React.ReactNode;
     action: () => void;
     actionLabel: string;
@@ -238,23 +238,18 @@ export function Onboarding({ onComplete }: OnboardingProps) {
             </h1>
             <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed mb-6">{current.description}</p>
             {current.tips && (
-              <div
-                className="w-full text-right rounded-xl p-4 mb-6 border"
-                style={{
-                  background: 'color-mix(in srgb, var(--brand-from) 10%, var(--surface-panel))',
-                  borderColor: 'var(--brand-from)',
-                  borderWidth: '0.5px'
-                }}
-              >
-                <p
-                  className="text-xs font-semibold mb-2"
-                  style={{ color: 'var(--brand-from)' }}
-                >
+              <div className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 mb-6">
+                <p className="mb-3 text-xs font-semibold text-[var(--primary)]">
                   الميزات الرئيسية:
                 </p>
-                <ul className="space-y-1">
-                  {current.tips.map((tip, i) => (
-                    <li key={i} className="text-xs" style={{ color: 'var(--fg-muted)' }}>{tip}</li>
+                <ul className="space-y-2">
+                  {current.tips.map(({ icon: Icon, label }) => (
+                    <li key={label} className="flex items-center gap-3 text-xs text-[var(--text-secondary)]">
+                      <span className="app-icon-soft flex h-8 w-8 shrink-0 items-center justify-center rounded-lg">
+                        <Icon size={16} aria-hidden="true" />
+                      </span>
+                      <span>{label}</span>
+                    </li>
                   ))}
                 </ul>
               </div>
@@ -281,13 +276,13 @@ export function Onboarding({ onComplete }: OnboardingProps) {
             size="lg"
             variant="primary"
             onClick={current.action}
-            className="shadow-lg"
+            className="flex items-center justify-center gap-2 shadow-lg"
             style={{
               background: 'var(--brand-gradient)'
             }}
           >
-            {current.actionLabel}
-            {step < steps.length - 1 && <ChevronLeft size={20} />}
+            <span>{current.actionLabel}</span>
+            {step < steps.length - 1 && <ChevronLeft size={20} aria-hidden="true" />}
           </Button>
           {/* Progress dots */}
           <div className="flex justify-center gap-2 mt-6">

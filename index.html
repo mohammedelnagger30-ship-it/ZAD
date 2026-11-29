@@ -15,10 +15,10 @@
       Pre-paint theme: `useTheme` can only read the real values from IndexedDB
       (async), so without this the page painted light and flipped dark a beat
       later — on every single cold start. This blocking script reads the
-      localStorage mirror the hook keeps in sync (keys: zad:theme, zad:palette)
-      and sets `data-theme` / `.dark` / `data-palette` before the first frame.
-      It cannot import the hook's module, so the key strings are duplicated on
-      purpose; 'system' resolves against prefers-color-scheme right here.
+      localStorage mirror the hook keeps in sync (`zad:theme`) and sets
+      `data-theme` / `.dark` before the first frame. It cannot import the hook's
+      module, so the key string is duplicated on purpose; 'system' resolves
+      against prefers-color-scheme right here. A stale `zad:palette` is ignored.
     -->
     <script>
       (function () {
@@ -31,11 +31,9 @@
           /* `data-theme` is the explicit mirror CSS uses; `.dark` stays for Tailwind. */
           document.documentElement.dataset.theme = dark ? 'dark' : 'light';
           if (dark) document.documentElement.classList.add('dark');
-          /* Browser chrome follows the resolved theme, never the palette picker. */
+          /* Browser chrome follows the resolved theme only. */
           var themeMeta = document.getElementById('theme-color-meta');
           if (themeMeta) themeMeta.setAttribute('content', dark ? '#0A2C21' : '#083D2D');
-          var palette = localStorage.getItem('zad:palette') || 'qurra';
-          if (palette) document.documentElement.dataset.palette = palette;
         } catch (e) {
           /* private mode / storage blocked: the light default renders, React fixes it up */
         }

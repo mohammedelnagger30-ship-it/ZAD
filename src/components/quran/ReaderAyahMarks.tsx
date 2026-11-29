@@ -49,10 +49,10 @@ export function ReaderAyahMarks({
         type="button"
         aria-pressed={bookmarked}
         onClick={onToggleBookmark}
-        className={`inline-flex min-h-10 items-center gap-2 rounded-xl border-2 px-4 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:focus-visible:ring-gold-400 ${
+        className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] ${
           bookmarked
-            ? 'border-gold-300 bg-gold-50 text-gold-800 dark:border-gold-700 dark:bg-gold-900/30 dark:text-gold-200'
-            : 'border-primary-200 bg-[var(--field)] text-primary-700 hover:border-primary-300 dark:border-primary-700 dark:text-primary-200 dark:hover:border-primary-600'
+            ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
+            : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)]'
         }`}
       >
         <BookMarked size={16} aria-hidden="true" />
@@ -65,7 +65,7 @@ export function ReaderAyahMarks({
       <div>
         <label
           htmlFor="ayah-note"
-          className="mb-1.5 block text-xs font-semibold text-primary-700 dark:text-gold-300"
+          className="mb-1.5 block text-xs font-semibold text-[var(--text)]"
         >
           ملاحظة
         </label>
@@ -78,7 +78,7 @@ export function ReaderAyahMarks({
           }}
           rows={2}
           placeholder="اكتب تدبرًا أو تذكيرًا لهذه الآية..."
-          className="w-full resize-none rounded-xl border border-primary-200 bg-[var(--field)] p-2.5 text-sm text-primary-900 placeholder:text-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:border-primary-700 dark:text-primary-50 dark:placeholder:text-gray-500"
+          className="app-field resize-none"
         />
         <button
           type="button"
@@ -86,7 +86,7 @@ export function ReaderAyahMarks({
             onSaveNote(draftNote);
             setNoteSaved(true);
           }}
-          className="mt-1.5 inline-flex min-h-9 items-center rounded-lg bg-primary-600 px-4 py-1.5 text-xs font-bold text-white transition-colors hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:focus-visible:ring-gold-400"
+          className="mt-1.5 inline-flex min-h-9 items-center rounded-lg bg-[var(--primary)] px-4 py-1.5 text-xs font-bold text-[var(--text-on-primary)] transition-colors hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
         >
           {noteSaved ? 'تم الحفظ' : 'حفظ الملاحظة'}
         </button>

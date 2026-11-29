@@ -7,7 +7,8 @@ import { Card, EmptyState, Badge, PageHeader, Skeleton } from '@/components/ui';
 import { SCREEN_METADATA } from '@/navigation/screenMetadata';
 import { useSnackbar } from '@/hooks/useSnackbar';
 import { buildBookmarksExport } from '@/utils/bookmarkExport';
-import { getHighlightColor } from '@/utils/quran/ayahHighlights';
+import { getHighlightColor, highlightAriaLabel } from '@/utils/quran/ayahHighlights';
+import { HighlightLegend } from '@/components/mushaf/HighlightLegend';
 import { shareAyahCard, shareTextOrCopy } from '@/utils/shareCard';
 import type { ScreenName, NavParams } from '@/hooks/useApp';
 
@@ -285,6 +286,7 @@ export function BookmarksScreen({ navigate }: BookmarksScreenProps) {
             الآيات المحفوظة
             <Badge variant="primary">{toArabicNumber(ayahBookmarks.length)}</Badge>
           </h2>
+          {ayahBookmarks.some((bm) => bm.color) && <HighlightLegend />}
           <div className="space-y-4">
             {groupedBySurah.map(([surahId, rows]) => {
               const surah = getSurah(surahId);
@@ -304,12 +306,19 @@ export function BookmarksScreen({ navigate }: BookmarksScreenProps) {
                         className="flex w-full items-start gap-2 text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:focus-visible:ring-gold-400 rounded-xl"
                         aria-label={`فتح ${surah?.name} الآية ${toArabicNumber(bm.ayahNumber)} في القارئ`}
                       >
-                        {bm.color && (
+                        {bm.color && getHighlightColor(bm.color) && (
                           <span
-                            className="mt-2.5 inline-block h-3 w-3 shrink-0 rounded-full border border-black/10 dark:border-white/20"
-                            style={{ background: getHighlightColor(bm.color)?.swatch }}
-                            aria-hidden="true"
-                          />
+                            className="mt-1.5 inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-md px-1 text-[0.7rem] font-bold"
+                            style={{
+                              background: getHighlightColor(bm.color)?.swatch,
+                              color: getHighlightColor(bm.color)?.glyphColor,
+                            }}
+                            role="img"
+                            aria-label={highlightAriaLabel(getHighlightColor(bm.color)!)}
+                            title={getHighlightColor(bm.color)?.labelAr}
+                          >
+                            {getHighlightColor(bm.color)?.symbol}
+                          </span>
                         )}
                         <p className="font-['Amiri_Quran',_serif] text-lg leading-loose text-primary-900 dark:text-primary-50">
                           {bm.text ?? '—'}

@@ -1,5 +1,4 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Pause, X } from 'lucide-react';
 import type { CSSProperties, TouchEvent as ReactTouchEvent, WheelEvent as ReactWheelEvent } from 'react';
 import { MushafPage } from '@/components/mushaf/MushafPage';
 import { JumpSheet } from '@/components/mushaf/JumpSheet';
@@ -7,6 +6,8 @@ import { OptionsSheet } from '@/components/mushaf/OptionsSheet';
 import { MushafHeader } from '@/components/mushaf/MushafHeader';
 import { MushafDock } from '@/components/mushaf/MushafDock';
 import { AyahVoiceSheet } from '@/components/mushaf/AyahVoiceSheet';
+import { AyahVoiceDock } from '@/components/mushaf/AyahVoiceDock';
+import { AyahVoicePlayerSheet } from '@/components/mushaf/AyahVoicePlayerSheet';
 import { WordAnalysisSheet, type SelectedQuranWord } from '@/components/mushaf/WordAnalysisSheet';
 import { useAyahVoice } from '@/hooks/useAyahVoice';
 import { useViewportStep, useViewportWidth } from '@/hooks/useViewportStep';
@@ -33,27 +34,16 @@ import {
   type SheetName,
 } from '@/components/mushaf/readerConfig';
 import { COLUMN_EM } from '@/data/mushafFlow';
-import { TafsirBottomSheet } from '@/components/TafsirBottomSheet';
 import { useWordMeanings } from '@/hooks/useContent';
 import { getWordMeanings } from '@/utils/quran/wordMeaningsService';
-import {
-  getSurah,
-  toArabicNumber,
-  getAyahPage,
-  getJuzForPage,
-  getSurahsForPage,
-} from '@/data/surahs';
+import { getSurah, getAyahPage, getJuzForPage, getSurahsForPage } from '@/data/surahs';
 import { getTotalPages, getHizbForPage } from '@/data/mushafPages';
 import { getAyah } from '@/data/quranText';
 import { composeSharePayload, shareTextOrCopy } from '@/utils/shareCard';
 import { getHighlightColor } from '@/utils/quran/ayahHighlights';
 import { db, type Bookmark as AyahBookmark, type Settings } from '@/db/database';
 import { creditKhatmahPage } from '@/utils/quran/khatmah';
-import { AUDIO_RECITERS } from '@/data/audioReciters';
 import { trustedNow } from '@/utils/clock';
-
-const VOICE_RATES = [0.75, 1, 1.25, 1.5] as const;
-const VOICE_RATE_LABELS = ['٠٫٧٥×', '١×', '١٫٢٥×', '١٫٥×'] as const;
 
 interface MushafReaderProps {
   settings: Settings;
@@ -93,6 +83,8 @@ export function MushafReader({
   const bookmarkWritesRef = useRef(new Map<number, Promise<void>>());
   const [bookmarkError, setBookmarkError] = useState<string | null>(null);
   const [tafsirAyah, setTafsirAyah] = useState<{ surahId: number; ayahNumber: number } | null>(null);
+  /** The ayah window's own state — the voice can go on after it closes. */
+  const [ayahSheetOpen, setAyahSheetOpen] = useState(false);
   const [selectedWord, setSelectedWord] = useState<SelectedQuranWord | null>(null);
   const { installed: wordMeaningsInstalled } = useWordMeanings();
   const wordLookupRef = useRef(0);
@@ -178,6 +170,9 @@ export function MushafReader({
   const ayahPanelRef = useRef<HTMLDivElement>(null);
   /** Whether the ayah's sheet is up, so a new focus ask is an opening, not an advance. */
   const ayahSheetOpenRef = useRef(false);
+  /** The expanded player is a separate window; the dock is its compact face. */
+  const voicePlayerPanelRef = useRef<HTMLDivElement>(null);
+  const [voicePlayerOpen, setVoicePlayerOpen] = useState(false);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const touchEndRef = useRef<{ x: number; y: number } | null>(null);
 
@@ -515,35 +510,27 @@ export function MushafReader({
   );
 
   const {
+    voiceChoice,
     voiceEngaged,
     voicePhase,
-    voiceError,
     voiceTime,
     playbackRate,
-    repeatCount,
+    reciterId,
     voiceAudioRef,
     setVoicePlaying,
-    reciterId,
-    handleVoiceReciter,
     openVoice,
     replayVoice,
-    handleVoiceScope,
-    closeAyahChoice,
+    playNextAyah,
+    atLastAyah,
+    stopVoice,
     resetVoice,
     handleVoiceTime,
     handleVoiceEnded,
     handleVoiceRate,
-    handleRepeatCount,
-    seekVoice,
-    voicePrimaryLabel,
-    voicePrimaryDisabled,
-    voiceHint,
-    voiceWholeFile,
-    currentFollowedAyah,
+    handleVoiceReciter,
     voicePlaying,
   } = useAyahVoice({
     ayahChoice,
-    setAyahChoice,
     showAyah,
     updatePrefs,
     voiceScope,
@@ -551,19 +538,45 @@ export function MushafReader({
       showAyah(surahId, ayahNumber);
     },
   });
+  useEffect(() => {
+    if (!voiceEngaged) setVoicePlayerOpen(false);
+  }, [voiceEngaged]);
+
+  /** Close the one window without touching the voice behind it. */
+  const closeAyahSheet = useCallback(() => {
+    setAyahSheetOpen(false);
+    setTafsirAyah(null);
+  }, []);
+
+  const openAyahSheet = useCallback((choice: { surahId: number; ayahNumber: number }) => {
+    setAyahChoice(choice);
+    setTafsirAyah(null);
+    setAyahSheetOpen(true);
+  }, []);
+
+  const openTafsir = useCallback(
+    (choice: { surahId: number; ayahNumber: number }) => {
+      setAyahChoice(choice);
+      setTafsirAyah(choice);
+      setAyahSheetOpen(true);
+    },
+    [],
+  );
+
+  /** «تشغيل» starts (or pauses) the voice and gets the dock out of the sheet's way. */
+  const playFromAyah = useCallback(() => {
+    openVoice();
+    closeAyahSheet();
+  }, [openVoice, closeAyahSheet]);
+
   const handleAyahPress = useCallback(
     (surahId: number, ayahNumber: number) => {
-      setAyahChoice({ surahId, ayahNumber });
-      // One call. `resetVoice` writes six state slots to fixed values, so the
-      // second call finds them already there and React bails out — the five
-      // copies that used to stand here were one instruction repeated, and a
-      // reader who cannot tell which of them mattered gains nothing from the
-      // other four.
+      // A pressed ayah is a new question, so the old recitation stands down; its
+      // window opens on the answers to this one.
+      openAyahSheet({ surahId, ayahNumber });
       resetVoice();
-      // Each pressed ayah is asked about on its own terms again; the length it is
-      // heard in stays what the reader chose, because that is what they listen by.
     },
-    [resetVoice],
+    [openAyahSheet, resetVoice],
   );
   useEffect(() => {
     if (!ayahChoice) {
@@ -668,12 +681,55 @@ export function MushafReader({
     [ayahChoice, onAyahMarkChange],
   );
 
-  const voiceRateIndex = Math.max(
-    0,
-    VOICE_RATES.findIndex((rate) => Math.abs(rate - playbackRate) < 0.001),
+  /** The plain bookmark — the colour and the note are fields on the same record. */
+  const toggleAyahBookmark = useCallback(async () => {
+    if (!ayahChoice) return;
+    const { surahId, ayahNumber } = ayahChoice;
+    try {
+      if (ayahMark?.id !== undefined) {
+        await db.bookmarks.delete(ayahMark.id);
+        setAyahMark(null);
+        setAyahActionNotice('تمت إزالة الآية من المحفوظات');
+      } else {
+        const next: AyahBookmark = { surahId, ayahNumber, createdAt: Date.now() };
+        await db.bookmarks.put(next);
+        setAyahMark(next);
+        setAyahActionNotice('تم حفظ الآية');
+      }
+      await onAyahMarkChange?.();
+    } catch (cause) {
+      console.error('تعذر حفظ الآية:', cause);
+      setAyahActionNotice('تعذر حفظ الآية');
+    }
+  }, [ayahChoice, ayahMark, onAyahMarkChange]);
+
+  const setAyahNote = useCallback(
+    async (note: string) => {
+      if (!ayahChoice) return;
+      const { surahId, ayahNumber } = ayahChoice;
+      try {
+        const rows = await db.bookmarks.toArray();
+        const found = rows.find(
+          (row) => row.surahId === surahId && row.ayahNumber === ayahNumber,
+        );
+        const next: AyahBookmark = found
+          ? { ...found }
+          : { surahId, ayahNumber, createdAt: Date.now() };
+        const trimmed = note.trim();
+        if (trimmed) next.note = trimmed;
+        else delete next.note;
+        next.syncModifiedAt = Date.now();
+        await db.bookmarks.put(next);
+        setAyahMark(next);
+        setAyahActionNotice(trimmed ? 'تم حفظ الملاحظة' : 'تمت إزالة الملاحظة');
+        await onAyahMarkChange?.();
+      } catch (cause) {
+        console.error('تعذر حفظ ملاحظة الآية:', cause);
+        setAyahActionNotice('تعذر حفظ الملاحظة');
+      }
+    },
+    [ayahChoice, onAyahMarkChange],
   );
-  const voiceReciterName =
-    AUDIO_RECITERS.find((reciter) => reciter.id === reciterId)?.name ?? 'قارئ';
 
   const handleWordPress = useCallback(
     async (
@@ -746,14 +802,10 @@ export function MushafReader({
           target.isContentEditable);
 
       if (event.key === 'Escape') {
-        if (tafsirAyah) {
-          setTafsirAyah(null);
-          event.preventDefault();
-        } else if (selectedWord) {
+        // The open sheet owns Escape through `useDialogBehavior`; this listener
+        // only handles the surfaces that do not own a dialog of their own.
+        if (selectedWord) {
           setSelectedWord(null);
-          event.preventDefault();
-        } else if (ayahChoice) {
-          closeAyahChoice();
           event.preventDefault();
         } else if (sheet) {
           setSheet(null);
@@ -762,7 +814,7 @@ export function MushafReader({
         return;
       }
 
-      if (sheet || tafsirAyah || selectedWord || ayahChoice || typing) return;
+      if (sheet || ayahSheetOpen || selectedWord || typing) return;
       // In an RTL layout the left arrow advances, matching the reading direction; in
       // the stack the down arrow does the same job under the thumb.
       const step = event.shiftKey ? PAGE_KEYBOARD_STEP : 1;
@@ -778,7 +830,7 @@ export function MushafReader({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [currentPage, goToPage, orientation, sheet, tafsirAyah, selectedWord, ayahChoice, closeAyahChoice]);
+  }, [currentPage, goToPage, orientation, sheet, ayahSheetOpen, selectedWord]);
 
   // Page turns by swipe. Bound to the scroller (not to the sheet inside it), so a
   // gesture started on the margin counts too and a vertical scroll never turns a page.
@@ -892,7 +944,9 @@ export function MushafReader({
 
       const target = getSurah(surahId);
       if (!target) return;
-      setTafsirAyah({ surahId, ayahNumber });
+      const next = { surahId, ayahNumber };
+      setTafsirAyah(next);
+      setAyahChoice(next);
       // Follow the reader to the page the ayah is actually printed on.
       goToPage(getAyahPage(target, ayahNumber));
     },
@@ -1064,49 +1118,47 @@ export function MushafReader({
         />
       </div>
 
-      {/* A docked 56px strip directly above the dock, not a floating card over the
-          page. It is mounted only while the ayah voice is actually playing. */}
-      {voicePlaying && ayahChoice && (
-        <div className="mushaf-voice-mini" dir="rtl">
-          <div className="mushaf-voice-mini__card">
-            <div className="mushaf-voice-mini__text">
-              <span className="mushaf-voice-mini__title">
-                {getSurah(ayahChoice.surahId)?.name} · الآية {toArabicNumber(ayahChoice.ayahNumber)}
-              </span>
-              <span className="mushaf-voice-mini__meta">{voiceReciterName}</span>
-            </div>
-            <button
-              type="button"
-              className="mushaf-voice-mini__control"
-              onClick={() =>
-                handleVoiceRate(VOICE_RATES[(voiceRateIndex + 1) % VOICE_RATES.length])
-              }
-              aria-label={`تغيير سرعة التلاوة، الحالية ${VOICE_RATE_LABELS[voiceRateIndex]}`}
-              title="سرعة التلاوة"
-            >
-              {VOICE_RATE_LABELS[voiceRateIndex]}
-            </button>
-            <button
-              type="button"
-              className="mushaf-mini-play mushaf-voice-mini__play"
-              onClick={openVoice}
-              aria-label="إيقاف التلاوة مؤقتاً"
-              title="إيقاف مؤقت"
-            >
-              <Pause size={18} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="mushaf-voice-mini__control"
-              onClick={closeAyahChoice}
-              aria-label="إغلاق المشغل وإيقاف التلاوة"
-              title="إغلاق"
-            >
-              <X size={16} aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-      )}
+      {/* The 56px player is outside every sheet: closing the ayah menu leaves it
+          alone, and the recitation carries on while the reader turns pages. */}
+      <AyahVoiceDock
+        ayah={voiceChoice}
+        engaged={voiceEngaged}
+        playing={voicePlaying}
+        phase={voicePhase}
+        time={voiceTime}
+        rate={playbackRate}
+        reciterId={reciterId}
+        audioRef={voiceAudioRef}
+        setPlaying={setVoicePlaying}
+        onTime={handleVoiceTime}
+        onEnded={handleVoiceEnded}
+        onToggle={openVoice}
+        onReplay={replayVoice}
+        onNext={playNextAyah}
+        nextDisabled={atLastAyah}
+        onStop={stopVoice}
+        onExpand={() => setVoicePlayerOpen(true)}
+        onRate={handleVoiceRate}
+      />
+
+      <AyahVoicePlayerSheet
+        open={voicePlayerOpen}
+        ayah={voiceChoice}
+        playing={voicePlaying}
+        phase={voicePhase}
+        time={voiceTime}
+        rate={playbackRate}
+        reciterId={reciterId}
+        nextDisabled={atLastAyah}
+        panelRef={voicePlayerPanelRef}
+        onClose={() => setVoicePlayerOpen(false)}
+        onToggle={openVoice}
+        onReplay={replayVoice}
+        onNext={playNextAyah}
+        onStop={stopVoice}
+        onRate={handleVoiceRate}
+        onReciterChange={handleVoiceReciter}
+      />
 
       <MushafDock
         currentPage={currentPage}
@@ -1152,53 +1204,28 @@ export function MushafReader({
       />
 
       <AyahVoiceSheet
+        open={ayahSheetOpen}
         ayahChoice={ayahChoice}
-        closeAyahChoice={closeAyahChoice}
-        ayahPanelRef={ayahPanelRef}
-        setTafsirAyah={setTafsirAyah}
-        openVoice={openVoice}
-        voiceEngaged={voiceEngaged}
-        voiceWholeFile={voiceWholeFile}
-        voiceHint={voiceHint}
-        voiceScope={voiceScope}
-        handleVoiceScope={handleVoiceScope}
-        reciterId={reciterId}
-        handleVoiceReciter={handleVoiceReciter}
-        replayVoice={replayVoice}
-        voicePhase={voicePhase}
-        voiceTime={voiceTime}
-        playbackRate={playbackRate}
-        repeatCount={repeatCount}
-        handleVoiceRate={handleVoiceRate}
-        handleRepeatCount={handleRepeatCount}
-        seekVoice={seekVoice}
-        voicePrimaryDisabled={voicePrimaryDisabled}
-        voicePrimaryLabel={voicePrimaryLabel}
-        voiceError={voiceError}
-        voiceAudioRef={voiceAudioRef}
-        setVoicePlaying={setVoicePlaying}
-        handleVoiceTime={handleVoiceTime}
-        handleVoiceEnded={handleVoiceEnded}
-        followedAyah={currentFollowedAyah}
+        tafsirAyah={tafsirAyah}
+        panelRef={ayahPanelRef}
+        onClose={closeAyahSheet}
+        onBackFromTafsir={() => setTafsirAyah(null)}
+        onNavigateTafsir={stepTafsirAyah}
+        onOpenTafsir={() => ayahChoice && openTafsir(ayahChoice)}
+        onPlay={playFromAyah}
+        voicePlaying={voicePlaying}
         actions={{
           onCopy: () => void copyAyah(),
           onShare: () => void shareAyah(),
           highlightColor: ayahMark?.color ? (getHighlightColor(ayahMark.color)?.id ?? null) : null,
           onSetHighlightColor: (color) => void setAyahColor(color),
-          onPlayFromHere: openVoice,
+          bookmarked: !!ayahMark,
+          onToggleBookmark: () => void toggleAyahBookmark(),
+          note: ayahMark?.note,
+          onSaveNote: (note) => void setAyahNote(note),
         }}
         actionNotice={ayahActionNotice}
       />
-
-      {/* Rendered last so it stacks over the reader's own sheets. */}
-      {tafsirAyah && (
-        <TafsirBottomSheet
-          surahId={tafsirAyah.surahId}
-          ayahNumber={tafsirAyah.ayahNumber}
-          onClose={() => setTafsirAyah(null)}
-          onNavigateAyah={stepTafsirAyah}
-        />
-      )}
     </div>
   );
 }

@@ -97,7 +97,7 @@ export function DeveloperSection() {
             aria-describedby="suggestion-counter"
             rows={3}
             placeholder="اكتب فكرتك أو ملاحظتك هنا..."
-            className="w-full resize-y rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-sm text-primary-900 placeholder:text-gray-400 focus-visible:border-[var(--primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary-soft)] dark:text-primary-50 dark:placeholder:text-gray-500"
+            className="app-field resize-y"
           />
           <a
             href={suggestionText ? whatsappUrl : undefined}

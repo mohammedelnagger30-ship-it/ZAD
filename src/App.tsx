@@ -3,6 +3,7 @@ import { CloudOff, X } from 'lucide-react';
 import { useSettings, useTheme, useNavigation } from '@/hooks/useApp';
 import { BottomNav } from '@/components/BottomNav';
 import { Skeleton } from '@/components/ui';
+import { LtrValue } from '@/components/LtrValue';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { PwaNotice } from '@/components/PwaNotice';
 import { AuthScreen } from '@/screens/AuthScreen';
@@ -115,7 +116,12 @@ function AppUpdateNotice() {
               : pending
                 ? 'اكتمل تنزيل التحديث'
                 : available
-                  ? `يتوفر تحديث جديد — الإصدار ${available.version}`
+                  ? (
+                    <>
+                      يتوفر تحديث جديد — الإصدار{'\u00a0'}
+                      <LtrValue>{available.version}</LtrValue>
+                    </>
+                  )
                   : 'تعذّر التحقق من تحديث التطبيق'}
           </p>
           {checking && !downloading && !pending && (
@@ -153,7 +159,8 @@ function AppUpdateNotice() {
           onClick={() => void install()}
           className="mt-3 w-full rounded-xl bg-primary-700 px-4 py-2.5 text-sm font-semibold text-white"
         >
-          تثبيت التحديث {pending.version}
+          تثبيت التحديث{'\u00a0'}
+          <LtrValue>{pending.version}</LtrValue>
         </button>
       ) : available ? (
         <button
@@ -161,7 +168,8 @@ function AppUpdateNotice() {
           onClick={() => void startDownload()}
           className="mt-3 w-full rounded-xl bg-primary-700 px-4 py-2.5 text-sm font-semibold text-white"
         >
-          تنزيل التحديث {available.version}
+          تنزيل التحديث{'\u00a0'}
+          <LtrValue>{available.version}</LtrValue>
         </button>
       ) : null}
 
@@ -649,7 +657,7 @@ function AppContent({
   onCreateAccount?: (() => void) | undefined;
 }) {
   const { settings, loading, error: settingsError, save, reload: reloadSettings } = useSettings();
-  const { themeMode, changeTheme, colorPalette, changeColorPalette } = useTheme();
+  const { themeMode, changeTheme } = useTheme();
   const { screen, params, navigate, resetNonce, goBack } = useNavigation();
   const navigateRef = useRef(navigate);
   navigateRef.current = navigate;
@@ -750,7 +758,7 @@ function AppContent({
     });
   }, []);
 
-  // Icon style rides on <html> exactly like the palette: index.css turns it into a
+  // Icon style rides on <html> exactly like the theme mode: index.css turns it into a
   // single stroke-width rule, so the choice repaints every Lucide glyph in the app —
   // no per-icon prop threading, and the default adds no rule at all.
   useEffect(() => {
@@ -765,7 +773,7 @@ function AppContent({
   }, [settings?.ignoreSystemFontScale]);
 
   // Which settings actually change what is armed on the device. Everything else
-  // (font size, palette, icon style, tips…) must not pay for a queue rebuild:
+  // (font size, icon style, tips…) must not pay for a queue rebuild:
   // the effect below used to key on the whole settings object, so every slider
   // tick re-armed 7 days × 5 prayers and regenerated the day's tasks.
   const scheduleFingerprint = useMemo(() => {
@@ -1060,8 +1068,6 @@ function AppContent({
                   params={params}
                   themeMode={themeMode}
                   onChangeTheme={changeTheme}
-                  colorPalette={colorPalette}
-                  onChangeColorPalette={changeColorPalette}
                   accountEmail={accountEmail}
                   syncState={syncState}
                   onSyncNow={onSyncNow}

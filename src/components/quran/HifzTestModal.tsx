@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Brain, Check, Eye, Keyboard, RotateCcw, Volume2, X } from 'lucide-react';
 import { Card } from '@/components/ui';
-import { useOverlayDismiss } from '@/hooks/useOverlayDismiss';
+import { useDialogBehavior } from '@/hooks/useDialogBehavior';
 import { toArabicNumber, type SurahMeta } from '@/data/surahs';
 import { getAyah } from '@/data/quranText';
 import { ensureSource, playAyah, stop } from '@/utils/audio/recitationEngine';
@@ -79,9 +79,10 @@ export function HifzTestModal({ surah, fromAyah, toAyah, onClose }: HifzTestModa
   const [audioProblem, setAudioProblem] = useState(false);
   const [result, setResult] = useState<{ grade: HifzGrade; nextDays: number } | null>(null);
   const [saving, setSaving] = useState(false);
-  // Mounted only while open: back exits the quiz instead of navigating the
-  // reader underneath it.
-  useOverlayDismiss(true, onClose);
+  // One dialog contract: back exits the quiz rather than navigating the reader,
+  // Escape works from anywhere, and Tab cannot reach the page underneath.
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDialogBehavior(true, onClose, panelRef);
 
   const rangeFrom = Math.max(1, Math.min(fromAyah, surah.ayahCount));
   const rangeTo = Math.max(rangeFrom, Math.min(toAyah, surah.ayahCount));
@@ -257,13 +258,15 @@ export function HifzTestModal({ surah, fromAyah, toAyah, onClose }: HifzTestModa
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm md:pr-24 lg:pr-32 xl:pr-36">
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="hifz-test-title"
-        className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-primary-100 bg-white shadow-xs animate-scale-in dark:border-primary-800 dark:bg-primary-900"
+        tabIndex={-1}
+        className="flex max-h-[85dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-primary-100 bg-white shadow-xs animate-scale-in outline-none dark:border-primary-800 dark:bg-primary-900"
       >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-primary-100 p-4 dark:border-primary-800">
+        {/* Header stays put while the question and its answer scroll. */}
+        <div className="flex shrink-0 items-center justify-between border-b border-primary-100 p-4 dark:border-primary-800">
           <div className="flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gold-100 text-gold-700 dark:bg-gold-900/40 dark:text-gold-300">
               <Brain size={18} aria-hidden="true" />
@@ -292,7 +295,7 @@ export function HifzTestModal({ surah, fromAyah, toAyah, onClose }: HifzTestModa
         </div>
 
         {/* Body */}
-        <div className="flex-1 space-y-4 overflow-y-auto p-4">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4">
           {!question || saving ? (
             <p className="py-8 text-center text-sm text-gray-500 dark:text-gray-400" role="status">
               جارٍ تجهيز السؤال…
@@ -450,7 +453,7 @@ export function HifzTestModal({ surah, fromAyah, toAyah, onClose }: HifzTestModa
                       dir="rtl"
                       spellCheck={false}
                       placeholder="اكتب ما تتذكره من الآية…"
-                      className={`w-full resize-none rounded-xl border border-primary-200 bg-white p-3 text-right text-base leading-loose text-primary-900 focus:outline-hidden focus:ring-2 focus:ring-primary-500 disabled:opacity-60 dark:border-primary-700 dark:bg-primary-900/60 dark:text-primary-50 ${QURAN_FONT}`}
+                      className={`app-field resize-none text-right leading-loose! disabled:opacity-60 ${QURAN_FONT}`}
                     />
                   </label>
 
@@ -613,7 +616,7 @@ export function HifzTestModal({ surah, fromAyah, toAyah, onClose }: HifzTestModa
         </div>
 
         {/* Footer */}
-        <div className="border-t border-primary-100 p-3 dark:border-primary-800">
+        <div className="shrink-0 border-t border-primary-100 px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] dark:border-primary-800">
           <button
             type="button"
             onClick={onClose}

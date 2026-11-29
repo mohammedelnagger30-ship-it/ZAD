@@ -323,30 +323,32 @@ export function TasbihScreen({ params }: { params?: Record<string, unknown> } = 
       />
 
       {/* Preset Dhikr Selector Horizontal Strip */}
-      <div className="flex gap-2 overflow-x-auto pb-1.5 -mx-4 px-4 scrollbar-hide md:mx-0 md:px-0">
-        {TASBIH_PRESETS.map((preset, i) => {
-          const active = state.presetIndex === i;
-          return (
-            <button
-              key={preset.label}
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleSwitchPreset(i);
-              }}
-              className={`shrink-0 rounded-2xl px-4 py-2.5 text-xs font-bold transition-all shadow-sm md:py-3 md:text-sm ${
-                active
-                  ? 'bg-gradient-to-r from-primary-700 to-primary-600 text-white shadow-primary-900/30 ring-2 ring-gold-400/50 scale-[1.02]'
-                  : 'bg-white text-primary-800 hover:bg-primary-50 dark:bg-primary-900/40 dark:text-primary-100 dark:hover:bg-primary-800/60 border border-primary-100 dark:border-primary-800/80'
-              }`}
-            >
-              {preset.label}
-              <span className={`mr-1.5 text-[0.625rem] opacity-75 ${active ? 'text-amber-300' : 'text-primary-500'}`}>
-                ({preset.target})
-              </span>
-            </button>
-          );
-        })}
+      <div className="app-tabs-wrap relative -mx-4 px-4 md:mx-0 md:px-0">
+        <div className="flex gap-2 overflow-x-auto pb-1.5 scrollbar-hide">
+          {TASBIH_PRESETS.map((preset, i) => {
+            const active = state.presetIndex === i;
+            return (
+              <button
+                key={preset.label}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleSwitchPreset(i);
+                }}
+                className={`shrink-0 rounded-2xl px-4 py-2.5 text-xs font-bold transition-all shadow-sm md:py-3 md:text-sm ${
+                  active
+                    ? 'bg-gradient-to-r from-primary-700 to-primary-600 text-white shadow-primary-900/30 ring-2 ring-gold-400/50 scale-[1.02]'
+                    : 'bg-white text-primary-800 hover:bg-primary-50 dark:bg-primary-900/40 dark:text-primary-100 dark:hover:bg-primary-800/60 border border-primary-100 dark:border-primary-800/80'
+                }`}
+              >
+                {preset.label}
+                <span className={`mr-1.5 text-[0.625rem] opacity-75 ${active ? 'text-amber-300' : 'text-primary-500'}`}>
+                  ({preset.target})
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Main Interactive Counter Disk */}
@@ -408,14 +410,16 @@ export function TasbihScreen({ params }: { params?: Record<string, unknown> } = 
 
             {/* Inner Content Display */}
             <div className="absolute inset-0 z-20 flex flex-col items-center justify-center p-6 text-center pointer-events-none">
-              <span className="text-xs font-semibold text-primary-600 dark:text-gold-400 bg-primary-100/70 dark:bg-primary-900/80 px-3 py-0.5 rounded-full mb-1">
-                الهدف: {toArabicNumber(currentPreset.target)}
-              </span>
-
-              {/* Main Big Count Number */}
-              <p className="text-6xl font-black text-primary-900 dark:text-primary-50 tracking-tight font-sans my-1 md:text-7xl">
+              {/* Main Big Count Number — largest figure on the screen, with a
+                  digit face that keeps zero and five legible. */}
+              <p className="tasbih-counter text-primary-900 dark:text-primary-50 my-1" data-testid="tasbih-counter">
                 {toArabicNumber(state.count)}
               </p>
+
+              {/* Target sits under the counter, not above it. */}
+              <span className="text-xs font-semibold text-primary-600 dark:text-gold-400 bg-primary-100/70 dark:bg-primary-900/80 px-3 py-0.5 rounded-full">
+                الهدف: {toArabicNumber(currentPreset.target)}
+              </span>
 
               {/* Dhikr Arabic Phrase */}
               <p className="text-base font-serif font-bold text-primary-800 dark:text-gold-300 max-w-[68%] leading-snug">

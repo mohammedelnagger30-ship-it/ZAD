@@ -18,18 +18,32 @@ export interface HighlightColor {
   /**
    * Solid fill for the picker's swatch — a wash (`--hl-<id>`) is right behind an
    * ayah but too faint to recognise as a button, so the choice is shown as a
-   * definite colour and applied as a wash.
+   * definite colour and applied as a wash. Slightly muted from the original
+   * pure hues so the circle does not shout on the page.
    */
   swatch: string;
+  /**
+   * A non-colour cue. The palette has never carried a memorisation state — the
+   * note is where the reader writes the reason — so this is only a neutral mark
+   * that lets the colour be told apart without relying on hue alone.
+   */
+  symbol: string;
+  /** Ink for `symbol` inside `swatch`: white on the three dark hues, dark on yellow. */
+  glyphColor: string;
 }
 
 /** The four washes the reader offers, in the order they are shown. */
 export const HIGHLIGHT_COLORS: HighlightColor[] = [
-  { id: 'green', labelAr: 'أخضر', swatch: '#2E7D32' },
-  { id: 'red', labelAr: 'أحمر', swatch: '#C62828' },
-  { id: 'yellow', labelAr: 'أصفر', swatch: '#F9A825' },
-  { id: 'blue', labelAr: 'أزرق', swatch: '#1565C0' },
+  { id: 'green', labelAr: 'أخضر', swatch: '#2F7A35', symbol: '✓', glyphColor: '#FFFFFF' },
+  { id: 'red', labelAr: 'أحمر', swatch: '#BC3A35', symbol: '!', glyphColor: '#FFFFFF' },
+  { id: 'yellow', labelAr: 'أصفر', swatch: '#D69A1E', symbol: '↻', glyphColor: '#1B1B16' },
+  { id: 'blue', labelAr: 'أزرق', swatch: '#2A62AC', symbol: '○', glyphColor: '#FFFFFF' },
 ];
+
+/** The accessible name of a swatch: colour name plus the symbol it carries. */
+export function highlightAriaLabel(color: HighlightColor): string {
+  return `حفظ الآية بلون ${color.labelAr}، الرمز ${color.symbol}`;
+}
 
 /**
  * Ids from the old gold-tinted palette. A bookmark stores an id, not a CSS value,
@@ -68,4 +82,10 @@ export function getHighlightColor(colorId: string | undefined): HighlightColor |
 export function highlightWash(colorId: string | undefined): string | undefined {
   const id = resolveHighlightColorId(colorId);
   return id ? `var(--hl-${id})` : undefined;
+}
+
+/** The opaque lower edge drawn under a coloured ayah, in the same hue as its wash. */
+export function highlightEdge(colorId: string | undefined): string | undefined {
+  const id = resolveHighlightColorId(colorId);
+  return id ? `var(--hl-${id}-edge)` : undefined;
 }

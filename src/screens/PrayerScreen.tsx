@@ -765,19 +765,19 @@ export function PrayerScreen({ settings, onSaveSettings, navigate, params }: Pra
               />
             </div>
             <div className="mt-6 grid auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="rounded-2xl bg-success-50 dark:bg-success-900/20 p-4 border border-success-200 dark:border-success-800 text-center">
+              <div className="stat-tile p-4 text-center">
                 <p className="text-2xl font-bold text-success-600">{toArabicNumber(stats.ontime)}</p>
                 <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">في وقتها</p>
               </div>
-              <div className="rounded-2xl bg-warning-50 dark:bg-warning-900/20 p-4 border border-warning-200 dark:border-warning-800 text-center">
+              <div className="stat-tile p-4 text-center">
                 <p className="text-2xl font-bold text-warning-600">{toArabicNumber(stats.late)}</p>
                 <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">قضاء</p>
               </div>
-              <div className="rounded-2xl bg-error-50 dark:bg-error-900/20 p-4 border border-error-200 dark:border-error-800 text-center">
+              <div className="stat-tile p-4 text-center">
                 <p className="text-2xl font-bold text-error-600">{toArabicNumber(stats.missed)}</p>
                 <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">فائتة</p>
               </div>
-              <div className="rounded-2xl bg-gray-50 dark:bg-gray-800/30 p-4 border border-gray-200 dark:border-gray-700 text-center">
+              <div className="stat-tile p-4 text-center">
                 <p className="text-2xl font-bold text-gray-400">{toArabicNumber(stats.unconfirmed)}</p>
                 <p className="text-sm text-[var(--text-secondary)] mt-1">بانتظار التسجيل</p>
               </div>
@@ -885,8 +885,8 @@ function LocationPicker({
         tabIndex={-1}
         className="w-full max-w-md md:max-w-lg outline-none"
       >
-        <Card className="max-h-[80vh] flex flex-col animate-slide-up p-0!" noPadding>
-          <div className="p-4 border-b border-primary-100 dark:border-primary-800">
+        <Card className="flex max-h-[85dvh] flex-col overflow-hidden animate-slide-up p-0!" noPadding>
+          <div className="shrink-0 border-b border-primary-100 p-4 dark:border-primary-800">
             <h2 id="location-picker-title" className="text-lg font-bold text-primary-800 dark:text-primary-100 mb-3">اختر موقعك</h2>
           <Button variant="secondary" size="sm" onClick={onAuto} className="mb-2">
             <MapPin size={16} /> تحديد موقعي تلقائياً
@@ -896,10 +896,11 @@ function LocationPicker({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="ابحث عن مدينة..."
-            className="w-full bg-gray-50 dark:bg-primary-800/30 border border-primary-100 dark:border-primary-800 rounded-xl py-2 px-3 text-sm text-primary-800 dark:text-primary-100"
+            aria-label="ابحث عن مدينة"
+            className="app-field"
           />
         </div>
-        <div className="overflow-y-auto flex-1 p-2">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))]">
           {filtered.map((city) => (
             <button
               key={city.name}
@@ -995,15 +996,15 @@ function IqamahEditor({
         tabIndex={-1}
         className="w-full max-w-md outline-none"
       >
-        <Card className="max-h-[85vh] overflow-y-auto animate-slide-up p-4!">
-        <div className="mb-4">
+        <Card className="flex max-h-[85dvh] flex-col overflow-hidden animate-slide-up p-0!" noPadding>
+        <div className="shrink-0 border-b border-primary-100 p-4 dark:border-primary-800">
           <h2 id="iqamah-editor-title" className="text-lg font-bold text-primary-800 dark:text-primary-100">ضبط مواقيت المسجد</h2>
           <p className="mt-1 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
             قارن بجدول مسجدك. الرقم الموجب يؤخر الأذان والسالب يقدّمه؛ ثم حدّد دقائق الإقامة بعده.
           </p>
         </div>
 
-        <div className="space-y-2.5">
+        <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-4">
           {rows.map((row) => (
             <div
               key={row.key}
@@ -1089,7 +1090,7 @@ function IqamahEditor({
           ))}
         </div>
 
-        <div className="mt-4 flex gap-2">
+        <div className="flex shrink-0 gap-2 border-t border-primary-100 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] dark:border-primary-800">
           <Button
             variant="primary"
             onClick={() => onSave({ iqamahOffsets: draft, prayerTimeAdjustments: adhanDraft })}

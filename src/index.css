@@ -422,6 +422,60 @@
  * the compatibility layer: legacy `rgb(var(--x))` call sites keep working, while
  * every new rule uses the semantic hex tokens above them.
  */
+/* Small Latin values inside RTL prose — byte units, clocks, versions. */
+.ltr-value {
+  unicode-bidi: isolate;
+  white-space: nowrap;
+}
+
+/* Tabs carry the active state in a 2px primary rule, not only in a fill. The
+   inactive ink uses the checked secondary token so it clears 4.5:1 in both themes. */
+.app-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border-bottom: 2px solid transparent;
+  color: var(--text-secondary);
+}
+.app-tab[aria-selected='true'] {
+  border-bottom-color: var(--primary);
+  color: var(--primary-dark);
+}
+
+/* Search everywhere follows one contract: a 12px label, a 44px field and a
+   full-width list. The shared input already owns the 44px/14px contract. */
+.app-search-label {
+  width: 100%;
+  max-width: 48rem;
+}
+.app-search-label > span:first-child {
+  font-size: 12px;
+}
+.app-search-list {
+  width: 100%;
+  max-width: 48rem;
+  font-size: 12px;
+}
+.app-search-input,
+.app-field {
+  min-height: 44px;
+  font-size: 14px;
+}
+
+/* The tasbih counter is the largest figure on its screen. Cairo's Arabic-Indic
+   zero has a 10x8px ink box at 60px and reads as a dot; Tajawal/Amiri draw a
+   round 16px glyph. Pin the large counter to that clearer family and scale it
+   so even zero has a legible shape, without touching the rest of the app's
+   digits or any saved numeral preference. */
+.tasbih-counter {
+  font-family: 'Tajawal', 'Amiri', var(--font-ui);
+  font-size: clamp(76px, 22vw, 96px);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
 :root {
   color-scheme: light;
 
@@ -432,6 +486,9 @@
   /* A clearly visible outline for quiet controls. Derived from the two existing
      tokens, so the dark root automatically gets the dark border + primary mix. */
   --border-strong: color-mix(in srgb, var(--primary) 30%, var(--border));
+  /* Non-text UI outlines need 3:1 against both the panel and the control's own
+     fill. The quiet 30% mix is decorative; this one is for icon-button edges. */
+  --ui-border: color-mix(in srgb, var(--primary) 70%, var(--border));
   --primary: #0F6B4F;
   --primary-dark: #0A4F3A;
   --primary-deep: #083D2D;
@@ -572,6 +629,7 @@
   --surface: #121E19;
   --surface-soft: #172620;
   --border: #24352E;
+  --ui-border: color-mix(in srgb, var(--primary) 70%, var(--border));
   --primary: #4DBF94;
   --primary-dark: #3AA97F;
   --primary-deep: #0A2C21;
@@ -643,12 +701,9 @@
 /*
  * System preference is resolved before paint in index.html, then followed by
  * useTheme's matchMedia listener. Both write `data-theme`, so the block above
- * is the single dark palette for manual and system choices alike.
+ * is the single dark palette for manual and system choices alike. A saved
+ * `colorPalette` is ignored — there is no second palette to switch to.
  */
-
-/* The sixteen palette ids stay for saved settings; every one now renders this identity. */
-:root[data-palette],
-:root[data-palette='qurra'] {}
 
 /* A quiet ivory field with two very faint identity washes — no third hue. */
 .app-shell {
@@ -774,8 +829,35 @@
   padding-inline-end: 3.5rem;
 }
 
+/* One text-field contract: note, suggestion and every search field. Inline
+   utility classes used to disagree about the surface, the border and the
+   placeholder; now only the padding and the type differ between them. */
+.app-field,
+.app-search-input {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.app-field {
+  width: 100%;
+  min-height: 44px;
+  border-radius: var(--radius-md);
+  padding: 0.6rem 0.75rem;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.app-field::placeholder,
 .app-search-input::placeholder {
   color: var(--text-secondary);
+  opacity: 1;
+}
+
+.app-field:focus-visible,
+.app-search-input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
 }
 
 .app-search-icon {
@@ -862,8 +944,8 @@
 
 .app-copy-action:disabled,
 .app-share-action:disabled {
-  opacity: 0.6;
-  cursor: wait;
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 /* A short, staggered entrance for shelves; the reduced-motion block below
@@ -1158,10 +1240,16 @@ body {
   --wash: color-mix(in srgb, var(--gold) 13%, transparent);
   --selected-wash: color-mix(in srgb, var(--gold) 24%, transparent);
   --bookmark-wash: color-mix(in srgb, var(--gold) 15%, transparent);
-  --hl-green: rgba(46, 125, 50, 0.22);
-  --hl-red: rgba(198, 40, 40, 0.2);
-  --hl-yellow: rgba(249, 168, 37, 0.26);
-  --hl-blue: rgba(21, 101, 192, 0.2);
+  --hl-green: rgba(47, 122, 53, 0.34);
+  --hl-red: rgba(188, 58, 53, 0.32);
+  --hl-yellow: rgba(214, 154, 30, 0.38);
+  --hl-blue: rgba(42, 98, 172, 0.32);
+  /* The lower edge names the same colour without asking the reader to read a
+     faint wash against the paper. Fixed hues, so every paper mode agrees. */
+  --hl-green-edge: #2F7A35;
+  --hl-red-edge: #BC3A35;
+  --hl-yellow-edge: #D69A1E;
+  --hl-blue-edge: #2A62AC;
   /* Opaque quiet inks: each clears 4.5:1 on #FBF7EA and #F1E6CF.
      Fixed hexes, not app-theme tokens: the reader can show a light sheet while
      the app is dark, and `--primary-dark` / `--gold-text` flip light there. */
@@ -1169,6 +1257,10 @@ body {
   --tajweed-hamza: #7A5610;
   --tajweed-qalqala: #A63A30;
   --tajweed-sajdah: #083D2D;
+  /* Ayah numerals sit on the sheet, not on the app surface. The app's --gold-text
+     flips light in dark mode, which would put light ink on the ivory sheet; keep a
+     fixed darker gold for light/sepia paper and a light gold for the night sheet. */
+  --gold-ink: #7A5610;
   --frame-on: var(--surface);
   --spine: color-mix(in srgb, var(--gold) 28%, transparent);
   --page-sheen:
@@ -1227,15 +1319,20 @@ body {
 .mushaf-page--night {
   --paper: var(--paper-night);
   --ink: var(--ink-night);
+  --gold-ink: #E0BC66;
   --frame-on: var(--paper-night);
   --frame-soft: color-mix(in srgb, var(--gold) 58%, transparent);
   --wash: color-mix(in srgb, var(--gold) 16%, transparent);
   --selected-wash: color-mix(in srgb, var(--gold) 36%, transparent);
   --bookmark-wash: color-mix(in srgb, var(--gold) 22%, transparent);
-  --hl-green: rgba(46, 125, 50, 0.36);
-  --hl-red: rgba(198, 40, 40, 0.34);
-  --hl-yellow: rgba(249, 168, 37, 0.38);
-  --hl-blue: rgba(21, 101, 192, 0.34);
+  --hl-green: rgba(47, 122, 53, 0.5);
+  --hl-red: rgba(188, 58, 53, 0.48);
+  --hl-yellow: rgba(214, 154, 30, 0.54);
+  --hl-blue: rgba(42, 98, 172, 0.48);
+  --hl-green-edge: #2F7A35;
+  --hl-red-edge: #BC3A35;
+  --hl-yellow-edge: #D69A1E;
+  --hl-blue-edge: #2A62AC;
   --tajweed-madd: #7FD1B0;
   --tajweed-hamza: #E0BC66;
   --tajweed-qalqala: #DC7A6C;
@@ -1488,6 +1585,16 @@ body {
   background: var(--wash);
   border-radius: 0.15rem;
 }
+
+/* Hifz's "hide text" mask keeps the printed word box and its ordinary space;
+   only the ink goes transparent, so its lines break exactly like reading mode. */
+.mushaf-word--mask,
+.mushaf-word--mask:hover {
+  color: transparent;
+  background: color-mix(in srgb, var(--primary) 28%, var(--paper));
+  border-radius: 0.15rem;
+  cursor: pointer;
+}
 .mushaf-page--tajweed .mushaf-word--tajweed-madd { color: var(--tajweed-madd); }
 .mushaf-page--tajweed .mushaf-word--tajweed-hamza { color: var(--tajweed-hamza); }
 .mushaf-page--tajweed .mushaf-word--tajweed-qalqala { color: var(--tajweed-qalqala); }
@@ -1536,7 +1643,7 @@ button.mushaf-ayah-mark {
   margin: 0 -0.065em;
   border: 0;
   border-radius: 50%;
-  color: var(--gold-text);
+  color: var(--gold-ink);
   background: transparent;
   line-height: 1;
   vertical-align: baseline;
@@ -1559,22 +1666,54 @@ span.mushaf-ayah-mark {
   width: 1.5em;
   height: 1.5em;
   margin: 0 0.12em;
-  border: 1px solid var(--frame);
   border-radius: 50%;
   background:
     radial-gradient(circle at center, var(--paper) 0 52%, transparent 54%),
     linear-gradient(135deg, var(--wash), transparent 48%, var(--wash));
+  /* The circle is drawn with soft inset rings. A solid gold border here used to
+     read as a clickable control; gold stays ornament, and the numeral uses the
+     darker --gold-text for contrast. */
   box-shadow:
-    inset 0 0 0 2px var(--paper),
-    inset 0 0 0 3px var(--frame-soft),
+    inset 0 0 0 1px var(--frame-soft),
+    inset 0 0 0 3px var(--paper),
     0 1px 2px rgba(0, 0, 0, 0.12);
-  color: var(--gold-text);
+  color: var(--gold-ink);
   font-size: 0.58em;
   font-weight: 700;
   line-height: 1;
   vertical-align: middle;
   user-select: none;
   cursor: default;
+}
+
+/* The surah reader's medallion is a button (the ayah line itself must not be, or its
+   word buttons become nested controls), but it keeps the printed circle's exact shape
+   and weight instead of the page-turning mushaf's larger ornament button. */
+button.mushaf-ayah-mark--choice {
+  width: 1.5em;
+  height: 1.5em;
+  margin: 0 0.12em;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at center, var(--paper) 0 52%, transparent 54%),
+    linear-gradient(135deg, var(--wash), transparent 48%, var(--wash));
+  box-shadow:
+    inset 0 0 0 1px var(--frame-soft),
+    inset 0 0 0 3px var(--paper),
+    0 1px 2px rgba(0, 0, 0, 0.12);
+  color: var(--gold-ink);
+  font-size: 0.58em;
+  font-weight: 700;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+/* The continuous reader keeps its compact medallion but prints the same decorated
+   ayah-end sign as the page-turning mushaf. The glyph rule below is sized for the
+   full page (`--fs`); here the button already sets the medallion's scale. */
+button.mushaf-ayah-mark--choice .mushaf-ayah-mark__glyph {
+  font-size: 1em;
+  text-shadow: none;
 }
 
 .mushaf-ayah-mark__glyph {
@@ -1878,6 +2017,13 @@ button.mushaf-ayah-mark:focus-visible {
 
 /* ---- Top bar ---- */
 .mushaf-topbar {
+  position: relative;
+  /* The shell is a fixed flex column: the bar is its own row, never painted over
+     the scroll row. An explicit z-index keeps any absolutely positioned chrome
+     from slipping between the two, and the opaque panel hides scrolled text. */
+  z-index: 2;
+  flex: 0 0 auto;
+  isolation: isolate;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
@@ -1885,7 +2031,9 @@ button.mushaf-ayah-mark:focus-visible {
   padding: 0.5rem 0.65rem;
   padding-top: calc(env(safe-area-inset-top, 0px) + 0.5rem);
   background: var(--panel);
-  border-bottom: 1px solid var(--line);
+  /* A quiet border is still a meaningful boundary at the top of the reader:
+     use the checked UI token so it clears 3:1 in both themes. */
+  border-bottom: 1px solid var(--ui-border);
   /* On a wide screen the bar's controls stay in a readable measure
      instead of flying to the two edges of the viewport. */
   max-width: 56rem;
@@ -1928,6 +2076,7 @@ button.mushaf-ayah-mark:focus-visible {
   justify-content: center;
   width: 44px;
   height: 44px;
+  border: 1px solid var(--ui-border);
   border-radius: 0.8rem;
   background: var(--chip);
   color: var(--chip-fg);
@@ -1947,11 +2096,13 @@ button.mushaf-ayah-mark:focus-visible {
 
 .mushaf-iconbtn[aria-pressed='true'],
 .mushaf-iconbtn[aria-expanded='true'] {
+  border-color: transparent;
   background: var(--accent);
   color: var(--on-accent);
 }
 
 .mushaf-iconbtn--gold[aria-pressed='true'] {
+  border-color: transparent;
   background: var(--gold);
   color: var(--on-gold);
 }
@@ -1984,6 +2135,26 @@ button.mushaf-ayah-mark:focus-visible {
   }
   .mushaf-page {
     padding: 1.5rem 1rem 3rem;
+  }
+  /* Three 44px actions leave little room for the title column on a phone. Let the
+     juz/hizb line wrap instead of ellipsing away the hizb; the bar keeps its own row
+     so nothing is painted over by the scrolling page. */
+  .mushaf-topbar {
+    gap: 0.25rem;
+    padding-inline: 0.4rem;
+  }
+  .mushaf-heading__title {
+    font-size: 0.84rem;
+  }
+  .mushaf-heading__meta {
+    flex-wrap: wrap;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    font-size: 11px;
+  }
+  .mushaf-actions {
+    gap: 0.25rem;
   }
 }
 
@@ -2268,7 +2439,7 @@ button.mushaf-ayah-mark:focus-visible {
   position: relative;
   display: flex;
   flex-direction: column;
-  max-height: min(85vh, 46rem);
+  max-height: min(85dvh, 46rem);
   background: var(--panel);
   color: var(--fg);
   border-top: 1px solid var(--line);
@@ -2281,13 +2452,18 @@ button.mushaf-ayah-mark:focus-visible {
   outline: none;
 }
 
+.mushaf-sheet__panel[data-dragging='true'] {
+  animation: none;
+  transition: none;
+}
+
 /* On a wide screen the sheet stops hugging the bottom and reads as a dialog. */
 @media (min-width: 768px) {
   .mushaf-sheet { justify-content: center; padding: 1.5rem; }
   .mushaf-sheet__panel {
-    width: min(100%, 40rem);
+    width: min(100%, 32.5rem);
     margin-inline: auto;
-    max-height: min(80vh, 40rem);
+    max-height: min(70vh, 40rem);
     border: 1px solid var(--line);
     border-radius: 1.5rem;
   }
@@ -2295,20 +2471,71 @@ button.mushaf-ayah-mark:focus-visible {
 }
 
 .mushaf-sheet__grip {
+  width: 3.5rem;
+  height: 1.25rem;
+  flex: 0 0 auto;
+  margin: 0.2rem auto 0;
+  border-radius: 999px;
+  cursor: grab;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mushaf-sheet__grip::after {
+  content: '';
   width: 3rem;
   height: 0.3rem;
-  margin: 0.55rem auto 0;
   border-radius: 999px;
   background: var(--line);
 }
 
 .mushaf-sheet__head {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
   padding: 0.4rem 0.75rem 0.55rem;
   border-bottom: 1px solid var(--line);
+}
+
+/* The tafsir step's close is a plain ✕ at the reader's usual left edge: no chip,
+   no fill, but the same 44px touch target and focus ring as every other control. */
+.mushaf-sheet__close--bare {
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.75rem;
+  color: var(--fg-muted);
+}
+.mushaf-sheet__close--bare:hover {
+  color: var(--fg);
+  background: var(--accent-soft);
+}
+.mushaf-sheet__close--bare:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.mushaf-sheet__back {
+  display: inline-flex;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  border-radius: 0.75rem;
+  color: var(--fg-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.mushaf-sheet__back:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 .mushaf-sheet__title {
@@ -2613,11 +2840,17 @@ button.mushaf-ayah-mark:focus-visible {
 }
 
 .mushaf-highlight-picker__swatch {
-  width: 2rem;
-  height: 2rem;
-  border: 2px solid var(--paper);
+  display: inline-flex;
+  width: 2.25rem;
+  height: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--panel);
   border-radius: 50%;
   box-shadow: 0 0 0 1px var(--line);
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1;
   transition: transform 140ms ease, box-shadow 140ms ease;
 }
 
@@ -2648,33 +2881,73 @@ button.mushaf-ayah-mark:focus-visible {
   color: var(--accent);
 }
 
-/* The reader's own player sits in the shell's bottom stack, immediately above the
-   dock: full width, 56px, and mounted only while the voice is playing. */
-.mushaf-voice-mini {
-  position: relative;
-  z-index: 1;
-  flex: 0 0 auto;
-  width: 100%;
-  border-top: 1px solid var(--line);
-  background: var(--panel);
-}
-.mushaf-voice-mini__card {
+/* One compact key serves the picker and the saved-ayah list: the glyph is the
+   non-colour cue, the word names the colour without claiming a hifz state. */
+.mushaf-highlight-legend {
   display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.8rem;
+  margin-top: 0.6rem;
+  color: var(--fg-muted);
+  font-size: 0.75rem;
+}
+.mushaf-highlight-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.mushaf-highlight-legend__dot {
+  display: inline-flex;
+  width: 1.25rem;
+  height: 1.25rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* One 56px player for both readers. Fixed above the tab bar, clear of the
+   safe area, and deliberately outside the ayah sheet: closing the menu must not
+   cut the recitation. */
+.app-voice-dock {
+  position: fixed;
+  inset-inline: 0;
+  bottom: calc(4rem + 1px + env(safe-area-inset-bottom, 0px));
+  z-index: 40;
+  box-sizing: border-box;
   height: 56px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: 0 -8px 24px -20px rgb(0 0 0 / 0.7);
+}
+.app-voice-dock__progress {
+  position: absolute;
+  inset-block-start: -1px;
+  inset-inline-start: 0;
+  height: 2px;
+  width: var(--voice-progress, 0%);
+  background: var(--primary);
+}
+.app-voice-dock__card {
+  display: flex;
+  height: 100%;
   width: 100%;
   max-width: 56rem;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   margin-inline: auto;
   padding: 0 0.75rem;
 }
-.mushaf-voice-mini__text {
+.app-voice-dock__text {
   display: flex;
   min-width: 0;
   flex: 1 1 auto;
   flex-direction: column;
 }
-.mushaf-voice-mini__title {
+.app-voice-dock__title {
   overflow: hidden;
   color: var(--text);
   font-size: 14px;
@@ -2682,14 +2955,14 @@ button.mushaf-ayah-mark:focus-visible {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.mushaf-voice-mini__meta {
+.app-voice-dock__meta {
   overflow: hidden;
   color: var(--text-secondary);
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.mushaf-voice-mini__control {
+.app-voice-dock__control {
   display: inline-flex;
   width: 44px;
   height: 44px;
@@ -2701,11 +2974,40 @@ button.mushaf-ayah-mark:focus-visible {
   font-size: 12px;
   font-weight: 700;
 }
-.mushaf-voice-mini__play {
+.app-voice-dock__control:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.app-voice-dock__control:focus-visible,
+.app-voice-dock__play:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+.app-voice-dock__play {
+  display: inline-flex;
   width: 44px;
   height: 44px;
   flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
   border-radius: 12px;
+}
+.app-voice-dock__play svg {
+  display: block;
+}
+/* The recited ayah is the heart of the expanded player: the bundled Uthmani
+   face, a calm reading size and the same tokens as the rest of the sheet. */
+.app-voice-dock__ayah-text {
+  font-family: var(--font-quran);
+  font-size: clamp(1.25rem, 5vw, 1.625rem);
+  line-height: 1.9;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.app-voice-dock__ayah-sign {
+  margin-inline-start: 0.25em;
+  color: var(--primary);
+  font-size: 0.8em;
 }
 
 .mushaf-mini-play {
@@ -2735,11 +3037,20 @@ button.mushaf-ayah-mark:focus-visible {
   font-weight: 700;
   transition: background-color 0.2s cubic-bezier(.2,.8,.2,1), color 0.2s cubic-bezier(.2,.8,.2,1);
 }
-.mushaf-ayah-actions__button[aria-pressed='true'],
 .mushaf-ayah-actions__button[aria-expanded='true'] {
   background: var(--accent-soft);
   color: var(--accent);
   box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/* Bookmark is a state, not a colour-coded action. The filled icon and primary
+   fill say «محفوظة», and the label stays text — never a gold action chip. */
+.mushaf-ayah-actions__button--saved {
+  background: var(--primary);
+  color: var(--text-on-primary);
+}
+.mushaf-ayah-actions__button--saved svg {
+  fill: currentColor;
 }
 
 /* Share is one button with two answers: the apps that can take the ayah, or the
@@ -3721,6 +4032,77 @@ button.mushaf-ayah-mark:focus-visible {
   display: none;
 }
 
+/* A hidden scrollbar hides the fact that the strip continues. These edge veils
+   say "there is more" without adding another scrollbar or covering the chips. */
+.app-tabs-wrap::before,
+.app-tabs-wrap::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0.375rem;
+  width: 1.5rem;
+  z-index: 1;
+  pointer-events: none;
+}
+.app-tabs-wrap::before {
+  right: 0;
+  background: linear-gradient(to left, var(--bg), transparent);
+}
+.app-tabs-wrap::after {
+  left: 0;
+  background: linear-gradient(to right, var(--bg), transparent);
+}
+@media (min-width: 768px) {
+  .app-tabs-wrap::before,
+  .app-tabs-wrap::after {
+    display: none;
+  }
+}
+
+/* The year map reads from gold (a little done) to green (all done). Each level
+   also carries a quiet edge, so the swatches stay distinguishable when two
+   neighbouring days sit side by side in either theme. */
+.heat-cell {
+  box-sizing: border-box;
+  border-radius: 3px;
+}
+.heat-cell--future {
+  border: 1px dashed var(--border-strong);
+  background: color-mix(in srgb, var(--surface-soft) 55%, transparent);
+}
+.heat-cell--empty {
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+}
+.heat-cell--partial {
+  border: 1px solid var(--gold);
+  background: var(--gold-soft);
+}
+.heat-cell--half {
+  border: 1px solid var(--primary);
+  background: var(--primary-soft);
+}
+.heat-cell--complete {
+  border: 1px solid var(--primary-dark);
+  background: var(--primary);
+}
+
+/* One panel for every small statistic: the week/month numbers, the task totals
+   and the history counters now share the same surface and edge. */
+.stat-tile {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+}
+
+/* A plan template and a due-review row are both a quiet tinted card with an
+   icon square. Only the icon and the action differ. */
+.template-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+}
+
 /* Smooth transitions */
 .transition-smooth {
   transition: all 200ms cubic-bezier(.2, .8, .2, 1);
@@ -3985,19 +4367,19 @@ button.mushaf-ayah-mark:focus-visible {
 
 /* The azan overlay is a night surface in either app theme: keep its own ink
    light instead of letting the theme's neutral ramp flip underneath it. */
-[data-color-palette] :is(.text-slate-100, .text-slate-200, .text-slate-300, .text-slate-400) {
+.azan-overlay :is(.text-slate-100, .text-slate-200, .text-slate-300, .text-slate-400) {
   color: #E9F1ED;
 }
-[data-color-palette] .text-slate-600 {
+.azan-overlay .text-slate-600 {
   color: var(--gold);
 }
-[data-color-palette] .bg-slate-800 {
+.azan-overlay .bg-slate-800 {
   background-color: #172620;
 }
-[data-color-palette] .hover\:bg-slate-700:hover {
+.azan-overlay .hover\:bg-slate-700:hover {
   background-color: #24352E;
 }
-[data-color-palette] :is(.border-white\/10, .ring-white\/10) {
+.azan-overlay :is(.border-white\/10, .ring-white\/10) {
   border-color: rgba(255, 255, 255, .12);
 }
 

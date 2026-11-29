@@ -381,7 +381,13 @@ export function PlannerScreen({ navigate, params }: {
       {activeTab === 'plans' && (
         <>
           <div className="flex flex-wrap justify-end gap-2">
-            <Button size="sm" variant="gold" onClick={() => setShowSuggest(true)}>
+            <Button
+              size="sm"
+              variant="secondary"
+              className="border border-[var(--border)]"
+              style={{ background: 'var(--surface-soft)', color: 'var(--primary)' }}
+              onClick={() => setShowSuggest(true)}
+            >
               <Sparkles size={16} /> اقترح خطة
             </Button>
             <Button size="sm" variant="primary" onClick={() => setShowCreate(true)}>
@@ -401,7 +407,7 @@ export function PlannerScreen({ navigate, params }: {
                     key={item.id}
                     type="button"
                     onClick={() => { setTemplate(item); setShowCreate(true); }}
-                    className="flex min-h-20 items-start gap-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-3 text-right transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm active:scale-95"
+                    className="template-card flex min-h-20 items-start gap-2.5 p-3 text-right transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm active:scale-95"
                   >
                     <span className="app-icon-soft flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
                       <item.Icon size={17} aria-hidden="true" />
@@ -450,7 +456,7 @@ export function PlannerScreen({ navigate, params }: {
               onChange={(event) => setSurahSearch(event.target.value)}
               aria-label="ابحث في سجل السور"
               placeholder="ابحث باسم السورة أو رقمها..."
-              className="min-h-12 w-full md:max-w-xl rounded-2xl border border-primary-100 bg-white py-3 pl-4 pr-11 text-sm text-primary-800 shadow-xs outline-hidden transition focus:border-primary-400 focus:ring-4 focus:ring-primary-100/70 placeholder:text-gray-400 dark:border-primary-800 dark:bg-primary-900/40 dark:text-primary-100 dark:focus:ring-primary-900/60"
+              className="app-search-input min-h-12 w-full rounded-2xl py-3 text-sm md:max-w-xl"
             />
           </div>
           <div className="flex gap-1 overflow-x-auto rounded-xl bg-primary-50/80 p-1 dark:bg-primary-900/35">
@@ -568,15 +574,15 @@ export function PlannerScreen({ navigate, params }: {
             aria-modal="true"
             aria-labelledby="suggest-plan-title"
             tabIndex={-1}
-            className="flex max-h-full w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-primary-100 bg-white shadow-xs animate-scale-in outline-none dark:border-primary-800 dark:bg-primary-900"
+            className="flex max-h-[85dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-primary-100 bg-white shadow-xs animate-scale-in outline-none dark:border-primary-800 dark:bg-primary-900"
           >
-            <div className="flex items-center justify-between p-4 border-b border-primary-100 dark:border-primary-800">
+            <div className="flex shrink-0 items-center justify-between border-b border-primary-100 p-4 dark:border-primary-800">
               <h2 id="suggest-plan-title" className="text-lg font-bold text-primary-800 dark:text-primary-100">اقتراح خطة</h2>
               <button onClick={() => setShowSuggest(false)} aria-label="إغلاق" className="flex h-11 w-11 items-center justify-center rounded-xl text-gray-400 transition hover:bg-gray-100 hover:text-gray-600 focus-visible:ring-2 focus-visible:ring-primary-500 dark:hover:bg-primary-800">
                 <X size={20} />
               </button>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto p-4 space-y-4">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4">
               <div className="space-y-1">
                 <p className="text-sm text-gray-600 dark:text-gray-300">اختر هدفاً أو اكتب اسم السورة أو الجزء:</p>
                 <p className="text-xs leading-5 text-gray-500 dark:text-gray-400">
@@ -609,7 +615,7 @@ export function PlannerScreen({ navigate, params }: {
                 value={goalText}
                 onChange={(e) => setGoalText(e.target.value)}
                 placeholder="مثال: حفظ سورة الملك"
-                className="min-h-20 w-full rounded-xl border border-primary-100 bg-gray-50 p-3 text-sm text-primary-800 focus:outline-hidden focus:border-primary-400 dark:border-primary-800 dark:bg-primary-800/30 dark:text-primary-100"
+                className="app-field min-h-20 resize-none"
               />
               {goalSuggestion && (
                 <div className="bg-gold-50 dark:bg-gold-900/20 rounded-xl p-3">
@@ -635,7 +641,7 @@ export function PlannerScreen({ navigate, params }: {
                 </div>
               )}
             </div>
-            <div className="p-4 border-t border-primary-100 dark:border-primary-800">
+            <div className="shrink-0 border-t border-primary-100 px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] dark:border-primary-800">
               <Button fullWidth variant="gold" onClick={handleSuggest} disabled={!goalText.trim()}>
                 <Sparkles size={18} /> إنشاء الخطة المقترحة
               </Button>
@@ -675,7 +681,7 @@ function DueReviewsCard({
       {dueReviews.length > 0 ? (
         <div className="mt-3 space-y-2">
           {dueReviews.slice(0, 6).map((review) => (
-            <div key={review.key} className="flex items-center gap-3 rounded-xl border border-gold-200/70 bg-white/80 p-3 dark:border-gold-800/40 dark:bg-primary-950/30">
+            <div key={review.key} className="template-card flex items-center gap-3 p-3">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gold-100 text-gold-700 dark:bg-gold-900/40 dark:text-gold-300">
                 <RotateCcw size={16} />
               </span>
@@ -811,7 +817,7 @@ function TaskHistory({
 
 function HistoryStat({ label, value, style }: { label: string; value: number; style: string }) {
   return (
-    <div className="rounded-xl bg-white/80 px-2 py-2 text-center dark:bg-primary-950/50">
+    <div className="stat-tile px-2 py-2 text-center">
       <p className={`text-lg font-bold ${style}`}>{toArabicNumber(value)}</p>
       <p className="text-[0.625rem] leading-4 text-gray-500 dark:text-gray-400">{label}</p>
     </div>
@@ -1023,7 +1029,7 @@ function CreatePlanModal({
         aria-modal="true"
         aria-labelledby="create-plan-title"
         tabIndex={-1}
-        className="flex max-h-[calc(100dvh-1.5rem)] w-full max-w-lg md:max-w-2xl flex-col overflow-hidden rounded-2xl border border-primary-100 bg-white shadow-xl animate-scale-in outline-none dark:border-primary-800 dark:bg-primary-900 sm:max-h-[calc(100dvh-2rem)]"
+        className="flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-primary-100 bg-white shadow-xl animate-scale-in outline-none dark:border-primary-800 dark:bg-primary-900 sm:max-h-[calc(100dvh-2rem)] md:max-w-2xl"
       >
         <div className="flex shrink-0 items-center justify-between border-b border-primary-100 bg-white p-4 dark:border-primary-800 dark:bg-primary-900">
           <h2 id="create-plan-title" className="text-lg font-bold text-primary-800 dark:text-primary-100">خطة جديدة</h2>
@@ -1031,7 +1037,7 @@ function CreatePlanModal({
             <X size={20} />
           </button>
         </div>
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4">
         {/* Name */}
         <div>
           <label htmlFor="plan-name" className="text-sm font-medium text-primary-700 dark:text-primary-200 mb-1 block">اسم الخطة</label>
@@ -1041,7 +1047,7 @@ function CreatePlanModal({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="مثال: حفظ جزء عمّ"
-            className="w-full bg-gray-50 dark:bg-primary-800/30 border border-primary-100 dark:border-primary-800 rounded-xl py-2.5 px-3 text-sm text-primary-800 dark:text-primary-100 focus:outline-hidden focus:border-primary-400"
+            className="app-field"
           />
         </div>
 
@@ -1083,7 +1089,7 @@ function CreatePlanModal({
               <select
                 value={surahId}
                 onChange={(e) => { setSurahId(parseInt(e.target.value)); setFromAyah(1); setToAyah(null); }}
-                className="w-full bg-gray-50 dark:bg-primary-800/30 border border-primary-100 dark:border-primary-800 rounded-xl py-2 px-3 text-sm text-primary-800 dark:text-primary-100"
+                className="app-field"
               >
                 {SURAHS.map((s) => (
                   <option key={s.id} value={s.id}>{s.id}. {s.name} ({s.ayahCount} آية)</option>
@@ -1092,11 +1098,11 @@ function CreatePlanModal({
               <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
                 <label htmlFor="plan-from-ayah" className="text-xs text-gray-500">من آية:</label>
                 <input id="plan-from-ayah" type="number" min={1} value={fromAyah} onChange={(e) => setFromAyah(parseInt(e.target.value) || 1)}
-                  className="min-w-0 rounded-lg border border-primary-100 bg-gray-50 px-2 py-1 text-center text-sm dark:bg-primary-800/30" />
+                  className="app-field min-w-0 max-w-24 px-2 py-1 text-center" />
                 <label htmlFor="plan-to-ayah" className="text-xs text-gray-500">إلى:</label>
                 <input id="plan-to-ayah" type="number" min={fromAyah} value={toAyah ?? ''} placeholder="النهاية"
                   onChange={(e) => setToAyah(e.target.value ? parseInt(e.target.value) : null)}
-                  className="min-w-0 rounded-lg border border-primary-100 bg-gray-50 px-2 py-1 text-center text-sm dark:bg-primary-800/30" />
+                  className="app-field min-w-0 max-w-24 px-2 py-1 text-center" />
               </div>
             </div>
           )}
@@ -1130,7 +1136,7 @@ function CreatePlanModal({
             type="time"
             value={time}
             onChange={(e) => setTime(e.target.value)}
-            className="w-full bg-gray-50 dark:bg-primary-800/30 border border-primary-100 dark:border-primary-800 rounded-xl py-2.5 px-3 text-sm text-primary-800 dark:text-primary-100"
+            className="app-field"
           />
         </div>
 

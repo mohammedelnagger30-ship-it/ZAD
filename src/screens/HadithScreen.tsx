@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback, useMemo, type ReactNode } from 'react';
-import { Search, Heart, BookText, X, ChevronLeft, ChevronRight, Filter, AlertTriangle, Library, Loader2, Download, Copy, Check, Share2 } from 'lucide-react';
+import { useState, useEffect, useCallback, useMemo, useRef, type ReactNode } from 'react';
+import { Search, Heart, BookText, X, ChevronLeft, ChevronRight, ChevronDown, Filter, AlertTriangle, Library, Loader2, Download, Copy, Check, Share2 } from 'lucide-react';
 import { Card, Badge, EmptyState, PageHeader, Skeleton } from '@/components/ui';
 import { SCREEN_METADATA } from '@/navigation/screenMetadata';
 import { HadithSharh } from '@/components/HadithSharh';
@@ -13,7 +13,13 @@ import {
   type HadithCollection,
   type HadithRecord,
 } from '@/data/hadiths';
-import { carriesDistinctiveTerms, countMatches, displaySectionTitle, hasMissingSourceGrade } from '@/utils/hadithService';
+import {
+  carriesDistinctiveTerms,
+  countMatches,
+  displaySectionTitle,
+  hasMissingSourceGrade,
+  isArabicSectionTitle,
+} from '@/utils/hadithService';
 import { arabicQueryTerms, stripTashkeel } from '@/utils/arabic';
 import { HADITH_BOOKS, HADITH_OF_DAY_BOOK, getHadithBook } from '@/data/contentCatalog';
 import { toArabicNumber } from '@/data/surahs';
@@ -32,6 +38,57 @@ const HADITH_CATEGORIES = [
 interface HadithScreenProps {
   /** Optional navigation params, e.g. `{ hadithId }` to deep-link into a hadith. */
   params?: Record<string, unknown>;
+}
+
+/**
+ * A card shows four lines of the narration. When the text actually runs past that
+ * measure, its own control reveals the rest instead of making the reader open the
+ * detail page just to finish a sentence. `stopPropagation` keeps browse cards —
+ * whose whole surface is the open target — from opening on the same tap.
+ */
+function HadithExcerpt({ text, stopPropagation = false }: { text: string; stopPropagation?: boolean }) {
+  const [expanded, setExpanded] = useState(false);
+  const [overflows, setOverflows] = useState(false);
+  const paragraphRef = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    if (expanded) return;
+    const element = paragraphRef.current;
+    if (!element) return;
+    const measure = () => setOverflows(element.scrollHeight > element.clientHeight + 2);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [text, expanded]);
+
+  return (
+    <>
+      <p
+        ref={paragraphRef}
+        className={`quran-text rounded-xl border-r-2 border-gold-400 bg-primary-50/60 px-3 py-3 text-[1.0625rem] leading-[2.1] text-primary-900 dark:bg-primary-800/30 dark:text-primary-50 whitespace-pre-line md:max-w-3xl${
+          expanded ? '' : ' line-clamp-4'
+        }`}
+      >
+        {text}
+      </p>
+      {overflows && (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={(event) => {
+            if (stopPropagation) event.stopPropagation();
+            setExpanded((value) => !value);
+          }}
+          className="pointer-events-auto -my-1 inline-flex min-h-11 items-center gap-1 rounded-lg px-1 text-xs font-bold text-[var(--primary-dark)] transition-colors hover:bg-[var(--primary-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
+        >
+          {expanded ? 'عرض أقل' : 'اقرأ المزيد'}
+          <ChevronDown size={14} aria-hidden="true" className={expanded ? 'rotate-180 transition-transform' : 'transition-transform'} />
+        </button>
+      )}
+    </>
+  );
 }
 
 export function HadithScreen({ params }: HadithScreenProps) {
@@ -465,7 +522,7 @@ export function HadithScreen({ params }: HadithScreenProps) {
                 {selected.sectionTitle && (
                   <>
                     <span aria-hidden="true"> · </span>
-                    <span dir={selected.sectionTitle === 'Introduction' ? 'rtl' : 'ltr'}>
+                    <span dir={isArabicSectionTitle(selected.sectionTitle) ? 'rtl' : 'ltr'}>
                       {displaySectionTitle(selected.sectionTitle)}
                     </span>
                   </>
@@ -486,8 +543,10 @@ export function HadithScreen({ params }: HadithScreenProps) {
 
   // ---- browse ----
   if (viewMode === 'browse') {
+    const sectionQuery = stripTashkeel(browseSectionQuery.trim()).toLocaleLowerCase();
     const filteredBrowseSections = browseData?.sections.filter((section) =>
-      section.title.toLocaleLowerCase().includes(browseSectionQuery.trim().toLocaleLowerCase()),
+      stripTashkeel(section.title).toLocaleLowerCase().includes(sectionQuery) ||
+      stripTashkeel(displaySectionTitle(section.title)).toLocaleLowerCase().includes(sectionQuery),
     ) ?? [];
 
     if (!browseCollection) {
@@ -581,7 +640,7 @@ export function HadithScreen({ params }: HadithScreenProps) {
             <>
               <p className="text-xs text-gray-500 dark:text-gray-400">
                 {toArabicNumber(browseData.count)} حديث في{' '}
-                {toArabicNumber(browseData.sections.length)} باباً. تُعرض عناوين الأبواب بلغتها الأصلية كما وردت في المصدر، عدا «المقدمة».
+                {toArabicNumber(browseData.sections.length)} باباً. تُعرض أسماء الأبواب بالعربية، ويمكن البحث بالاسم العربي أو الإنجليزي.
               </p>
               <div className="app-search-wrap">
                 <Search size={17} className="app-search-icon" aria-hidden="true" />
@@ -589,7 +648,7 @@ export function HadithScreen({ params }: HadithScreenProps) {
                   type="search"
                   value={browseSectionQuery}
                   onChange={(event) => setBrowseSectionQuery(event.target.value)}
-                  placeholder="ابحث بعنوان الباب (بلغة المصدر)"
+                  placeholder="ابحث باسم الباب بالعربية أو الإنجليزية"
                   aria-label="البحث في أبواب الكتاب"
                   dir="auto"
                   className="app-search-input outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
@@ -609,7 +668,7 @@ export function HadithScreen({ params }: HadithScreenProps) {
                       <p className="text-xs text-gray-400 dark:text-gray-500">
                         الباب {toArabicNumber(section.number)}
                       </p>
-                      <p className="font-medium text-primary-800 dark:text-primary-100 text-sm" dir={section.title === 'Introduction' ? 'rtl' : 'ltr'}>
+                      <p className="font-medium text-primary-800 dark:text-primary-100 text-sm" dir={isArabicSectionTitle(section.title) ? 'rtl' : 'ltr'}>
                         {displaySectionTitle(section.title) || '—'}
                       </p>
                     </div>
@@ -623,7 +682,7 @@ export function HadithScreen({ params }: HadithScreenProps) {
                   <EmptyState
                     icon={<Search size={36} />}
                     title="لا توجد أبواب مطابقة"
-                    description="جرّب جزءاً آخر من عنوان الباب كما يظهر في المصدر."
+                    description="جرّب جزءاً آخر من اسم الباب بالعربية أو الإنجليزية."
                   />
                 )}
               </div>
@@ -646,22 +705,24 @@ export function HadithScreen({ params }: HadithScreenProps) {
           setBrowseSection(null);
           setBrowseHadithPage(1);
         }} />
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="text-lg font-bold text-primary-800 dark:text-primary-100">{browseData?.titleAr}</h2>
-            {sectionTitle && (
-              <p className="mt-1 text-sm text-gray-500 dark:text-gray-400" dir={sectionTitle === 'Introduction' ? 'rtl' : 'ltr'}>
-                {displaySectionTitle(sectionTitle)}
-              </p>
-            )}
-            <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
-              عرض {toArabicNumber(visibleSectionHadiths.length)} من {toArabicNumber(sectionHadiths.length)} حديثاً
+        <div className="min-w-0">
+          <h2 className="text-lg font-bold text-primary-800 dark:text-primary-100">{browseData?.titleAr}</h2>
+          {sectionTitle && (
+            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400" dir={isArabicSectionTitle(sectionTitle) ? 'rtl' : 'ltr'}>
+              {displaySectionTitle(sectionTitle)}
             </p>
-          </div>
+          )}
+        </div>
+        {/* The count and its "show more" belong to the same sentence: keep them on one
+            line beside each other instead of sending the action to the far edge. */}
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-[13px] text-[var(--text-secondary)]">
+            عرض {toArabicNumber(visibleSectionHadiths.length)} من {toArabicNumber(sectionHadiths.length)} حديثاً
+          </p>
           {hasMoreSectionHadiths && (
             <button
               onClick={() => setBrowseHadithPage((page) => page + 1)}
-              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 text-[13px] font-semibold text-[var(--primary-dark)] transition-colors hover:bg-[var(--primary-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-[13px] font-semibold text-[var(--primary-dark)] transition-colors hover:bg-[var(--primary-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
             >
               <ChevronLeft size={15} aria-hidden="true" />
               عرض المزيد
@@ -712,9 +773,7 @@ export function HadithScreen({ params }: HadithScreenProps) {
                   />
                 </button>
               </div>
-              <p className="quran-text rounded-xl border-r-2 border-gold-400 bg-primary-50/60 px-3 py-3 text-[1.0625rem] leading-[2.1] text-primary-900 dark:bg-primary-800/30 dark:text-primary-50 line-clamp-4 whitespace-pre-line md:max-w-3xl">
-                {hadith.text}
-              </p>
+              <HadithExcerpt text={hadith.text} stopPropagation />
             </Card>
           ))}
         </div>
@@ -878,7 +937,7 @@ export function HadithScreen({ params }: HadithScreenProps) {
           )}
 
           {(installed.length > 0 || searching) && (
-            <div className="flex flex-nowrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <p aria-live="polite" className="text-[13px] text-[var(--text-secondary)]">
                 {searching ? 'جارٍ البحث…' : `${toArabicNumber(visibleHits.length)} نتيجة معروضة`}
               </p>
@@ -947,7 +1006,7 @@ export function HadithScreen({ params }: HadithScreenProps) {
                         )}
                       </div>
                       {hadith.sectionTitle && (
-                        <p className="text-xs text-gray-500 dark:text-gray-400" dir={hadith.sectionTitle === 'Introduction' ? 'rtl' : 'ltr'}>
+                        <p className="text-xs text-gray-500 dark:text-gray-400" dir={isArabicSectionTitle(hadith.sectionTitle) ? 'rtl' : 'ltr'}>
                           {displaySectionTitle(hadith.sectionTitle)}
                         </p>
                       )}
@@ -970,9 +1029,7 @@ export function HadithScreen({ params }: HadithScreenProps) {
                       />
                     </button>
                   </div>
-                  <p className="quran-text rounded-xl border-r-2 border-gold-400 bg-primary-50/60 px-3 py-3 text-[1.0625rem] leading-[2.1] text-primary-900 dark:bg-primary-800/30 dark:text-primary-50 line-clamp-4 whitespace-pre-line md:max-w-3xl">
-                    {hadith.text}
-                  </p>
+                  <HadithExcerpt text={hadith.text} />
                   <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
                     رقم {toArabicNumber(hadith.arabicNumber)} · {hadith.section ? `باب ${toArabicNumber(hadith.section)}` : 'دون تبويب في المصدر'}
                   </p>

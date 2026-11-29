@@ -28,22 +28,8 @@ jest.unstable_mockModule('@capacitor/app', () => ({
 }));
 jest.unstable_mockModule('@/utils/notifications', () => ({ requestNotificationPermission }));
 jest.unstable_mockModule('@/utils/adhanOverlay', () => ({ getProtectionStatus, openProtectionSettings }));
-jest.unstable_mockModule('@/hooks/useApp', () => ({
-  useTheme: () => ({
-    colorPalette: 'emerald',
-    changeColorPalette: () => undefined,
-    themeMode: 'light',
-    changeTheme: () => undefined,
-  }),
-}));
 jest.unstable_mockModule('@/utils/prayer/prayerTimes', () => ({
   CITY_PRESETS: [{ name: 'القاهرة', latitude: 30, longitude: 31, timeZone: 'Africa/Cairo' }],
-}));
-jest.unstable_mockModule('@/utils/colorThemes', () => ({
-  COLOR_PALETTES: [
-    { id: 'emerald', latin: 'emerald', color: '#10b981', accent: '#034', glow: '#10b98140' },
-  ],
-  FEATURED_COLOR_PALETTE_IDS: ['emerald'],
 }));
 
 const { Onboarding } = await import('@/screens/Onboarding');

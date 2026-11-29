@@ -1,8 +1,13 @@
 import { useState } from 'react';
-import { BookOpen, LockKeyhole, Mail, RefreshCcw, Sun, Moon, Monitor, Sparkles, Palette, Check, X, Eye, EyeOff } from 'lucide-react';
+import { BookOpen, LockKeyhole, Mail, RefreshCcw, Sun, Moon, Monitor, Sparkles, Eye, EyeOff } from 'lucide-react';
 import { supabase } from '@/utils/sync/supabaseClient';
 import { useTheme } from '@/hooks/useApp';
-import { COLOR_PALETTES, type ColorPalette } from '@/utils/colorThemes';
+
+const THEME_MODES = [
+  { mode: 'light' as const, label: 'الوضع الفاتح', icon: Sun },
+  { mode: 'dark' as const, label: 'الوضع الداكن', icon: Moon },
+  { mode: 'system' as const, label: 'حسب النظام', icon: Monitor },
+];
 
 interface AuthScreenProps {
   onAuthenticated: () => void;
@@ -19,7 +24,7 @@ interface AuthScreenProps {
 }
 
 export function AuthScreen({ onAuthenticated, onContinueOffline, onClose, initialMode = 'sign-in' }: AuthScreenProps) {
-  const { themeMode, changeTheme, colorPalette, changeColorPalette } = useTheme();
+  const { themeMode, changeTheme } = useTheme();
   const [mode, setMode] = useState<'sign-in' | 'sign-up'>(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -27,15 +32,6 @@ export function AuthScreen({ onAuthenticated, onContinueOffline, onClose, initia
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [showPaletteDropdown, setShowPaletteDropdown] = useState(false);
-
-  // Apply color palette immediately on selection (even before auth)
-  const handleColorChange = async (palette: ColorPalette) => {
-    await changeColorPalette(palette);
-    // Force immediate update of CSS variables
-    document.documentElement.dataset.palette = palette;
-    // Browser chrome is owned by useTheme, not by the palette picker.
-  };
 
   const resendConfirmation = async () => {
     if (!supabase || !email.trim()) {
@@ -107,130 +103,33 @@ export function AuthScreen({ onAuthenticated, onContinueOffline, onClose, initia
 
       {/* Main Glassmorphism Auth Container */}
       <section className="relative w-full max-w-sm sm:max-w-md lg:max-w-lg rounded-3xl border border-primary-200/60 bg-white/90 p-6 shadow-2xl backdrop-blur-xl dark:border-primary-800/80 dark:bg-primary-950/85 transition-all duration-300">
-        {/* Top Header Controls: Theme Mode & Color Palette Switcher */}
-        <div className="mb-6 flex items-center justify-between border-b border-primary-100 pb-4 dark:border-primary-900">
-          {/* Theme Mode Selector (Light / Dark / System) */}
-          <div className="flex items-center gap-1 rounded-xl bg-primary-50 p-1 dark:bg-primary-900/60 border border-primary-200/50 dark:border-primary-800/50">
-            <button
-              type="button"
-              onClick={() => void changeTheme('light')}
-              title="الوضع الفاتح"
-              aria-label="الوضع الفاتح"
-              className="rounded-lg min-h-10 min-w-10 p-2.5 md:p-3 text-xs transition"
-              style={{
-                background: themeMode === 'light' ? 'var(--brand-from)' : 'transparent',
-                color: themeMode === 'light' ? 'var(--color-white)' : 'var(--text-muted)'
-              }}
-            >
-              <Sun size={15} />
-            </button>
-            <button
-              type="button"
-              onClick={() => void changeTheme('dark')}
-              title="الوضع الداكن"
-              aria-label="الوضع الداكن"
-              className="rounded-lg min-h-10 min-w-10 p-2.5 md:p-3 text-xs transition"
-              style={{
-                background: themeMode === 'dark' ? 'var(--brand-from)' : 'transparent',
-                color: themeMode === 'dark' ? 'var(--color-white)' : 'var(--text-muted)'
-              }}
-            >
-              <Moon size={15} />
-            </button>
-            <button
-              type="button"
-              onClick={() => void changeTheme('system')}
-              title="حسب النظام"
-              aria-label="حسب النظام"
-              className="rounded-lg min-h-10 min-w-10 p-2.5 md:p-3 text-xs transition"
-              style={{
-                background: themeMode === 'system' ? 'var(--brand-from)' : 'transparent',
-                color: themeMode === 'system' ? 'var(--color-white)' : 'var(--text-muted)'
-              }}
-            >
-              <Monitor size={15} />
-            </button>
-          </div>
-
-          {/* Color Palette Dropdown */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setShowPaletteDropdown(!showPaletteDropdown)}
-              title="اختيار لون الواجهة"
-              aria-label="اختيار لون الواجهة"
-              className="relative h-10 w-10 rounded-xl border-2 transition-all duration-300 hover:scale-110 active:scale-95 shadow-lg"
-              style={{
-                borderColor: 'var(--brand-from)',
-                background: 'var(--brand-gradient)',
-                boxShadow: '0 4px 12px var(--brand-glow)'
-              }}
-            >
-              <div className="absolute inset-0 flex items-center justify-center">
-                <Palette size={18} className="text-white drop-shadow-sm" />
-              </div>
-            </button>
-
-            {/* Dropdown Menu */}
-            {showPaletteDropdown && (
-              <>
-                <div
-                  className="fixed inset-0 z-40"
-                  onClick={() => setShowPaletteDropdown(false)}
-                />
-                <div className="absolute top-full left-0 mt-2 z-50 w-64 rounded-2xl border bg-white p-4 shadow-2xl backdrop-blur-xl dark:border-primary-700 dark:bg-primary-950">
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="text-xs font-bold text-primary-900 dark:text-primary-100">اختر اللون</span>
-                    <button
-                      type="button"
-                      onClick={() => setShowPaletteDropdown(false)}
-                      className="p-1 rounded-lg hover:bg-primary-100 dark:hover:bg-primary-800"
-                    >
-                      <X size={16} className="text-gray-500 dark:text-gray-400" />
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    {COLOR_PALETTES.map((palette) => {
-                      const selected = colorPalette === palette.id;
-                      return (
-                        <button
-                          key={palette.id}
-                          type="button"
-                          onClick={() => {
-                            handleColorChange(palette.id as ColorPalette);
-                            setShowPaletteDropdown(false);
-                          }}
-                          title={`سمة ${palette.name}`}
-                          aria-label={`سمة ${palette.name}`}
-                          className="relative flex flex-col items-center gap-1.5 rounded-xl p-2 transition-all duration-300 hover:scale-105"
-                          style={{
-                            background: selected ? palette.gradient : 'var(--surface-panel)',
-                            boxShadow: selected ? `0 4px 12px ${palette.glow}` : '0 1px 3px var(--brand-glow)',
-                            border: selected ? `2px solid ${palette.color}` : '1px solid var(--line)'
-                          }}
-                        >
-                          <div className="flex items-center gap-0.5">
-                            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: palette.color }} />
-                            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: palette.accent }} />
-                          </div>
-                          <span
-                            className="text-[10px] font-bold"
-                            style={{ color: selected ? 'var(--color-white)' : palette.color }}
-                          >
-                            {palette.name}
-                          </span>
-                          {selected && (
-                            <div className="absolute -top-1 -right-1 h-4 w-4 flex items-center justify-center rounded-full bg-white shadow-md">
-                              <Check size={10} style={{ color: palette.color }} strokeWidth={3} />
-                            </div>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </>
-            )}
+        {/* Theme mode only — one palette for everyone. */}
+        <div className="mb-6 border-b border-primary-100 pb-4 dark:border-primary-900">
+          <div
+            role="group"
+            aria-label="وضع الشاشة"
+            className="flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] p-1"
+          >
+            {THEME_MODES.map(({ mode, label, icon: Icon }) => {
+              const active = themeMode === mode;
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => void changeTheme(mode)}
+                  title={label}
+                  aria-label={label}
+                  aria-pressed={active}
+                  className={`flex min-h-11 min-w-11 items-center justify-center rounded-lg p-2.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] ${
+                    active
+                      ? 'bg-[var(--primary)] text-[var(--text-on-primary)]'
+                      : 'text-[var(--text-secondary)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary-dark)]'
+                  }`}
+                >
+                  <Icon size={18} aria-hidden="true" />
+                </button>
+              );
+            })}
           </div>
         </div>
 

@@ -145,10 +145,10 @@ export function ProgressScreen({ settings }: ProgressScreenProps) {
       />
 
       {/* Streak hero — hidden when the reader turns off their own streak. */}
-      <div data-streak className="bg-linear-to-bl from-accent-500 to-accent-700 rounded-3xl p-5 md:p-7 text-white relative overflow-hidden">
+      <div data-streak className="bg-[var(--hero)] rounded-3xl p-5 md:p-7 text-white relative overflow-hidden">
         <div className="absolute top-0 left-0 w-32 h-32 bg-white/10 rounded-full -translate-x-16 -translate-y-16" />
         <div className="relative flex items-center gap-4">
-          <Flame size={48} className="text-white md:scale-110" />
+          <Flame size={48} className="text-[var(--gold)] md:scale-110" aria-hidden="true" />
           <div>
             <p className="text-sm text-white/80">سلسلة الأيام المتتالية</p>
             <h2 className="text-4xl md:text-5xl font-bold">{toArabicNumber(streak)} <span className="text-lg">يوم</span></h2>
@@ -243,16 +243,16 @@ export function ProgressScreen({ settings }: ProgressScreenProps) {
         <Card>
           <SectionHeader title="إحصائيات الصلاة" icon={<Award size={20} />} />
           <div className="grid grid-cols-2 gap-3 md:gap-4">
-            <div className="bg-primary-50 dark:bg-primary-800/20 rounded-xl p-3 md:p-4 text-center">
+            <div className="stat-tile p-3 md:p-4 text-center">
               <p className="text-xs text-gray-500 dark:text-gray-400">هذا الأسبوع</p>
               <p className="text-2xl font-bold text-primary-700 dark:text-gold-400 mt-1">{toArabicNumber(weeklyStats.percentage)}٪</p>
               <p className="text-xs text-gray-400 mt-1">
                 {toArabicNumber(weeklyStats.ontime)} في وقتها · {toArabicNumber(weeklyStats.missed)} فائتة
               </p>
             </div>
-            <div className="bg-gold-50 dark:bg-gold-900/20 rounded-xl p-3 md:p-4 text-center">
+            <div className="stat-tile p-3 md:p-4 text-center">
               <p className="text-xs text-gray-500 dark:text-gray-400">هذا الشهر</p>
-              <p className="text-2xl font-bold text-gold-700 dark:text-gold-400 mt-1">{toArabicNumber(monthlyStats.percentage)}٪</p>
+              <p className="text-2xl font-bold text-primary-700 dark:text-gold-400 mt-1">{toArabicNumber(monthlyStats.percentage)}٪</p>
               <p className="text-xs text-gray-400 mt-1">
                 {toArabicNumber(monthlyStats.ontime)} في وقتها · {toArabicNumber(monthlyStats.missed)} فائتة
               </p>
@@ -265,15 +265,15 @@ export function ProgressScreen({ settings }: ProgressScreenProps) {
       <Card>
         <SectionHeader title="إنجاز المهام" icon={<Check size={20} />} />
         <div className="grid grid-cols-3 gap-3 md:gap-6 text-center">
-          <div>
+          <div className="stat-tile p-3">
             <p className="text-2xl font-bold text-primary-700 dark:text-primary-200">{toArabicNumber(totalTasks)}</p>
             <p className="text-xs md:text-sm text-gray-500">إجمالي</p>
           </div>
-          <div>
+          <div className="stat-tile p-3">
             <p className="text-2xl font-bold text-success-600">{toArabicNumber(doneTasks)}</p>
             <p className="text-xs md:text-sm text-gray-500">مكتملة</p>
           </div>
-          <div>
+          <div className="stat-tile p-3">
             <p className="text-2xl font-bold text-primary-700 dark:text-gold-400">
               {totalTasks > 0 ? `${toArabicNumber(Math.round((doneTasks / totalTasks) * 100))}٪` : '٠٪'}
             </p>

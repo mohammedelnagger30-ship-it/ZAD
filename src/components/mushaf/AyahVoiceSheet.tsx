@@ -1,42 +1,40 @@
-import { useEffect, useState, type ReactNode, type RefObject } from 'react';
-import { BookOpen, Copy, Play, Share2 } from 'lucide-react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import {
+  BookMarked,
+  BookOpen,
+  Copy,
+  Palette,
+  Pause,
+  Play,
+  Share2,
+  StickyNote,
+} from 'lucide-react';
 import { Sheet } from '@/components/mushaf/Sheet';
+import { HighlightLegend } from '@/components/mushaf/HighlightLegend';
+import { TafsirContent } from '@/components/TafsirBottomSheet';
 import { getSurah, toArabicNumber } from '@/data/surahs';
-import { type VoiceScope } from '@/components/mushaf/readerConfig';
-import { AyahVoicePanel } from '@/components/mushaf/AyahVoicePanel';
-import { HIGHLIGHT_COLORS } from '@/utils/quran/ayahHighlights';
+import {
+  HIGHLIGHT_COLORS,
+  highlightAriaLabel,
+} from '@/utils/quran/ayahHighlights';
+
+type AyahRef = { surahId: number; ayahNumber: number };
+type Sublevel = 'share' | 'color' | 'note' | null;
 
 interface AyahVoiceSheetProps {
-  ayahChoice: { surahId: number; ayahNumber: number } | null;
-  closeAyahChoice: () => void;
-  ayahPanelRef: RefObject<HTMLDivElement>;
-  setTafsirAyah: (ayah: { surahId: number; ayahNumber: number } | null) => void;
-  openVoice: () => void;
-  voiceEngaged: boolean;
-  voiceWholeFile: boolean;
-  voiceHint: string;
-  voiceScope: VoiceScope;
-  handleVoiceScope: (scope: VoiceScope) => void;
-  reciterId: string;
-  handleVoiceReciter: (reciterId: string) => void;
-  replayVoice: () => void;
-  voicePhase: 'idle' | 'loading' | 'ready' | 'error';
-  voiceTime: { current: number; duration: number };
-  playbackRate: number;
-  repeatCount: number;
-  handleVoiceRate: (rate: number) => void;
-  handleRepeatCount: (count: number) => void;
-  seekVoice: (current: number) => void;
-  voicePrimaryDisabled: boolean;
-  voicePrimaryLabel: string;
-  voiceError: string | null;
-  voiceAudioRef: RefObject<HTMLAudioElement>;
-  setVoicePlaying: (playing: boolean) => void;
-  handleVoiceTime: () => void;
-  handleVoiceEnded: () => void;
-  /** Currently followed ayah (null when not following). */
-  followedAyah: { surahId: number; ayahNumber: number } | null;
-  /** The full long-press menu; the two-button sheet is kept for the surah reader. */
+  /** The ayah menu's own open state. The voice can keep playing when it is false. */
+  open: boolean;
+  ayahChoice: AyahRef | null;
+  /** The tafsir is a step inside this same sheet, never a second dialog. */
+  tafsirAyah: AyahRef | null;
+  panelRef: RefObject<HTMLDivElement>;
+  onClose: () => void;
+  onBackFromTafsir: () => void;
+  onNavigateTafsir: (delta: number) => void;
+  onOpenTafsir: () => void;
+  /** Starts the voice when it is idle, pauses it when it is already running. */
+  onPlay: () => void;
+  voicePlaying: boolean;
   actions?: {
     onCopy: () => void;
     onShare: () => void;
@@ -44,219 +42,267 @@ interface AyahVoiceSheetProps {
     highlightColor: string | null;
     /** Saves the ayah under a colour; `null` clears the colour but keeps the ayah. */
     onSetHighlightColor: (color: string | null) => void;
-    onPlayFromHere: () => void;
+    bookmarked?: boolean;
+    onToggleBookmark?: () => void;
+    note?: string;
+    onSaveNote?: (note: string) => void;
   };
   actionNotice?: string | null;
-  /**
-   * Anything else this screen keeps with an ayah, drawn under the recitation.
-   *
-   * The reader holds marks — a bookmark, a colour, a note — and used to keep them in
-   * a sheet of its own, which meant the reader needed a second window with its own
-   * copy of «التفسير / التلاوة» at the top of it. One window with a place for the
-   * extras is the same screen everywhere: the mushaf passes nothing, the reader passes
-   * its marks, and a reader who moves between the two meets the same ayah every time.
-   */
-  extra?: ReactNode;
 }
 
+/**
+ * One window for the pressed ayah, used by both the mushaf and the surah reader.
+ *
+ * The menu is deliberately shallow: six answers on the first level, and only the
+ * two-choice answers (share, colour, note) open a small panel underneath. «تفسير»
+ * swaps this sheet's body for the commentary behind a back button, so there is
+ * never a second `role="dialog"` stacked over this one. The recitation itself is
+ * started here but played through `AyahVoiceDock`, which lives outside the sheet.
+ */
 export function AyahVoiceSheet({
+  open,
   ayahChoice,
-  closeAyahChoice,
-  ayahPanelRef,
-  setTafsirAyah,
-  openVoice,
-  voiceEngaged,
-  voiceWholeFile,
-  voiceHint,
-  voiceScope,
-  handleVoiceScope,
-  reciterId,
-  handleVoiceReciter,
-  replayVoice,
-  voicePhase,
-  voiceTime,
-  playbackRate,
-  repeatCount,
-  handleVoiceRate,
-  handleRepeatCount,
-  seekVoice,
-  voicePrimaryDisabled,
-  voicePrimaryLabel,
-  voiceError,
-  voiceAudioRef,
-  setVoicePlaying,
-  handleVoiceTime,
-  handleVoiceEnded,
-  followedAyah,
+  tafsirAyah,
+  panelRef,
+  onClose,
+  onBackFromTafsir,
+  onNavigateTafsir,
+  onOpenTafsir,
+  onPlay,
+  voicePlaying,
   actions,
   actionNotice,
-  extra,
 }: AyahVoiceSheetProps) {
-  const [shareMenuOpen, setShareMenuOpen] = useState(false);
+  const [sublevel, setSublevel] = useState<Sublevel>(null);
+  const [draftNote, setDraftNote] = useState('');
+  const [noteSaved, setNoteSaved] = useState(false);
+  const noteDirty = draftNote !== (actions?.note ?? '');
+  const tafsirButtonRef = useRef<HTMLButtonElement>(null);
+  const wasTafsirRef = useRef(false);
 
-  // The menu belongs to the ayah in the sheet. A new ayah keeps the window open,
-  // so the old choice's menu must not follow it into the next one.
+  // A new ayah keeps the window open, so an old share/colour/note panel must not
+  // follow it into the next one.
   useEffect(() => {
-    setShareMenuOpen(false);
-  }, [ayahChoice]);
+    setSublevel(null);
+  }, [ayahChoice, open]);
+
+  useEffect(() => {
+    setDraftNote(actions?.note ?? '');
+    setNoteSaved(false);
+  }, [actions?.note, ayahChoice]);
+
+  // Back leaves the same dialog showing the action list. Return focus to the
+  // button that led into the tafsir rather than letting it fall to the body.
+  useEffect(() => {
+    const was = wasTafsirRef.current;
+    wasTafsirRef.current = !!tafsirAyah;
+    if (!open || !was || tafsirAyah) return;
+    const frame = window.requestAnimationFrame(() => tafsirButtonRef.current?.focus());
+    return () => window.cancelAnimationFrame(frame);
+  }, [tafsirAyah, open]);
+
+  if (!open || !ayahChoice) return null;
+
+  const toggle = (next: Exclude<Sublevel, null>) =>
+    setSublevel((current) => (current === next ? null : next));
+
+  const titleAyah = tafsirAyah ?? ayahChoice;
+  const title = `${tafsirAyah ? 'تفسير الآية' : 'الآية'} ${toArabicNumber(titleAyah.ayahNumber)} · ${getSurah(titleAyah.surahId)?.name ?? ''}`;
 
   return (
-    <>
-      {/* ── The pressed ayah: what it is needed for ───────────────────────── */}
-      {ayahChoice && (
-        <Sheet
-          open
-          title={`الآية ${toArabicNumber(ayahChoice.ayahNumber)} · ${getSurah(ayahChoice.surahId)?.name ?? ''}`}
-          onClose={closeAyahChoice}
-          panelRef={ayahPanelRef}
-        >
-          {actions ? (
-            <>
-              <div className="mushaf-ayah-actions">
-                <button
-                  className="mushaf-ayah-actions__button"
-                  onClick={() => setShareMenuOpen((open) => !open)}
-                  aria-expanded={shareMenuOpen}
-                  aria-label="خيارات مشاركة الآية"
-                >
-                  <Share2 size={18} aria-hidden="true" />
-                  <span>مشاركة</span>
-                </button>
-                <button className="mushaf-ayah-actions__button" onClick={() => setTafsirAyah(ayahChoice)} aria-label="تفسير الآية">
-                  <BookOpen size={18} aria-hidden="true" />
-                  <span>تفسير</span>
-                </button>
-                <button className="mushaf-ayah-actions__button" onClick={actions.onPlayFromHere} aria-label="تشغيل التلاوة من هذه الآية">
-                  <Play size={18} aria-hidden="true" />
-                  <span>تشغيل من هنا</span>
-                </button>
-              </div>
-
-              {shareMenuOpen && (
-                <div className="mushaf-ayah-share-menu" role="group" aria-label="خيارات مشاركة الآية">
-                  <button
-                    type="button"
-                    className="mushaf-ayah-share-menu__item"
-                    onClick={() => {
-                      setShareMenuOpen(false);
-                      actions.onShare();
-                    }}
-                  >
-                    <Share2 size={16} aria-hidden="true" />
-                    <span>مشاركة مع التطبيقات</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="mushaf-ayah-share-menu__item"
-                    onClick={() => {
-                      setShareMenuOpen(false);
-                      actions.onCopy();
-                    }}
-                  >
-                    <Copy size={16} aria-hidden="true" />
-                    <span>نسخ الآية</span>
-                  </button>
-                </div>
-              )}
-
-              {/* The mark used to be a plain bookmark toggle. A colour is the mark now:
-                  pressing a swatch saves the ayah under that wash, and pressing the
-                  same swatch again — or «بلا لون» — clears only the wash. */}
-              <div className="mushaf-highlight-picker">
-                <p className="mushaf-highlight-picker__label">لون حفظ الآية</p>
-                <div className="mushaf-highlight-picker__colors" role="group" aria-label="لون حفظ الآية">
-                  {HIGHLIGHT_COLORS.map((color) => {
-                    const active = actions.highlightColor === color.id;
-                    return (
-                      <button
-                        key={color.id}
-                        type="button"
-                        className="mushaf-highlight-picker__swatch"
-                        style={{ background: color.swatch }}
-                        aria-pressed={active}
-                        aria-label={`حفظ الآية بلون ${color.labelAr}`}
-                        title={color.labelAr}
-                        onClick={() => actions.onSetHighlightColor(active ? null : color.id)}
-                      />
-                    );
-                  })}
-                  <button
-                    type="button"
-                    className="mushaf-highlight-picker__clear"
-                    aria-pressed={!actions.highlightColor}
-                    onClick={() => actions.onSetHighlightColor(null)}
-                  >
-                    بلا لون
-                  </button>
-                </div>
-              </div>
-            </>
-          ) : (
-            <div className="mushaf-seg">
-              <button className="mushaf-seg__item" onClick={() => setTafsirAyah(ayahChoice)}>
-                <BookOpen size={18} aria-hidden="true" />
-                <span>التفسير</span>
-              </button>
-              <button className="mushaf-seg__item" aria-pressed={voiceEngaged} onClick={openVoice}>
+    <Sheet
+      open
+      title={title}
+      onClose={onClose}
+      panelRef={panelRef}
+      onBack={tafsirAyah ? onBackFromTafsir : undefined}
+      backLabel="العودة إلى الآية"
+      bareClose={!!tafsirAyah}
+    >
+      {tafsirAyah ? (
+        <TafsirContent
+          surahId={tafsirAyah.surahId}
+          ayahNumber={tafsirAyah.ayahNumber}
+          onNavigateAyah={onNavigateTafsir}
+        />
+      ) : (
+        <>
+          <div className="mushaf-ayah-actions">
+            <button
+              ref={tafsirButtonRef}
+              type="button"
+              className="mushaf-ayah-actions__button"
+              onClick={onOpenTafsir}
+              aria-label="تفسير الآية"
+            >
+              <BookOpen size={18} aria-hidden="true" />
+              <span>تفسير</span>
+            </button>
+            <button
+              type="button"
+              className="mushaf-ayah-actions__button"
+              onClick={onPlay}
+              aria-label={voicePlaying ? 'إيقاف التلاوة مؤقتاً' : 'تشغيل التلاوة من هذه الآية'}
+            >
+              {voicePlaying ? (
+                <Pause size={18} aria-hidden="true" />
+              ) : (
                 <Play size={18} aria-hidden="true" />
-                <span>التلاوة</span>
+              )}
+              <span>{voicePlaying ? 'إيقاف مؤقت' : 'تشغيل'}</span>
+            </button>
+            <button
+              type="button"
+              className="mushaf-ayah-actions__button"
+              onClick={() => toggle('share')}
+              aria-expanded={sublevel === 'share'}
+              aria-label="خيارات مشاركة الآية"
+            >
+              <Share2 size={18} aria-hidden="true" />
+              <span>مشاركة</span>
+            </button>
+            {actions && (
+              <button
+                type="button"
+                className="mushaf-ayah-actions__button"
+                onClick={() => toggle('color')}
+                aria-expanded={sublevel === 'color'}
+                aria-label="اختيار لون حفظ الآية"
+              >
+                <Palette size={18} aria-hidden="true" />
+                <span>لون الحفظ</span>
+              </button>
+            )}
+            {actions?.onToggleBookmark && (
+              <button
+                type="button"
+                className={`mushaf-ayah-actions__button${actions.bookmarked ? ' mushaf-ayah-actions__button--saved' : ''}`}
+                onClick={actions.onToggleBookmark}
+                aria-label={
+                  actions.bookmarked ? 'محفوظة — إزالة من المحفوظات' : 'حفظ الآية في المحفوظات'
+                }
+                title={actions.bookmarked ? 'محفوظة ✓' : 'حفظ الآية'}
+              >
+                {actions.bookmarked ? (
+                  <BookMarked size={18} fill="currentColor" aria-hidden="true" />
+                ) : null}
+                <span>{actions.bookmarked ? 'محفوظة ✓' : 'حفظ'}</span>
+              </button>
+            )}
+            {actions?.onSaveNote && (
+              <button
+                type="button"
+                className="mushaf-ayah-actions__button"
+                onClick={() => toggle('note')}
+                aria-expanded={sublevel === 'note'}
+                aria-label="ملاحظة على الآية"
+              >
+                <StickyNote size={18} aria-hidden="true" />
+                <span>ملاحظة</span>
+              </button>
+            )}
+          </div>
+
+          {sublevel === 'share' && actions && (
+            <div className="mushaf-ayah-share-menu" role="group" aria-label="خيارات مشاركة الآية">
+              <button
+                type="button"
+                className="mushaf-ayah-share-menu__item"
+                onClick={() => {
+                  setSublevel(null);
+                  actions.onShare();
+                }}
+              >
+                <Share2 size={16} aria-hidden="true" />
+                <span>مشاركة مع التطبيقات</span>
+              </button>
+              <button
+                type="button"
+                className="mushaf-ayah-share-menu__item"
+                onClick={() => {
+                  setSublevel(null);
+                  actions.onCopy();
+                }}
+              >
+                <Copy size={16} aria-hidden="true" />
+                <span>نسخ الآية</span>
               </button>
             </div>
           )}
-          {actionNotice && <p className="mushaf-action-notice" role="status">{actionNotice}</p>}
-          {!voiceEngaged && <p className="mushaf-hint">{voiceHint}</p>}
 
-          {voiceEngaged && (
-            <AyahVoicePanel
-              ayahChoice={ayahChoice}
-              voiceWholeFile={voiceWholeFile}
-              voiceScope={voiceScope}
-              handleVoiceScope={handleVoiceScope}
-              reciterId={reciterId}
-              handleVoiceReciter={handleVoiceReciter}
-              replayVoice={replayVoice}
-              openVoice={openVoice}
-              voicePhase={voicePhase}
-              voiceTime={voiceTime}
-              playbackRate={playbackRate}
-              repeatCount={repeatCount}
-              handleVoiceRate={handleVoiceRate}
-              handleRepeatCount={handleRepeatCount}
-              seekVoice={seekVoice}
-              voicePrimaryDisabled={voicePrimaryDisabled}
-              voicePrimaryLabel={voicePrimaryLabel}
-              voiceError={voiceError}
-              followedAyah={followedAyah}
-            />
+          {sublevel === 'color' && actions && (
+            /* A colour is a mark with a neutral name — never «محفوظ» or «صعب».
+               The glyph makes the four choices tellable apart without hue. */
+            <div className="mushaf-highlight-picker">
+              <p className="mushaf-highlight-picker__label">لون حفظ الآية</p>
+              <div className="mushaf-highlight-picker__colors" role="group" aria-label="لون حفظ الآية">
+                {HIGHLIGHT_COLORS.map((color) => {
+                  const active = actions.highlightColor === color.id;
+                  return (
+                    <button
+                      key={color.id}
+                      type="button"
+                      className="mushaf-highlight-picker__swatch"
+                      style={{ background: color.swatch, color: color.glyphColor }}
+                      aria-pressed={active}
+                      aria-label={highlightAriaLabel(color)}
+                      title={color.labelAr}
+                      onClick={() => actions.onSetHighlightColor(active ? null : color.id)}
+                    >
+                      {color.symbol}
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  className="mushaf-highlight-picker__clear"
+                  aria-pressed={!actions.highlightColor}
+                  onClick={() => actions.onSetHighlightColor(null)}
+                >
+                  بلا لون
+                </button>
+              </div>
+              <HighlightLegend />
+            </div>
           )}
 
-          {extra}
+          {sublevel === 'note' && actions?.onSaveNote && (
+            <div className="mushaf-ayah-sublevel">
+              <label htmlFor="ayah-note" className="mb-1.5 block text-xs font-semibold text-[var(--fg)]">
+                ملاحظة على الآية
+              </label>
+              <textarea
+                id="ayah-note"
+                className="app-field"
+                value={draftNote}
+                onChange={(event) => {
+                  setDraftNote(event.target.value);
+                  setNoteSaved(false);
+                }}
+                rows={3}
+                placeholder="اكتب تدبرًا أو تذكيرًا لهذه الآية..."
+              />
+              <button
+                type="button"
+                disabled={!noteDirty}
+                className={`mt-2 inline-flex min-h-11 items-center rounded-lg border px-4 py-1.5 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] ${
+                  noteDirty
+                    ? 'border-[var(--primary-dark)] bg-[var(--primary-dark)] text-[var(--text-on-primary)] hover:opacity-90'
+                    : 'border-[var(--border)] bg-[var(--surface-soft)] text-[var(--text-secondary)]'
+                }`}
+                onClick={() => {
+                  actions.onSaveNote?.(draftNote);
+                  setNoteSaved(true);
+                }}
+              >
+                {noteSaved && !noteDirty ? 'تم الحفظ' : 'حفظ الملاحظة'}
+              </button>
+            </div>
+          )}
 
-          {/* Outside the choice on purpose: whichever button is taken, the element
-              the recitation plays through already exists to be aimed at. Playing is
-              the element's own word, not the click's: a seek, a stall or a system
-              pause all move the transport without the code asking for it. The end
-              event is the cut's backstop — the last ayah of a file reaches it
-              before a final timeupdate can report that it stopped.
-
-              `handleVoiceTime` is wrapped rather than passed for a reason of its
-              own: React hands every handler its event as the first argument, and
-              that handler reads its first argument as «the ayah has run out».
-              Passed bare, every tick of playback looked like an ending — a
-              one-ayah listen stopped on its first timeupdate, and a whole-surah
-              one leapt an ayah per tick. The event is of no interest here; the
-              element's own currentTime is. */}
-          <audio
-            ref={voiceAudioRef}
-            preload="auto"
-            onPlay={() => setVoicePlaying(true)}
-            onPause={() => setVoicePlaying(false)}
-            onLoadedMetadata={() => handleVoiceTime()}
-            onTimeUpdate={() => handleVoiceTime()}
-            onEnded={handleVoiceEnded}
-          />
-        </Sheet>
+          {actionNotice && <p className="mushaf-action-notice" role="status">{actionNotice}</p>}
+        </>
       )}
-    </>
+    </Sheet>
   );
 }

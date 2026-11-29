@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 import { useOverlayDismiss } from '@/hooks/useOverlayDismiss';
 
 /**
@@ -41,6 +41,12 @@ export function useDialogBehavior(
   // which overlay sits on top.
   useOverlayDismiss(open, onClose);
 
+  // A parent often passes an inline «close me» arrow. Following it into the effect
+  // would tear down and rebuild the focus trap on every render — a focus flicker
+  // when a tafsir page turns, and a second focus restore to a detached button.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
     if (!open) return;
 
@@ -55,7 +61,7 @@ export function useDialogBehavior(
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.stopPropagation();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (event.key !== 'Tab') return;
@@ -83,5 +89,5 @@ export function useDialogBehavior(
       document.removeEventListener('keydown', onKeyDown, true);
       previouslyFocused?.focus();
     };
-  }, [open, onClose, containerRef]);
+  }, [open, containerRef]);
 }

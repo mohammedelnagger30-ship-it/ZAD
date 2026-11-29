@@ -148,14 +148,13 @@ export function HomeScreen({ settings, navigate }: HomeScreenProps) {
       ayahText: dailyQuranMessage.text,
       surahName: dailyQuranMessage.surahName,
       ayahNumber: dailyQuranMessage.ayahNumber,
-      palette: settings.colorPalette,
     }).then((blob) => {
       if (alive) setPreparedAyahCard(blob);
     });
     return () => {
       alive = false;
     };
-  }, [dailyQuranMessage, settings.colorPalette]);
+  }, [dailyQuranMessage]);
 
   /**
    * Sends the day's ayah as a picture.
@@ -176,7 +175,6 @@ export function HomeScreen({ settings, navigate }: HomeScreenProps) {
         ayahText: dailyQuranMessage.text,
         surahName: dailyQuranMessage.surahName,
         ayahNumber: dailyQuranMessage.ayahNumber,
-        palette: settings.colorPalette,
       }, preparedAyahCard ?? undefined);
       if (outcome === 'shared' || outcome === 'cancelled') return;
       setShareNotice('تعذّرت مشاركة صورة الآية. استخدم زر النسخ لإرسال نصها.');
@@ -289,12 +287,11 @@ export function HomeScreen({ settings, navigate }: HomeScreenProps) {
       text: hadith.text,
       reference: `${hadith.collectionTitle} — رقم ${toArabicNumber(hadith.number)}`,
       title: 'حديث اليوم',
-      palette: settings.colorPalette,
     }).then((prepared) => {
       if (!cancelled) setPreparedHadithCard(prepared);
     });
     return () => { cancelled = true; };
-  }, [hadith, settings.colorPalette]);
+  }, [hadith]);
 
   const shareDailyHadith = async () => {
     if (!hadith || hadithShareInProgress.current) return;
@@ -307,7 +304,6 @@ export function HomeScreen({ settings, navigate }: HomeScreenProps) {
         text: hadith.text,
         reference: `${hadith.collectionTitle} — رقم ${toArabicNumber(hadith.number)}`,
         title: 'حديث اليوم',
-        palette: settings.colorPalette,
       }, preparedHadithCard ?? undefined);
       if (outcome === 'shared' || outcome === 'cancelled') return;
       if (outcome === 'failed') {

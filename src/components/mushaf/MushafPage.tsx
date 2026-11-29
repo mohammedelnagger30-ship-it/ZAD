@@ -4,7 +4,12 @@ import { getSurah, getJuzForPage, toArabicNumber } from '@/data/surahs';
 import { getHizbForPage, SAJDAH_AYAHS } from '@/data/mushafPages';
 import { getPageLines, COLUMN_EM, type FlowLine } from '@/data/mushafFlow';
 import { getSurahWords } from '@/data/mushafWords';
-import { highlightWash } from '@/utils/quran/ayahHighlights';
+import {
+  getHighlightColor,
+  highlightAriaLabel,
+  highlightEdge,
+  highlightWash,
+} from '@/utils/quran/ayahHighlights';
 import { getSurahWordMeanings } from '@/utils/quran/wordMeaningsService';
 import { loadBundledMeaningIndex, type WordMeaningIndex } from '@/utils/quran/wordMeaningIndex';
 import { isResolvedPaperDark, MAX_LINE_WORD_GAPS, type MushafResolvedPaper } from '@/components/mushaf/readerConfig';
@@ -415,7 +420,7 @@ export function MushafPage({
             <div key={`heading-${groupIndex}`} className="mushaf-banner">
               <div className="mushaf-banner__name">سورة {surah.name}</div>
               <div className="mushaf-banner__meta">
-                {surah.revelationType === 'meccan' ? 'مكية' : 'مدنية'} آ·{' '}
+                {surah.revelationType === 'meccan' ? 'مكية' : 'مدنية'} ·{' '}
                 {toArabicNumber(surah.ayahCount)} آية
               </div>
             </div>
@@ -466,13 +471,26 @@ export function MushafPage({
               const highlightColor = ayahHighlights?.get(key);
               const highlight = highlightWash(highlightColor);
               const ayahStyle = highlight
-                ? { background: `linear-gradient(to bottom, transparent 24%, ${highlight} 24%)` }
+                ? {
+                    background: `linear-gradient(to bottom, transparent 24%, ${highlight} 24%)`,
+                    borderBottom: `2px solid ${highlightEdge(highlightColor)}`,
+                  }
                 : isActive
                   ? { background: 'linear-gradient(to bottom, transparent 24%, var(--wash) 24%)' }
                   : undefined;
               const isLastRun = runIndex === runs.length - 1;
               return (
-                <span className="mushaf-ayah" style={ayahStyle} key={`${key}-${runIndex}`}>
+                <span
+                  className="mushaf-ayah"
+                  style={ayahStyle}
+                  key={`${key}-${runIndex}`}
+                  {...(highlightColor && getHighlightColor(highlightColor)
+                    ? {
+                        role: 'group',
+                        'aria-label': highlightAriaLabel(getHighlightColor(highlightColor)!),
+                      }
+                    : {})}
+                >
                   {run.items.map(({ text, globalIndex, endsAyah }, itemIndex) => {
                     const isLastWordOfGroup = isLastRun && itemIndex === run.items.length - 1;
                     const wordIndex = indexes?.[globalIndex] ?? 0;

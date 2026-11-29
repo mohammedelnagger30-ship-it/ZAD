@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { toArabicNumber } from '@/data/surahs';
-import { highlightWash } from '@/utils/quran/ayahHighlights';
+import {
+  getHighlightColor,
+  highlightAriaLabel,
+  highlightEdge,
+  highlightWash,
+} from '@/utils/quran/ayahHighlights';
 import type { AyahText } from '@/data/quranText';
 
 interface AyahSpanProps {
@@ -119,7 +124,10 @@ export function AyahSpan({
   // exists.
   const stateStyle =
     bookmarked && color
-      ? { background: highlightWash(color) ?? 'var(--bookmark-wash)' }
+      ? {
+          background: highlightWash(color) ?? 'var(--bookmark-wash)',
+          borderBottom: `2px solid ${highlightEdge(color) ?? 'var(--gold)'}`,
+        }
       : selected
         ? { background: 'var(--selected-wash)' }
         : bookmarked
@@ -130,29 +138,59 @@ export function AyahSpan({
   // from the line together — the number is never left standing at the head of a line,
   // where in Arabic reading order it reads as belonging to the verse that follows.
   const words = ayah.text.split(' ');
-  const head = words.slice(0, -1).join(' ');
-  const tailWord = words[words.length - 1];
+  // The ayah line itself is not a control: in reading mode its words are already
+  // buttons, so wrapping them in a focusable role="button" made nested interactive
+  // controls. The medallion is the sibling control — it stays with the last word in
+  // the same unbreakable tail, and carries the ayah's name, state and click action.
+  const markLabel = `خيارات الآية ${toArabicNumber(ayah.ayahNumber)}${activeAudio ? '، تُتلى الآن' : ''}${
+    color && bookmarked && getHighlightColor(color)
+      ? `، ${highlightAriaLabel(getHighlightColor(color)!)}`
+      : ''
+  }`;
   const mark = (
-    <span className={`mushaf-ayah-mark${activeAudio ? ' mushaf-ayah-mark--active' : ''}`} aria-hidden="true">
-      {toArabicNumber(ayah.ayahNumber)}
-    </span>
+    <button
+      type="button"
+      className={`mushaf-ayah-mark mushaf-ayah-mark--choice${activeAudio ? ' mushaf-ayah-mark--active' : ''}`}
+      aria-label={markLabel}
+      title="اضغط لخيارات الآية"
+      onClick={handleClick}
+    >
+      <span className="mushaf-ayah-mark__glyph" aria-hidden="true">
+        {'\u06DD'}
+        {toArabicNumber(ayah.ayahNumber)}
+      </span>
+    </button>
   );
   const sajdahSign = sajdah ? (
     <span className="mushaf-sajdah" role="img" aria-label="آية السجدة">
       ۩
     </span>
   ) : null;
+  // Both hiding modes draw the very same `mushaf-word` buttons and plain word spaces as
+  // reading mode; only the ink (transparent mask / per-word opacity) changes. The old
+  // "whole head as one span" build broke lines in different places from the reader, so
+  // memorising no longer looked like the page it is meant to reproduce.
   const word = (value: string, index: number) => (
-    <span
-      key={index}
-      className="inline-block hover:bg-gold-100 dark:hover:bg-gold-900/30 rounded-sm cursor-pointer mx-0.5"
-      onClick={(e) => {
-        e.stopPropagation();
-        const el = e.currentTarget;
-        el.style.opacity = el.style.opacity === '0' ? '1' : '0';
-      }}
-    >
-      {value}
+    <span key={index}>
+      <button
+        type="button"
+        className="mushaf-word"
+        onClick={(e) => {
+          e.stopPropagation();
+          handleClick();
+          const el = e.currentTarget;
+          el.style.opacity = el.style.opacity === '0' ? '1' : '0';
+        }}
+      >
+        {value}
+      </button>{' '}
+    </span>
+  );
+  const maskWord = (value: string, index: number) => (
+    <span key={index}>
+      <button type="button" className="mushaf-word mushaf-word--mask" onClick={handleClick}>
+        {value}
+      </button>{' '}
     </span>
   );
 
@@ -170,10 +208,13 @@ export function AyahSpan({
           className={`mushaf-word${hasMeaning ? ' mushaf-word--has-meaning' : ''}`}
           title={hasMeaning ? 'اضغط لمعرفة معنى الكلمة' : undefined}
           onClick={(event) => {
-            // An unmarked word is not a target of its own; it falls through to the
-            // ayah beneath it, which is where the reader's question has always lived.
-            if (!hasMeaning) return;
+            // An unmarked word asks the same question the medallion does; a word
+            // with a gloss has its own answer and stops here.
             event.stopPropagation();
+            if (!hasMeaning) {
+              handleClick();
+              return;
+            }
             onWordPress?.(ayah.surahId, ayah.ayahNumber, value, index + 1);
           }}
         >
@@ -187,24 +228,6 @@ export function AyahSpan({
     <span>
       <span
         className={`mushaf-ayah${hideText ? ' no-select' : ''}`}
-        role="button"
-        tabIndex={0}
-        aria-pressed={selected}
-        aria-label={`تحديد الآية ${toArabicNumber(ayah.ayahNumber)}${activeAudio ? '، تُتلى الآن' : ''}`}
-        title="اضغط لتحديد الآية"
-        onClick={handleClick}
-        onKeyDown={(event) => {
-          // A word carries its own button, and a button answers Enter itself — by
-          // defaulting to a click the moment the key goes up. Handling Enter here as
-          // well would call preventDefault on that keydown and cancel the click it was
-          // about to produce: the press would fall through to the ayah underneath,
-          // opening the ayah's window on a word that has a meaning of its own to show.
-          if (event.target !== event.currentTarget) return;
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            handleClick();
-          }
-        }}
         onTouchStart={startPress}
         onTouchEnd={cancelPress}
         onTouchMove={cancelPress}
@@ -220,16 +243,9 @@ export function AyahSpan({
           <>
             {/* The mask hides the words, not their shape: the bar stays visible so the
                 memoriser still sees where each line runs, and can still tap it. */}
-            {head && (
-              <span className="bg-primary-200 dark:bg-primary-700 rounded-sm px-2 select-none" style={{ color: 'transparent' }}>
-                {head}
-                {' '}
-              </span>
-            )}
+            {words.slice(0, -1).map(maskWord)}
             <span className="mushaf-ayah-tail">
-              <span className="bg-primary-200 dark:bg-primary-700 rounded-sm px-2 select-none" style={{ color: 'transparent' }}>
-                {tailWord}
-              </span>
+              {maskWord(words[words.length - 1], words.length - 1)}
               {mark}
               {sajdahSign}
             </span>
@@ -238,7 +254,7 @@ export function AyahSpan({
           <>
             {words.slice(0, -1).map(word)}
             <span className="mushaf-ayah-tail">
-              {word(tailWord, words.length - 1)}
+              {word(words[words.length - 1], words.length - 1)}
               {mark}
               {sajdahSign}
             </span>
@@ -247,7 +263,7 @@ export function AyahSpan({
           <>
             {words.slice(0, -1).map(readingWord)}
             <span className="mushaf-ayah-tail">
-              {readingWord(tailWord, words.length - 1)}
+              {readingWord(words[words.length - 1], words.length - 1)}
               {mark}
               {sajdahSign}
             </span>

@@ -5,7 +5,7 @@ import { BackupSection } from '@/components/settings/BackupSection';
 import { AutoBackupSection } from '@/components/settings/AutoBackupSection';
 import { AccountSection } from '@/components/settings/AccountSection';
 import { AppUpdatesSection } from '@/components/settings/AppUpdatesSection';
-import { ThemeSection } from '@/components/settings/ThemeSection';
+import { AppearanceSection } from '@/components/settings/AppearanceSection';
 import { NotificationsSection } from '@/components/settings/NotificationsSection';
 import { PrayerTimesSection } from '@/components/settings/PrayerTimesSection';
 import { HijriSection } from '@/components/settings/HijriSection';
@@ -13,7 +13,6 @@ import { FontSection } from '@/components/settings/FontSection';
 import { AboutSection } from '@/components/settings/AboutSection';
 import { UISettingsSection } from '@/components/settings/UISettingsSection';
 import { type Settings } from '@/db/database';
-import { type ColorPalette } from '@/utils/colorThemes';
 import { type NavParams } from '@/hooks/useApp';
 import type { CloudSyncState, SignOutOptions, SignOutResult } from '@/utils/sync/cloudSync';
 import { scrollBehavior } from '@/utils/motion';
@@ -32,8 +31,6 @@ interface SettingsScreenProps {
   params?: NavParams;
   themeMode: 'light' | 'dark' | 'system';
   onChangeTheme: (mode: 'light' | 'dark' | 'system') => void;
-  colorPalette: ColorPalette;
-  onChangeColorPalette: (palette: ColorPalette) => void;
   accountEmail?: string;
   syncState?: CloudSyncState | null;
   onSyncNow?: () => Promise<void>;
@@ -50,8 +47,6 @@ export function SettingsScreen({
   params,
   themeMode,
   onChangeTheme,
-  colorPalette,
-  onChangeColorPalette,
   accountEmail,
   syncState,
   onSyncNow,
@@ -105,8 +100,9 @@ export function SettingsScreen({
 
       {/* Two balanced columns on tablets/desktop. Flex, not a grid: section heights differ
           wildly (notifications vs prayer times), and grid rows would stretch a short section's
-          cell to its tall neighbour, leaving ~1000px of empty card. Each column stacks its own
-          sections back-to-back; on phones they collapse to the original single column. */}
+          cell to its tall neighbour, leaving ~1000px of empty card. Backup lives beside its
+          automatic setting so the two columns stay close in height; on phones they collapse
+          to the original single column. */}
       <div className="md:flex md:items-start md:gap-6">
         <div className="space-y-6 md:flex-1 md:min-w-0">
           <AccountSection
@@ -118,21 +114,16 @@ export function SettingsScreen({
             onCreateAccount={onCreateAccount}
           />
           <AppUpdatesSection />
-          <ThemeSection
-            themeMode={themeMode}
-            onChangeTheme={onChangeTheme}
-            colorPalette={colorPalette}
-            onChangeColorPalette={onChangeColorPalette}
-          />
+          <AppearanceSection themeMode={themeMode} onChangeTheme={onChangeTheme} />
           <PrayerTimesSection settings={settings} onSaveSettings={onSaveSettings} />
           <FontSection settings={settings} onSaveSettings={onSaveSettings} />
-          <BackupSection />
         </div>
         <div className="space-y-6 md:flex-1 md:min-w-0">
           <NotificationsSection settings={settings} onSaveSettings={onSaveSettings} />
           <UISettingsSection settings={settings} onSaveSettings={onSaveSettings} />
           <HijriSection settings={settings} onSaveSettings={onSaveSettings} />
           <AutoBackupSection />
+          <BackupSection />
         </div>
       </div>
       <AboutSection />

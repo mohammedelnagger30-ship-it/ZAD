@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { Check, Download, RefreshCw, ShieldCheck, Smartphone } from 'lucide-react';
 import { Card, Button } from '@/components/ui';
+import { LtrValue } from '@/components/LtrValue';
 import { SectionTitle } from '@/components/settings/SectionTitle';
 import { useAppUpdate } from '@/hooks/useAppUpdate';
 
@@ -39,7 +40,8 @@ export function AppUpdatesSection() {
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <p className="text-sm font-bold text-primary-900 dark:text-primary-100">
-                    يتوفر إصدار جديد: {appUpdate.version}
+                    يتوفر إصدار جديد:{'\u00a0'}
+                    <LtrValue>{appUpdate.version}</LtrValue>
                   </p>
                   <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[0.6875rem] font-bold text-amber-800 dark:bg-amber-900/60 dark:text-amber-300">
                     تحديث جديد
@@ -49,7 +51,8 @@ export function AppUpdatesSection() {
                   ينزلّ التحديث داخل التطبيق مباشرة، ثم تضغط «تثبيت» لإتمام التحديث دون مغادرة التطبيق.
                 </p>
                 <Button variant="primary" size="sm" className="w-full md:w-auto font-bold" onClick={() => void startUpdateDownload()}>
-                  <Download size={16} /> تنزيل الإصدار {appUpdate.version}
+                  <Download size={16} /> تنزيل الإصدار{'\u00a0'}
+                  <LtrValue>{appUpdate.version}</LtrValue>
                 </Button>
               </div>
             )}
@@ -74,7 +77,9 @@ export function AppUpdatesSection() {
             {!updating && pendingUpdate && (
               <div className="space-y-3">
                 <p className="text-sm font-bold text-emerald-700 dark:text-emerald-300">
-                  اكتمل تنزيل التحديث {pendingUpdate.version} وهو جاهز للتثبيت.
+                  اكتمل تنزيل التحديث{'\u00a0'}
+                  <LtrValue>{pendingUpdate.version}</LtrValue>
+                  {'\u00a0'}وهو جاهز للتثبيت.
                 </p>
                 <Button variant="primary" size="sm" className="w-full md:w-auto font-bold bg-emerald-600 hover:bg-emerald-700" onClick={() => void installUpdate()}>
                   <Check size={16} /> تثبيت التحديث الآن
@@ -83,7 +88,10 @@ export function AppUpdatesSection() {
             )}
             {!checkingUpdate && !updating && appUpdate?.status === 'current' && (
               <div className="flex items-center justify-between">
-                <p className="text-xs text-gray-600 dark:text-gray-300">التطبيق محدّث إلى أحدث إصدار — الإصدار {appUpdate.version}</p>
+                <p className="text-xs text-gray-600 dark:text-gray-300">
+                  التطبيق محدّث إلى أحدث إصدار — الإصدار{'\u00a0'}
+                  <LtrValue>{appUpdate.version}</LtrValue>
+                </p>
                 <ShieldCheck size={18} className="text-emerald-500" />
               </div>
             )}

@@ -12,6 +12,41 @@ interface Cell {
   total: number;
 }
 
+type Level = 'future' | 'empty' | 'partial' | 'half' | 'complete';
+
+const LEVEL_CLASS: Record<Level, string> = {
+  future: 'heat-cell--future',
+  empty: 'heat-cell--empty',
+  partial: 'heat-cell--partial',
+  half: 'heat-cell--half',
+  complete: 'heat-cell--complete',
+};
+
+function arabicDateLabel(date: string): string {
+  const [year, month, day] = date.split('-').map(Number);
+  return `${toArabicNumber(day)} ${ARABIC_MONTHS[month - 1] ?? ''} ${toArabicNumber(year)}`;
+}
+
+function describeCell(cell: Cell | undefined, isFuture: boolean): string {
+  if (isFuture) return 'لم يأتِ وقتها بعد';
+  if (!cell) return 'لا توجد مهام مسجّلة';
+  if (cell.done === 0) return 'لم يُنجز شيء من مهامها';
+  const ratio = cell.done / cell.total;
+  if (ratio < 0.5) return 'أُنجز أقل من النصف';
+  if (ratio < 1) return 'أُنجز نصفها فأكثر';
+  return 'أُنجزت كل مهامها';
+}
+
+function levelOf(cell: Cell | undefined, isFuture: boolean): Level {
+  if (isFuture) return 'future';
+  if (!cell) return 'empty';
+  const ratio = cell.done / cell.total;
+  if (ratio <= 0) return 'partial';
+  if (ratio < 0.5) return 'partial';
+  if (ratio < 1) return 'half';
+  return 'complete';
+}
+
 /**
  * A year of commitment, one column per week.
  *
@@ -27,11 +62,14 @@ interface Cell {
 export function YearHeatmap() {
   const [year, setYear] = useState(() => trustedNow().getFullYear());
   const [data, setData] = useState<Record<string, Cell>>({});
+  const [loading, setLoading] = useState(true);
 
   const grid = useMemo(() => buildYearHeatmap(year), [year]);
 
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
+    setData({});
     void db.tasks
       .where('date')
       .between(grid.start, grid.end, true, true)
@@ -46,8 +84,12 @@ export function YearHeatmap() {
           byDate[task.date] = cell;
         }
         setData(byDate);
+        setLoading(false);
       })
-      .catch((error) => console.error('Failed to load the commitment map:', error));
+      .catch((error) => {
+        console.error('Failed to load the commitment map:', error);
+        if (!cancelled) setLoading(false);
+      });
     return () => {
       cancelled = true;
     };
@@ -55,6 +97,7 @@ export function YearHeatmap() {
 
   const today = todayKey();
   const currentYear = trustedNow().getFullYear();
+  const hasData = Object.keys(data).length > 0;
 
   return (
     <Card>
@@ -83,69 +126,87 @@ export function YearHeatmap() {
         </button>
       </div>
 
-      <div className="overflow-x-auto pb-1">
-        <div className="min-w-max">
-          {/* Month labels share the columns' gap, so they line up without a grid. */}
-          <div className="mb-1 flex gap-1">
-            {grid.monthLabels.map((month, index) => (
-              <div
-                key={index}
-                className="w-4 shrink-0 overflow-visible whitespace-nowrap text-[0.5625rem] leading-none text-gray-500 dark:text-gray-400 md:w-5"
-              >
-                {month !== null ? ARABIC_MONTHS[month] : ''}
-              </div>
-            ))}
-          </div>
+      {/* An empty year is not a failed year: it simply has nothing to draw yet.
+          Say that once, instead of showing 365 quiet squares with no explanation. */}
+      {!loading && !hasData ? (
+        <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface-soft)] px-4 py-6 text-center">
+          <Calendar size={24} className="mx-auto text-[var(--primary)]" aria-hidden="true" />
+          <p className="mt-2 text-sm font-bold text-[var(--text)]">
+            لا توجد مهام مسجّلة في {toArabicNumber(year)}
+          </p>
+          <p className="mt-1 text-xs leading-6 text-[var(--text-secondary)]">
+            ستظهر هنا الأيام التي سجّلت فيها مهامك، ودرجات الإنجاز كلما تقدّمت.
+          </p>
+        </div>
+      ) : (
+        <div className="overflow-x-auto pb-1">
+          <div className="min-w-max">
+            {/* Month labels share the columns' gap, so they line up without a grid. */}
+            <div className="mb-1 flex gap-1">
+              {grid.monthLabels.map((month, index) => (
+                <div
+                  key={index}
+                  className="w-4 shrink-0 overflow-visible whitespace-nowrap text-[0.5625rem] leading-none text-gray-500 dark:text-gray-400 md:w-5"
+                >
+                  {month !== null ? ARABIC_MONTHS[month] : ''}
+                </div>
+              ))}
+            </div>
 
-          <div className="flex gap-1">
-            {grid.weeks.map((week, weekIndex) => (
-              <div key={weekIndex} className="flex flex-col gap-1">
-                {week.map((date) => {
-                  const cell = data[date];
-                  const isFuture = date > today;
-                  const ratio = cell && cell.total > 0 ? cell.done / cell.total : 0;
-                  return (
-                    <div
-                      key={date}
-                      className={`h-4 w-4 rounded-[3px] transition-smooth md:h-5 md:w-5 ${
-                        isFuture
-                          ? 'bg-gray-50 dark:bg-gray-800/30'
-                          : ratio === 0 && cell?.total > 0
-                          ? 'bg-error-100 dark:bg-error-900/30'
-                          : ratio > 0 && ratio < 0.5
-                          ? 'bg-warning-200 dark:bg-warning-800/50'
-                          : ratio >= 0.5 && ratio < 1
-                          ? 'bg-primary-300 dark:bg-primary-700'
-                          : ratio === 1
-                          ? 'bg-primary-500'
-                          : 'bg-gray-100 dark:bg-gray-800'
-                      } ${date === today ? 'ring-2 ring-gold-400 ring-offset-1 dark:ring-offset-primary-900' : ''}`}
-                      title={
-                        isFuture
-                          ? date
-                          : cell
-                            ? `${date}: ${toArabicNumber(cell.done)}/${toArabicNumber(cell.total)}`
-                            : date
-                      }
-                    />
-                  );
-                })}
-              </div>
-            ))}
+            <div className="flex gap-1">
+              {grid.weeks.map((week, weekIndex) => (
+                <div key={weekIndex} className="flex flex-col gap-1">
+                  {week.map((date) => {
+                    const cell = data[date];
+                    const isFuture = date > today;
+                    const level = levelOf(cell, isFuture);
+                    const label = `${arabicDateLabel(date)}: ${describeCell(cell, isFuture)}${
+                      cell ? ` (${toArabicNumber(cell.done)}/${toArabicNumber(cell.total)})` : ''
+                    }${date === today ? '، اليوم' : ''}`;
+                    return (
+                      <div
+                        key={date}
+                        role="img"
+                        aria-label={label}
+                        title={label}
+                        className={`heat-cell h-4 w-4 transition-smooth md:h-5 md:w-5 ${LEVEL_CLASS[level]} ${
+                          date === today ? 'ring-2 ring-gold-400 ring-offset-1 ring-offset-[var(--surface)]' : ''
+                        }`}
+                      />
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
-      <div className="mt-3 flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
-        <span>أقل</span>
-        <div className="flex gap-1">
-          <div className="h-3 w-3 rounded-sm bg-gray-100 dark:bg-gray-800" />
-          <div className="h-3 w-3 rounded-sm bg-error-100 dark:bg-error-900/30" />
-          <div className="h-3 w-3 rounded-sm bg-warning-200 dark:bg-warning-800/50" />
-          <div className="h-3 w-3 rounded-sm bg-primary-300 dark:bg-primary-700" />
-          <div className="h-3 w-3 rounded-sm bg-primary-500" />
-        </div>
-        <span>أكثر</span>
+      {/* A gold-to-green scale: neither gold nor green accuses the reader of a
+          missed prayer. Every swatch is named so the colours are never the only
+          way to read the map. */}
+      <div className="mt-3 flex flex-wrap gap-x-3 gap-y-2 text-xs text-[var(--text-secondary)]">
+        {(
+          [
+            ['future', 'لم يأتِ وقتها'],
+            ['empty', 'لا مهام مسجّلة'],
+            ['partial', 'أقل من النصف'],
+            ['half', 'النصف فأكثر'],
+            ['complete', 'مكتمل'],
+          ] as const
+        ).map(([level, label]) => (
+          <span key={level} className="inline-flex items-center gap-1.5">
+            <span className={`heat-cell h-3 w-3 ${LEVEL_CLASS[level]}`} aria-hidden="true" />
+            {label}
+          </span>
+        ))}
+        <span className="inline-flex items-center gap-1.5">
+          <span
+            className="h-3 w-3 rounded-[3px] ring-2 ring-gold-400 ring-offset-1 ring-offset-[var(--surface)]"
+            aria-hidden="true"
+          />
+          اليوم
+        </span>
       </div>
     </Card>
   );

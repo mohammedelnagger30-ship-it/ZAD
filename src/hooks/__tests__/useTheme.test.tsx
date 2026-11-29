@@ -107,6 +107,9 @@ describe('useTheme dark activation', () => {
     expect(document.documentElement.dataset.theme).toBe('light');
     expect(document.documentElement.classList.contains('dark')).toBe(false);
     expect(localStorage.getItem('zad:theme')).toBe('light');
+    // A saved palette is ignored: no mirror, no root flag, no second theme axis.
+    expect(localStorage.getItem('zad:palette')).toBeNull();
+    expect(document.documentElement.dataset.palette).toBeUndefined();
   });
 
   it('follows prefers-color-scheme through the same data-theme attribute', async () => {
