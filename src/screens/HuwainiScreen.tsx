@@ -444,7 +444,7 @@ function CollectionCard({ id, title, blurb, item, lectures, kbps, source, icon: 
               href={source}
               target="_blank"
               rel="noreferrer"
-              className="ms-auto text-[0.6875rem] text-gray-400 underline-offset-2 hover:underline dark:text-gray-500"
+              className="ms-auto inline-flex min-h-11 items-center px-2 text-[0.6875rem] text-gray-400 underline-offset-2 hover:underline dark:text-gray-500"
             >
               المصدر
             </a>
@@ -666,7 +666,7 @@ export function HuwainiScreen({ navigate }: HuwainiScreenProps) {
           href={HUWAINI_PROFILE.source}
           target="_blank"
           rel="noreferrer"
-          className="mt-4 inline-block text-[0.6875rem] text-gray-400 underline-offset-2 hover:underline dark:text-gray-500"
+          className="mt-4 inline-flex min-h-11 items-center text-[0.6875rem] text-gray-400 underline-offset-2 hover:underline dark:text-gray-500"
         >
           السيرة من ويكيبيديا
         </a>

@@ -509,7 +509,7 @@ export function MoreScreen({ navigate }: MoreScreenProps) {
               </p>
               <p className="mt-1.5 text-sm font-semibold text-[var(--text-secondary)]">
                 الإصدار{'\u00a0'}
-                <LtrValue>v{import.meta.env.VITE_APP_VERSION ?? '2.1.26'}</LtrValue>
+                <LtrValue>v{import.meta.env.VITE_APP_VERSION ?? '2.1.27'}</LtrValue>
                 {'\u00a0'}• تطوير متكامل
               </p>
             </div>

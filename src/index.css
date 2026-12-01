@@ -860,6 +860,51 @@
   outline-offset: 1px;
 }
 
+/* One touch contract for sliders too. The font-size slider used to be an 8px
+   strip — visually slim but almost impossible to grab on a phone. The input now
+   fills 44px while the track stays thin and both parts follow the theme tokens. */
+.app-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.app-range::-webkit-slider-runnable-track {
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--primary-soft);
+}
+.app-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-top: -0.5rem;
+  border: 2px solid var(--surface);
+  border-radius: 999px;
+  background: var(--primary);
+}
+.app-range::-moz-range-track {
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--primary-soft);
+}
+.app-range::-moz-range-thumb {
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 2px solid var(--surface);
+  border-radius: 999px;
+  background: var(--primary);
+}
+.app-range:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 999px;
+}
+
 .app-search-icon {
   position: absolute;
   inset-inline-start: 0.9rem;

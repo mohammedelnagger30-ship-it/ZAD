@@ -92,7 +92,7 @@ export function FontSection({ settings, onSaveSettings }: FontSectionProps) {
               value={fontSizeDraft}
               onChange={(e) => setFontSizeDraft(parseInt(e.target.value))}
               aria-label="حجم خط المصحف بالملي بكسل"
-              className="flex-1 accent-primary-600 cursor-pointer h-2 bg-primary-100 dark:bg-primary-800 rounded-lg"
+              className="app-range flex-1 cursor-pointer"
             />
             <span className="text-sm font-semibold text-gray-500">A+</span>
           </div>

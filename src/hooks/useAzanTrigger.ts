@@ -63,30 +63,58 @@ const FIRED_STORAGE_KEY = 'zad-azan-fired-prayers';
 const FIRED_RETENTION_MS = 24 * 60 * 60_000;
 
 /**
- * Prayers that already triggered, keyed by their exact instant.
+ * Prayers that already triggered, keyed by instant and by prayer/day.
  *
  * Kept across remounts (settings changes re-run the effect) and reloads, otherwise a
  * refresh a few seconds after the adhan would open the page a second time.
  */
-function readFiredPrayers(): Set<number> {
+/**
+ * A call is identified by prayer and calendar day, not by its exact millisecond.
+ *
+ * A stale alarm from an older schedule can sit beside the new one with a time a minute
+ * apart (a clock correction moves the armed instant). Both would otherwise pass the old
+ * instant-only check and the reader would get two adhan pages for one prayer.
+ */
+function prayerCallKey(prayerKey: PrayerKey, prayerTime?: Date): string {
+  return `${prayerKey}|${prayerTime?.toISOString().slice(0, 10) ?? 'unknown'}`;
+}
+
+function readFiredPrayers(): Set<string> {
   try {
     const raw = sessionStorage.getItem(FIRED_STORAGE_KEY);
-    if (!raw) return new Set<number>();
+    if (!raw) return new Set<string>();
     const cutoff = trustedNowMs() - FIRED_RETENTION_MS;
+    const dayCutoff = new Date(trustedNowMs() - 2 * 86_400_000).toISOString().slice(0, 10);
     const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return new Set<number>();
-    return new Set(parsed.filter((v): v is number => typeof v === 'number' && v > cutoff));
+    if (!Array.isArray(parsed)) return new Set<string>();
+    const kept = new Set<string>();
+    for (const value of parsed) {
+      if (typeof value !== 'string') continue;
+      if (/^\d+$/.test(value)) {
+        // An instant written by the previous build.
+        if (Number(value) > cutoff) kept.add(value);
+      } else {
+        const day = value.slice(value.indexOf('|') + 1);
+        if (day === 'unknown' || day >= dayCutoff) kept.add(value);
+      }
+    }
+    return kept;
   } catch {
-    return new Set<number>();
+    return new Set<string>();
   }
 }
 
-function writeFiredPrayers(fired: Set<number>): void {
+function writeFiredPrayers(fired: Set<string>): void {
   try {
     const cutoff = trustedNowMs() - FIRED_RETENTION_MS;
-    const kept = [...fired].filter((instant) => instant > cutoff);
+    const dayCutoff = new Date(trustedNowMs() - 2 * 86_400_000).toISOString().slice(0, 10);
+    const kept = [...fired].filter((value) => {
+      if (/^\d+$/.test(value)) return Number(value) > cutoff;
+      const day = value.slice(value.indexOf('|') + 1);
+      return day === 'unknown' || day >= dayCutoff;
+    });
     fired.clear();
-    for (const instant of kept) fired.add(instant);
+    for (const value of kept) fired.add(value);
     sessionStorage.setItem(FIRED_STORAGE_KEY, JSON.stringify(kept));
   } catch {
     // Storage unavailable: worst case the adhan page can open twice after a reload.
@@ -100,7 +128,7 @@ export function useAzanTrigger(settings: Settings | null) {
     isPreview: false,
   });
 
-  const firedRef = useRef<Set<number> | null>(null);
+  const firedRef = useRef<Set<string> | null>(null);
   if (firedRef.current === null) {
     firedRef.current = readFiredPrayers();
   }
@@ -109,14 +137,17 @@ export function useAzanTrigger(settings: Settings | null) {
   const notificationsUsableRef = useRef(false);
 
   const isFired = useCallback(
-    (instant: number) => firedRef.current?.has(instant) ?? false,
+    (instant: number, prayerKey: PrayerKey, prayerTime?: Date) =>
+      firedRef.current?.has(String(instant)) === true
+      || firedRef.current?.has(prayerCallKey(prayerKey, prayerTime)) === true,
     [],
   );
 
-  const markFired = useCallback((instant: number) => {
-    const fired = firedRef.current ?? new Set<number>();
+  const markFired = useCallback((instant: number, prayerKey: PrayerKey, prayerTime?: Date) => {
+    const fired = firedRef.current ?? new Set<string>();
     firedRef.current = fired;
-    fired.add(instant);
+    fired.add(String(instant));
+    fired.add(prayerCallKey(prayerKey, prayerTime));
     writeFiredPrayers(fired);
   }, []);
 
@@ -137,8 +168,8 @@ export function useAzanTrigger(settings: Settings | null) {
       const instant = prayerTime?.getTime();
       // `force` is for notification taps: the user asked for the adhan page explicitly,
       // even long after the prayer, so the already-fired bookkeeping must not hide it.
-      if (instant != null && !options.force && isFired(instant)) return;
-      if (instant != null) markFired(instant);
+      if (instant != null && !options.force && isFired(instant, prayerKey, prayerTime)) return;
+      if (instant != null) markFired(instant, prayerKey, prayerTime);
 
       // The call may be sounded by the notification channel, the native alarm speaker,
       // or this page — whichever it is, no recitation or lecture may share the air with
@@ -362,7 +393,7 @@ export function useAzanTrigger(settings: Settings | null) {
       fallbackTimer = window.setTimeout(() => {
         fallbackTimer = undefined;
         pendingInstant = undefined;
-        if (disposed || isFired(instant)) return;
+        if (disposed || isFired(instant, prayer.name as PrayerKey, prayer.time)) return;
         // This branch runs precisely when the *listener* never heard the alert — the
         // flaky half of the pipeline. The alert itself was posted natively at the
         // prayer instant and is likely still ringing from its channel, so the page is
@@ -419,7 +450,7 @@ export function useAzanTrigger(settings: Settings | null) {
           const instant = prayer.time.getTime();
           const lateBy = now - instant;
           if (lateBy < 0 || lateBy > CATCH_UP_MS) continue;
-          if (isFired(instant)) continue;
+          if (isFired(instant, prayer.name as PrayerKey, prayer.time)) continue;
           openForPrayer(prayer);
           break; // at most one prayer is inside the window
         }

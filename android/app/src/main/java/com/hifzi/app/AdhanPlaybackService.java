@@ -77,6 +77,12 @@ public class AdhanPlaybackService extends Service {
         return service == null ? "idle" : service.playbackState;
     }
 
+    /** True while this speaker is playing or still getting ready to play. */
+    static boolean isActive() {
+        String current = state();
+        return "playing".equals(current) || "preparing".equals(current);
+    }
+
     /** Start (or refresh) the native adhan speaker. False when it cannot even begin. */
     static boolean play(Context context, String sound, String soundPath, String title) {
         // Reject a missing voice here, before telling the receiver that a speaker was

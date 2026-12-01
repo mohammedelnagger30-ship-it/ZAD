@@ -15,6 +15,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.util.Log;
 import android.view.WindowManager;
 
 import androidx.core.app.NotificationManagerCompat;
@@ -36,7 +37,9 @@ import java.io.File;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.util.Set;
 import java.util.TimeZone;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Arms the prayer-time takeover alarms behind the auto-opening adhan page.
@@ -99,8 +102,33 @@ public class AdhanOverlay extends Plugin {
      */
     static final int TEST_ALARM_ID = 8_999_999;
 
+    /**
+     * One call per prayer and calendar day, no matter how many stale batches fire.
+     *
+     * A rebuild cancels the old alarms before arming the new ones, but a broadcast already
+     * in flight cannot be cancelled — and an older batch can carry a slightly different
+     * instant after a clock correction. Both then reach the receiver, and the reader hears
+     * two adhans a minute apart. Naming the call by prayer + day lets the second one stand
+     * down. A self-test is exempt: it is deliberately armed again and again.
+     */
+    private static final String KEY_LAST_CALLED = "called:";
+
+    /** How long a call claim is trusted, so an OEM-deferred duplicate cannot sing later. */
+    private static final long CALL_CLAIM_MS = 6 * 60 * 60_000L;
+
+    /** The notification is left on the shade for a few minutes after the call fires. */
+    private static final long ACTIVE_ADHAN_WINDOW_MS = 5 * 60_000L;
+
     /** The live plugin instance, so the receiver can reach JS while the app is open. */
     private static volatile AdhanOverlay active;
+
+    /** The adhan page says when it is up; this is the only reliable sign of WebView audio. */
+    private static volatile boolean adhanPageOpen = false;
+
+    /** Every card posted for a call still inside the active window (normally one). */
+    private static final Set<Integer> activeAdhanIds = ConcurrentHashMap.newKeySet();
+
+    private static volatile long activeAdhanUntil = 0L;
 
     @Override
     public void load() {
@@ -309,6 +337,7 @@ public class AdhanOverlay extends Plugin {
         // one JS read it from: the receiver compares the two, and a clock that differs
         // by even a few seconds would have the test report itself as a late alarm.
         intent.putExtra(AdhanOverlayReceiver.EXTRA_TIME, isoInstant(at));
+        intent.putExtra(AdhanOverlayReceiver.EXTRA_ARMED_AT, at);
         intent.putExtra(AdhanOverlayReceiver.EXTRA_TYPE, "test");
         intent.putExtra(AdhanOverlayReceiver.EXTRA_SOUND, sound);
         intent.putExtra(AdhanOverlayReceiver.EXTRA_SOUND_PATH, soundPath);
@@ -477,6 +506,10 @@ public class AdhanOverlay extends Plugin {
             intent.putExtra(AdhanOverlayReceiver.EXTRA_PRAYER_KEY, prayerKey);
             intent.putExtra(AdhanOverlayReceiver.EXTRA_PRAYER_NAME, alarm.getString("prayerName"));
             intent.putExtra(AdhanOverlayReceiver.EXTRA_TIME, alarm.getString("time"));
+            // The same instant the platform is asked to fire at, so the receiver can
+            // judge punctuality against the clock the alarm was armed on rather than
+            // the drift-compensated true instant. See EXTRA_ARMED_AT.
+            intent.putExtra(AdhanOverlayReceiver.EXTRA_ARMED_AT, at);
             // The channel's sound rides along, so the receiver can build the channel
             // *with* it if the channel is missing. Android fixes a channel's sound at
             // creation, so a channel the receiver mints without one stays silent for
@@ -710,6 +743,33 @@ public class AdhanOverlay extends Plugin {
     @PluginMethod
     public void stopAdhanPlayback(PluginCall call) {
         AdhanPlaybackService.stop();
+        call.resolve();
+    }
+
+    /**
+     * The WebView's <audio> is invisible to native code, so the page tells us while it is
+     * speaking. That is what makes a hardware volume key able to mute the right thing.
+     */
+    @PluginMethod
+    public void setAdhanActive(PluginCall call) {
+        adhanPageOpen = Boolean.TRUE.equals(call.getBoolean("active", false));
+        call.resolve();
+    }
+
+    /**
+     * The real adhan page has painted: let the native first-frame cover go.
+     *
+     * The takeover launches with a native cover over the WebView (see MainActivity), so
+     * the screen answers the call the moment it rings instead of after a cold boot. This
+     * is the hand-off — called once the React page is actually on screen, never before,
+     * so the cover cannot uncover an empty WebView.
+     */
+    @PluginMethod
+    public void adhanPageReady(PluginCall call) {
+        Activity activity = getActivity();
+        if (activity instanceof MainActivity) {
+            activity.runOnUiThread(((MainActivity) activity)::onAdhanPageReady);
+        }
         call.resolve();
     }
 
@@ -1033,6 +1093,63 @@ public class AdhanOverlay extends Plugin {
         AdhanOverlay plugin = active;
         if (plugin != null) {
             plugin.notifyListeners("adhanReceived", data);
+        }
+    }
+
+    /** Only one alarm may sing a given prayer on a given day. Test alarms opt out. */
+    static synchronized boolean claimPrayerCall(
+        Context context, String prayerKey, String time, String type
+    ) {
+        if ("test".equals(type) || prayerKey == null || time == null || time.length() < 10) {
+            return true;
+        }
+        String key = KEY_LAST_CALLED + prayerKey + ":" + time.substring(0, 10);
+        long now = System.currentTimeMillis();
+        SharedPreferences store = prefs(context);
+        long previous = store.getLong(key, 0L);
+        if (previous > 0L && now - previous < CALL_CLAIM_MS) return false;
+        store.edit().putLong(key, now).apply();
+        return true;
+    }
+
+    /** The receiver notes which card is ringing so a volume key can dismiss it. */
+    static void noteAdhanStarted(int id) {
+        activeAdhanIds.add(id);
+        activeAdhanUntil = System.currentTimeMillis() + ACTIVE_ADHAN_WINDOW_MS;
+    }
+
+    /** WebView audio, the native speaker and a freshly posted card all count as sounding. */
+    static boolean isAdhanSounding() {
+        return adhanPageOpen
+            || AdhanPlaybackService.isActive()
+            || (!activeAdhanIds.isEmpty() && System.currentTimeMillis() < activeAdhanUntil);
+    }
+
+    /**
+     * The hardware volume key was pressed during the adhan. Stop every speaker this app
+     * owns and tell the page to mute its own element too; the system ringer is untouched.
+     */
+    static void silenceForVolumeKey(Context context) {
+        adhanPageOpen = false;
+        activeAdhanUntil = 0L;
+        AdhanPlaybackService.stop();
+        for (Integer id : activeAdhanIds) {
+            if (id == null) continue;
+            try {
+                NotificationManagerCompat.from(context).cancel(id);
+            } catch (RuntimeException e) {
+                Log.w(TAG, "Could not dismiss the adhan card on volume key", e);
+            }
+        }
+        activeAdhanIds.clear();
+        JSObject data = new JSObject();
+        data.put("reason", "volume");
+        data.put("at", System.currentTimeMillis());
+        AdhanOverlay plugin = active;
+        if (plugin != null) {
+            // Retained with a timestamp: the page may not have subscribed yet on a cold
+            // start, and an old silence event must never mute the next prayer's page.
+            plugin.notifyListeners("adhanSilenced", data, true);
         }
     }
 

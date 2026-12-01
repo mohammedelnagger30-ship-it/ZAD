@@ -58,6 +58,9 @@ export interface AdhanOverlayEvent {
    * The page checks {@link getAdhanPlaybackStatus} before trusting it.
    */
   nativePlayback?: boolean;
+  /** Present on the volume-key silence event, so a retained old event can be ignored. */
+  at?: number;
+  reason?: string;
 }
 
 /**
@@ -120,6 +123,10 @@ interface AdhanOverlayPlugin {
   }): Promise<void>;
   stopAdhanPlayback(): Promise<void>;
   adhanPlaybackStatus(): Promise<AdhanPlaybackStatus>;
+  /** Tell native whether the WebView's own adhan element is speaking. */
+  setAdhanActive(options: { active: boolean }): Promise<void>;
+  /** The adhan page has painted: release the native first-frame cover. */
+  adhanPageReady(): Promise<void>;
   setKeepScreenOn(options: { on: boolean }): Promise<void>;
   testAlarm(options: {
     channelId: string;
@@ -137,7 +144,7 @@ interface AdhanOverlayPlugin {
   protectionStatus(options?: { channelId?: string }): Promise<ProtectionStatus>;
   openProtectionSettings(options: { target: ProtectionTarget }): Promise<void>;
   addListener(
-    eventName: 'adhanReceived' | 'adhanLaunch',
+    eventName: 'adhanReceived' | 'adhanLaunch' | 'adhanSilenced',
     listenerFunc: (data: AdhanOverlayEvent) => void,
   ): Promise<PluginListenerHandle>;
 }
@@ -260,6 +267,54 @@ export async function getAdhanPlaybackStatus(): Promise<AdhanPlaybackStatus> {
   } catch (err) {
     console.warn('Could not query the native adhan speaker:', err);
     return { state: 'idle', playing: false, preparing: false, failed: false };
+  }
+}
+
+/** Tell native whether the page's WebView audio is currently the adhan speaker. */
+export async function setAdhanActive(active: boolean): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    await AdhanOverlay.setAdhanActive({ active });
+  } catch (err) {
+    console.warn('Could not update the native adhan-active state:', err);
+  }
+}
+
+/**
+ * The adhan page has actually painted — let the native first-frame cover go.
+ *
+ * The takeover draws a native cover over the WebView the moment the call rings, because
+ * a cold start needs a process, a bridge and a bundle before this page exists. Calling
+ * this too early would uncover an empty WebView; the page calls it after its own paint.
+ */
+export async function notifyAdhanPageReady(): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    await AdhanOverlay.adhanPageReady();
+  } catch (err) {
+    console.warn('Could not release the native adhan cover:', err);
+  }
+}
+
+/**
+ * A hardware volume key pressed during the adhan.
+ *
+ * Native stops its own speaker and notification; this event is what pauses the WebView's
+ * <audio> as well. The event is retained on a cold start, and its timestamp stops an old
+ * silence from muting the next prayer's page.
+ */
+export async function onAdhanSilenced(handler: () => void): Promise<() => void> {
+  if (!Capacitor.isNativePlatform()) return () => undefined;
+  try {
+    const listener = await AdhanOverlay.addListener('adhanSilenced', (data) => {
+      const at = typeof data?.at === 'number' ? data.at : 0;
+      if (at > 0 && Date.now() - at > 30_000) return;
+      handler();
+    });
+    return () => listener.remove();
+  } catch (err) {
+    console.warn('Could not listen for adhan volume-key silence:', err);
+    return () => undefined;
   }
 }
 

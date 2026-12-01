@@ -33,6 +33,7 @@ interface HookState {
   ringing?: boolean;
   nativePlayback?: boolean;
   fromNotification?: boolean;
+  prayerTime?: number;
 }
 
 let latestState: HookState = { isOpen: false, isPreview: false, prayerKey: 'fajr' };
@@ -75,6 +76,7 @@ function Probe() {
       ringing: azanState.ringing,
       nativePlayback: azanState.nativePlayback,
       fromNotification: azanState.fromNotification,
+      prayerTime: azanState.prayerTime?.getTime(),
     };
   }, [azanState]);
   return null;
@@ -91,6 +93,7 @@ describe('useAzanTrigger — the notification gates', () => {
 
   beforeEach(async () => {
     latestState = { isOpen: false, isPreview: false, prayerKey: 'fajr' };
+    sessionStorage.clear();
     for (const key of Object.keys(notificationHandlers)) delete notificationHandlers[key];
     overlayHandler = null;
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -238,6 +241,39 @@ describe('useAzanTrigger — the notification gates', () => {
     // receives both facts and checks the player's real state before staying quiet.
     expect(latestState.ringing).toBe(false);
     expect(latestState.nativePlayback).toBe(true);
+  });
+
+  it('opens only one page when the same prayer arrives twice a minute apart', async () => {
+    // A stale alarm from an earlier batch and the freshly armed one can both be in
+    // flight after a clock correction. They are one adhan, not two pages.
+    const now = trustedNow();
+    await act(async () => {
+      overlayHandler?.(
+        {
+          prayerKey: 'fajr',
+          prayerName: 'الفجر',
+          type: 'prayer',
+          time: new Date(now.getTime() - 60_000).toISOString(),
+        },
+        'received',
+      );
+    });
+    expect(latestState.isOpen).toBe(true);
+    const firstPageTime = latestState.prayerTime;
+
+    await act(async () => {
+      overlayHandler?.(
+        {
+          prayerKey: 'fajr',
+          prayerName: 'الفجر',
+          type: 'prayer',
+          time: now.toISOString(),
+        },
+        'launch',
+      );
+    });
+    // The second event was stood down by the prayer/day claim: no second page.
+    expect(latestState.prayerTime).toBe(firstPageTime);
   });
 
   it('refuses a stale overlay event, whatever brought it', async () => {

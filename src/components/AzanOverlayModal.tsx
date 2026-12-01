@@ -16,6 +16,9 @@ import { NOTIFICATION_BRAND } from '@/utils/notificationScheduler';
 import { trustedNow } from '@/utils/clock';
 import {
   getAdhanPlaybackStatus,
+  notifyAdhanPageReady,
+  onAdhanSilenced,
+  setAdhanActive,
   setAdhanKeepScreenOn,
   stopAdhanPlayback,
 } from '@/utils/adhanOverlay';
@@ -197,6 +200,90 @@ export function AzanOverlayModal({
       releaseAudioFocus('adhan');
     };
   }, []);
+
+  /**
+   * The WebView's audio is private to this page. Telling native that the page is up is
+   * what lets a hardware volume key reach it at all — Android never forwards those keys
+   * to the web document.
+   *
+   * The claim is only kept while this page may actually make a sound. A page that ended,
+   * was muted by hand, or could not autoplay has nothing to silence, so the volume keys
+   * must keep their normal job instead of being swallowed.
+   */
+  useEffect(() => {
+    if (!isOpen) return;
+    // The channel's ring window is judged here exactly as the sound effect judges it,
+    // so a page that will stay quiet never claims the keys even for one commit.
+    const age = prayerTime != null
+      ? trustedNow().getTime() - prayerTime.getTime()
+      : Number.NaN;
+    const channelWindow =
+      fromNotification === true && !isPreview && !isTest && ringing !== false &&
+      Number.isFinite(age) && age >= -SYSTEM_SKEW_MS && age < SYSTEM_RING_WINDOW_MS;
+    const active = !ended && !isMuted && !blocked && !systemRinging && !channelWindow;
+    void setAdhanActive(active);
+    return () => {
+      if (active) void setAdhanActive(false);
+    };
+  }, [
+    isOpen, ended, isMuted, blocked, systemRinging,
+    fromNotification, isPreview, isTest, ringing, prayerTime,
+  ]);
+
+  /**
+   * Hand the screen over from the native first-frame cover to this page.
+   *
+   * The takeover launches with a native cover over the WebView (MainActivity) so the
+   * screen answers the adhan at the instant it rings, not after a cold boot. This page
+   * is what that cover is hiding: once React has committed it (effects run after paint)
+   * the cover can fade. On the web, and for previews opened inside a warm app, the call
+   * is a no-op on the native side.
+   */
+  useEffect(() => {
+    if (!isOpen) return;
+    let disposed = false;
+    // A beat after paint: the first frame of a takeover can still be settling fonts
+    // and the sound effect, and a 60–100 ms hand-off reads as one screen, not a cut.
+    const timer = window.setTimeout(() => {
+      if (!disposed) void notifyAdhanPageReady();
+    }, 80);
+    return () => {
+      disposed = true;
+      window.clearTimeout(timer);
+    };
+  }, [isOpen, prayerKey]);
+
+  /** A volume key silences the page copy too, not only the native speakers. */
+  useEffect(() => {
+    if (!isOpen) return;
+    let disposed = false;
+    let unsubscribe: (() => void) | undefined;
+    void onAdhanSilenced(() => {
+      if (disposed) return;
+      const audio = audioRef.current;
+      if (audio) {
+        audio.pause();
+        audio.currentTime = 0;
+        audio.muted = true;
+        audio.volume = 0;
+      }
+      void stopAdhanPlayback();
+      setIsPlaying(false);
+      setIsMuted(true);
+      setSystemRinging(false);
+      setEnded(false);
+      setBlocked(false);
+      releaseAudioFocus('adhan');
+    }).then((off) => {
+      if (disposed) off();
+      else unsubscribe = off;
+    });
+    return () => {
+      disposed = true;
+      unsubscribe?.();
+    };
+  }, [isOpen]);
+
   /** Timers that outlive the modal (snooze reminders, web fallback) — cleared on unmount. */
   const pendingTimeouts = useRef<number[]>([]);
   const clearPending = () => {

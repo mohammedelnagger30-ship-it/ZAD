@@ -48,11 +48,12 @@ import java.util.TimeZone;
  * the page itself. If the app process happens to be alive, the plugin is also told the
  * prayer arrived so the page opens without waiting for a tap.
  *
- * The alarm carries the prayer's <b>true</b> instant, so this receiver can also judge
- * whether it is still that instant. A phone that deferred the alarm (Doze, an OEM
- * cleaner, exact alarms revoked so the batch went out inexact) used to ring the adhan
- * whenever it finally woke up — which is the «أذان العصر رنّ وقت المغرب» report. Past
- * {@link #MISFIRED_AFTER_MS} the moment is history: the caller gets a plain «تأخّر
+ * The alarm carries both the prayer's <b>true</b> instant and the device-clock instant
+ * the platform was asked to fire at ({@link #EXTRA_ARMED_AT}), so this receiver can
+ * judge whether the broadcast is punctual. A phone that deferred the alarm (Doze, an
+ * OEM cleaner, exact alarms revoked so the batch went out inexact) used to ring the
+ * adhan whenever it finally woke up — which is the «أذان العصر رنّ وقت المغرب» report.
+ * Past {@link #MISFIRED_AFTER_MS} the moment is history: the caller gets a plain «تأخّر
  * التنبيه» card instead of a call to prayer nobody is being called to, and the adhan page
  * stays down rather than claiming «الآن» for a prayer long finished.
  */
@@ -66,6 +67,17 @@ public class AdhanOverlayReceiver extends BroadcastReceiver {
     static final String EXTRA_PRAYER_KEY = "prayerKey";
     static final String EXTRA_PRAYER_NAME = "prayerName";
     static final String EXTRA_TIME = "time";
+    /**
+     * The device-clock instant the alarm was armed for.
+     *
+     * JS builds every alarm instant against the <em>true</em> clock but arms it on the
+     * device clock (drift compensation): {@code at = true + drift}. Comparing the two
+     * directly flagged a perfectly punctual alarm as «قبل موعده» whenever the phone's
+     * own clock ran minutes away from the trusted one — which is how an «الأذان بدري»
+     * notice appeared before the call. This extra is what lets the receiver ask the
+     * only honest question: did the broadcast come when we asked the platform for it?
+     */
+    static final String EXTRA_ARMED_AT = "armedAt";
     static final String EXTRA_TYPE = "type";
     /**
      * The channel's sound, when the alarm knows it: a bundled res/raw name for a stock
@@ -126,6 +138,7 @@ public class AdhanOverlayReceiver extends BroadcastReceiver {
         final String prayerKey = intent.getStringExtra(EXTRA_PRAYER_KEY);
         final String prayerName = intent.getStringExtra(EXTRA_PRAYER_NAME);
         final String time = intent.getStringExtra(EXTRA_TIME);
+        final String type = intent.getStringExtra(EXTRA_TYPE);
 
         if (channelId == null || prayerKey == null) {
             Log.w(TAG, "Adhan alarm arrived without a channel or prayer key - dropped.");
@@ -136,10 +149,19 @@ public class AdhanOverlayReceiver extends BroadcastReceiver {
         // When they do not, this is not the call: it is a report about an alarm that came
         // too late (an OEM deferral, inexact alarms, a clock that moved), and it is
         // reported as such below instead of being sung and taken over the screen with.
-        final long misfiredBy = misfireByMs(time);
+        final long armedAt = intent.getLongExtra(EXTRA_ARMED_AT, 0L);
+        final long misfiredBy = misfireByMs(time, armedAt);
         if (misfiredBy != ON_TIME) {
             Log.w(TAG, "Adhan alarm arrived " + misfiredBy + " ms off its instant - reported, not called.");
             postMisfiredNotice(context, id, prayerName, time, misfiredBy);
+            return;
+        }
+
+        // A rebuilt batch can leave an old alarm in flight; a clock correction can also
+        // make the same prayer arrive with a slightly different instant. Neither is a
+        // second adhan. Only the first call for this prayer and day is allowed to ring.
+        if (!AdhanOverlay.claimPrayerCall(context, prayerKey, time, type)) {
+            Log.w(TAG, "Duplicate adhan for " + prayerKey + " on " + time + " - ignored.");
             return;
         }
 
@@ -154,6 +176,8 @@ public class AdhanOverlayReceiver extends BroadcastReceiver {
         final boolean wantsSound = !"prayer-muted".equals(channelId)
             && (hasText(sound) || hasText(soundPath));
         final boolean channelCanRing = notificationsCanRing(context, channelId);
+        // A silent adhan (the reader switched it off) must not swallow volume keys.
+        if (wantsSound || channelCanRing) AdhanOverlay.noteAdhanStarted(id);
 
         // The ringing verdict must be known *before* the PendingIntent is made: a
         // FLAG_IMMUTABLE PendingIntent snapshots its extras at creation, so adding the
@@ -168,8 +192,7 @@ public class AdhanOverlayReceiver extends BroadcastReceiver {
         // and checks its real state before deciding to stay quiet.
         final boolean ringing = channelCanRing;
 
-        // Read the type from the alarm intent (defaults to "prayer")
-        final String type = intent.getStringExtra(EXTRA_TYPE);
+        // `type` was read with the other extras above (defaults to "prayer" downstream).
         Intent launch = buildLaunchIntent(
             context, prayerKey, prayerName, time, type, ringing, nativePlayback);
 
@@ -338,15 +361,19 @@ public class AdhanOverlayReceiver extends BroadcastReceiver {
     }
 
     /**
-     * How far the alarm's instant sits from the device's own clock, in milliseconds:
-     * positive when the alarm came late, negative when it came early, and
-     * {@link #ON_TIME} while the two still agree (or the payload carries no readable
-     * instant — an older build, which must keep working rather than go silent).
+     * How far the broadcast sits from the instant it was armed for, in milliseconds:
+     * positive when it came late, negative when it came early, and {@link #ON_TIME}
+     * while the two still agree.
+     *
+     * The armed instant is the device-clock one the platform was actually given. An
+     * older batch that carries no {@code armedAt} falls back to the true instant — the
+     * old behaviour, which stays correct on a phone whose clock matches the trusted one
+     * and must keep working rather than go silent.
      */
-    private static long misfireByMs(String time) {
-        long instant = parseInstant(time);
-        if (instant == 0L) return ON_TIME;
-        long by = System.currentTimeMillis() - instant;
+    private static long misfireByMs(String time, long armedAt) {
+        long target = armedAt > 0L ? armedAt : parseInstant(time);
+        if (target == 0L) return ON_TIME;
+        long by = System.currentTimeMillis() - target;
         return Math.abs(by) > MISFIRED_AFTER_MS ? by : ON_TIME;
     }
 

@@ -891,7 +891,7 @@ export function NotificationsSection({ settings, onSaveSettings }: Notifications
                           type="time"
                           value={settings.randomDhikrStartTime}
                           onChange={(e) => onSaveSettings({ randomDhikrStartTime: e.target.value })}
-                          className="mt-1 w-full rounded-xl border border-primary-200 bg-white px-3 py-2 text-sm text-primary-900 dark:border-primary-700 dark:bg-primary-900 dark:text-primary-100"
+                          className="mt-1 min-h-11 w-full rounded-xl border border-primary-200 bg-white px-3 py-2 text-sm text-primary-900 dark:border-primary-700 dark:bg-primary-900 dark:text-primary-100"
                         />
                       </label>
                       <label className="text-xs font-semibold text-gray-700 dark:text-gray-300">
@@ -900,7 +900,7 @@ export function NotificationsSection({ settings, onSaveSettings }: Notifications
                           type="time"
                           value={settings.randomDhikrEndTime}
                           onChange={(e) => onSaveSettings({ randomDhikrEndTime: e.target.value })}
-                          className="mt-1 w-full rounded-xl border border-primary-200 bg-white px-3 py-2 text-sm text-primary-900 dark:border-primary-700 dark:bg-primary-900 dark:text-primary-100"
+                          className="mt-1 min-h-11 w-full rounded-xl border border-primary-200 bg-white px-3 py-2 text-sm text-primary-900 dark:border-primary-700 dark:bg-primary-900 dark:text-primary-100"
                         />
                       </label>
                     </div>
@@ -949,7 +949,7 @@ export function NotificationsSection({ settings, onSaveSettings }: Notifications
                       type="time"
                       value={settings.hadithNotificationTime ?? '09:00'}
                       onChange={(e) => onSaveSettings({ hadithNotificationTime: e.target.value })}
-                      className="mt-1 w-full rounded-xl border border-primary-200 bg-white px-3 py-2 text-sm text-primary-900 dark:border-primary-700 dark:bg-primary-900 dark:text-primary-100"
+                      className="mt-1 min-h-11 w-full rounded-xl border border-primary-200 bg-white px-3 py-2 text-sm text-primary-900 dark:border-primary-700 dark:bg-primary-900 dark:text-primary-100"
                     />
                   </label>
                   <label className="text-xs font-semibold text-gray-700 dark:text-gray-300">
@@ -958,7 +958,7 @@ export function NotificationsSection({ settings, onSaveSettings }: Notifications
                       type="time"
                       value={settings.quranMessageTime ?? '10:00'}
                       onChange={(e) => onSaveSettings({ quranMessageTime: e.target.value })}
-                      className="mt-1 w-full rounded-xl border border-primary-200 bg-white px-3 py-2 text-sm text-primary-900 dark:border-primary-700 dark:bg-primary-900 dark:text-primary-100"
+                      className="mt-1 min-h-11 w-full rounded-xl border border-primary-200 bg-white px-3 py-2 text-sm text-primary-900 dark:border-primary-700 dark:bg-primary-900 dark:text-primary-100"
                     />
                   </label>
                   <label className="text-xs font-semibold text-gray-700 dark:text-gray-300">
@@ -967,7 +967,7 @@ export function NotificationsSection({ settings, onSaveSettings }: Notifications
                       type="time"
                       value={settings.sunnahNotificationTime ?? '14:00'}
                       onChange={(e) => onSaveSettings({ sunnahNotificationTime: e.target.value })}
-                      className="mt-1 w-full rounded-xl border border-primary-200 bg-white px-3 py-2 text-sm text-primary-900 dark:border-primary-700 dark:bg-primary-900 dark:text-primary-100"
+                      className="mt-1 min-h-11 w-full rounded-xl border border-primary-200 bg-white px-3 py-2 text-sm text-primary-900 dark:border-primary-700 dark:bg-primary-900 dark:text-primary-100"
                     />
                   </label>
                   <label className="text-xs font-semibold text-gray-700 dark:text-gray-300">
@@ -976,7 +976,7 @@ export function NotificationsSection({ settings, onSaveSettings }: Notifications
                       type="time"
                       value={settings.prophetNotificationTime ?? '16:00'}
                       onChange={(e) => onSaveSettings({ prophetNotificationTime: e.target.value })}
-                      className="mt-1 w-full rounded-xl border border-primary-200 bg-white px-3 py-2 text-sm text-primary-900 dark:border-primary-700 dark:bg-primary-900 dark:text-primary-100"
+                      className="mt-1 min-h-11 w-full rounded-xl border border-primary-200 bg-white px-3 py-2 text-sm text-primary-900 dark:border-primary-700 dark:bg-primary-900 dark:text-primary-100"
                     />
                   </label>
                 </div>
