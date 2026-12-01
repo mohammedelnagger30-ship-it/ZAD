@@ -8,6 +8,7 @@ import {
   SURAHS,
   JUZ_INFO,
   TOTAL_QURAN_PAGES,
+  toArabicNumber,
   type SurahMeta,
 } from '@/data/surahs';
 
@@ -21,19 +22,19 @@ export function describePortion(portion: string): string {
       const range = parts[2];
       if (range.includes('-')) {
         const [from, to] = range.split('-');
-        return `سورة ${surah.name} (آية ${from}-${to})`;
+        return `سورة ${surah.name} (آية ${toArabicNumber(Number(from))}-${toArabicNumber(Number(to))})`;
       }
-      return `سورة ${surah.name} (آية ${range})`;
+      return `سورة ${surah.name} (آية ${toArabicNumber(Number(range))})`;
     }
     return `سورة ${surah.name} كاملة`;
   }
   if (portion.startsWith('juz:')) {
     const juzId = parseInt(portion.split(':')[1]);
-    return `الجزء ${juzId}`;
+    return `الجزء ${toArabicNumber(juzId)}`;
   }
   if (portion.startsWith('page:')) {
     const pageId = parseInt(portion.split(':')[1]);
-    return `صفحة ${pageId}`;
+    return `صفحة ${toArabicNumber(pageId)}`;
   }
   return portion;
 }
@@ -155,7 +156,7 @@ export async function getTodayTasks(): Promise<DailyTask[]> {
 
 export async function getRecentTasks(days = 30): Promise<DailyTask[]> {
   if (!Number.isInteger(days) || days < 1 || days > 365) {
-    throw new RangeError('مدة سجل الورد يجب أن تكون بين يوم و365 يومًا.');
+    throw new RangeError('مدة سجل الورد يجب أن تكون بين يوم و٣٦٥ يومًا.');
   }
   const today = trustedNow();
   const endKey = formatDateKey(today);
@@ -209,6 +210,53 @@ export async function unsnoozeTask(taskId: number): Promise<void> {
     status: 'pending',
     snoozedUntil: undefined,
   });
+}
+
+export function taskNavigationParams(task: DailyTask): Record<string, unknown> | null {
+  if (task.portion.startsWith('surah:')) {
+    const [, idText, range] = task.portion.split(':');
+    const surahId = Number(idText);
+    if (!Number.isFinite(surahId)) return null;
+    const surah = getSurah(surahId);
+    if (!surah) return null;
+    let ayah = 1;
+    if (range) {
+      const [from] = range.split('-');
+      const parsed = Number(from);
+      if (Number.isFinite(parsed) && parsed >= 1) ayah = Math.min(surah.ayahCount, parsed);
+    }
+    return { openSurahId: surahId, openAyah: ayah };
+  }
+  if (task.portion.startsWith('juz:')) {
+    const juz = JUZ_INFO.find((item) => item.id === Number(task.portion.slice('juz:'.length)));
+    if (!juz) return null;
+    return { openPage: juz.startPage };
+  }
+  if (task.portion.startsWith('page:')) {
+    const page = Number(task.portion.slice('page:'.length));
+    if (!Number.isFinite(page)) return null;
+    return { openPage: page };
+  }
+  return null;
+}
+
+export function taskTargetLabel(task: DailyTask): string {
+  if (task.portion.startsWith('surah:')) {
+    const [, , range] = task.portion.split(':');
+    if (range) {
+      const [from] = range.split('-');
+      return `آية ${from}`;
+    }
+    return 'من البداية';
+  }
+  if (task.portion.startsWith('juz:')) {
+    const juz = JUZ_INFO.find((item) => item.id === Number(task.portion.slice('juz:'.length)));
+    return juz ? `صفحة ${juz.startPage}` : '';
+  }
+  if (task.portion.startsWith('page:')) {
+    return `صفحة ${task.portion.slice('page:'.length)}`;
+  }
+  return '';
 }
 
 export async function markMissedTasks(): Promise<void> {

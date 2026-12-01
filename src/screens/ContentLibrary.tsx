@@ -12,7 +12,8 @@ import {
   AlertTriangle,
   WifiOff,
 } from 'lucide-react';
-import { Card, Badge } from '@/components/ui';
+import { Card, Badge, PageHeader } from '@/components/ui';
+import { LtrValue } from '@/components/LtrValue';
 import {
   formatBytes,
   HADITH_BOOKS,
@@ -24,7 +25,7 @@ import {
 } from '@/data/contentCatalog';
 import { downloadTafsirEdition, deleteTafsirEdition } from '@/utils/tafsirService';
 import { downloadHadithCollection, deleteHadithCollection } from '@/utils/hadithService';
-import { downloadWordMeanings, deleteWordMeanings } from '@/utils/wordMeaningsService';
+import { downloadWordMeanings, deleteWordMeanings } from '@/utils/quran/wordMeaningsService';
 import { removeAll } from '@/utils/contentStore';
 import { toArabicNumber, TOTAL_QURAN_AYAHS } from '@/data/surahs';
 import { useHadithBookStatus, useInstalledContent, useTafsirEditionStatus } from '@/hooks/useContent';
@@ -213,27 +214,20 @@ export function ContentLibrary({
     installed.wordMeanings ||
     Object.values(installed.tafsir).some((s) => s.size > 0) ||
     Object.values(installed.audio).some((surahs) => surahs.size > 0);
+  const ActiveSectionIcon =
+    activeSection === 'audio'
+      ? Music2
+      : activeSection === 'tafsir'
+        ? BookOpen
+        : activeSection === 'meanings'
+          ? BookMarked
+          : BookText;
 
   return (
     <div className="space-y-5 pb-4">
-      <div className="flex items-center justify-between">
-        {showTitle ? (
-          <h1 className="text-2xl font-bold text-primary-800 dark:text-primary-100 md:text-3xl">
-            {sectionTitles[activeSection]}
-          </h1>
-        ) : (
-          <span />
-        )}
-        {activeSection === 'audio' ? (
-          <Music2 size={28} className="text-primary-600 dark:text-gold-400" />
-        ) : activeSection === 'tafsir' ? (
-          <BookOpen size={28} className="text-primary-600 dark:text-gold-400" />
-        ) : activeSection === 'meanings' ? (
-          <BookMarked size={28} className="text-primary-600 dark:text-gold-400" />
-        ) : (
-          <BookText size={28} className="text-primary-600 dark:text-gold-400" />
-        )}
-      </div>
+      {showTitle && (
+        <PageHeader title={sectionTitles[activeSection]} icon={<ActiveSectionIcon size={20} />} />
+      )}
 
       <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-primary-50 p-1.5 dark:bg-primary-900/50 sm:grid-cols-4" role="tablist" aria-label="أقسام مكتبة المحتوى">
         {([
@@ -248,7 +242,7 @@ export function ContentLibrary({
             role="tab"
             aria-selected={activeSection === id}
             onClick={() => setActiveSection(id)}
-            className={`flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-xs font-semibold transition-colors sm:flex-row sm:gap-2 sm:px-3 sm:py-2 sm:text-sm ${activeSection === id ? 'bg-white text-primary-800 shadow-sm dark:bg-primary-800 dark:text-primary-100' : 'text-gray-600 dark:text-gray-300'}`}
+            className={`app-tab flex min-h-12 flex-col gap-0.5 rounded-xl px-1 py-1.5 text-xs font-semibold transition-colors sm:flex-row sm:gap-2 sm:px-3 sm:py-2 sm:text-sm ${activeSection === id ? 'bg-white shadow-sm dark:bg-primary-800' : ''}`}
           >
             <Icon size={16} /> {title}
           </button>
@@ -271,18 +265,24 @@ export function ContentLibrary({
               <button
                 onClick={async () => {
                   const confirmed = await confirm({
-                    title: 'حذف كل المحتوى المحمّل',
-                    description:
-                      'ستُحذف كل التفاسير والأحاديث ومعاني الكلمات والتلاوات المحمّلة من هذا الجهاز، ولا يُمسّ ما هو مضمَّن في البرنامج. يُعاد تحميلها متى شئت.',
-                    confirmLabel: 'حذف الكل',
+                    title: 'حذف المحتوى الذي نزّلته',
+                    description: (
+                      <>
+                        سيُحذف ما نزّلته على هذا الجهاز من التفاسير والأحاديث ومعاني الكلمات
+                        والتلاوات، ولا يُمسّ المحتوى المدمج في التطبيق. الحجم الحالي{' '}
+                        <LtrValue>{formatBytes(installed.storage.used)}</LtrValue>.{' '}
+                        لن تعمل التلاوات دون إنترنت حتى تنزّلها مجدداً.
+                      </>
+                    ),
+                    confirmLabel: 'حذف المحتوى المحمّل',
                     destructive: true,
                   });
                   if (confirmed) void removeAll();
                 }}
-                className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 bg-error-50 dark:bg-error-900/20 text-error-600 dark:text-error-300 rounded-lg text-xs font-medium hover:bg-error-100 dark:hover:bg-error-900/40 transition-smooth"
+                className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] transition-smooth hover:border-[var(--danger)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
               >
-                <Trash2 size={14} />
-                حذف كل المحتوى المحمّل
+                <Trash2 size={14} aria-hidden="true" />
+                حذف المحتوى الذي نزّلته
               </button>
             )}
           </div>
@@ -340,7 +340,7 @@ export function ContentLibrary({
                   </p>
                   <div className="flex items-center gap-3 mt-2 text-xs flex-wrap">
                     <span className="text-gray-400 dark:text-gray-500">
-                      {formatBytes(edition.totalBytes)}
+                      <LtrValue>{formatBytes(edition.totalBytes)}</LtrValue>
                     </span>
                     <span className="text-gray-400 dark:text-gray-500">
                       {toArabicNumber(edition.ayahs)} آية
@@ -386,7 +386,7 @@ export function ContentLibrary({
                         />
                       </div>
                       <p className="text-xs text-primary-600 dark:text-gold-400 mt-1">
-                        {running.label} ({running.percent}%)
+                        {running.label} ({toArabicNumber(running.percent)}٪)
                       </p>
                     </div>
                   )}
@@ -447,7 +447,7 @@ export function ContentLibrary({
                     {confirmHeavy === edition.id && (
                       <span className="inline-flex items-center gap-1.5 text-xs text-warning-700 dark:text-warning-300">
                         <AlertTriangle size={14} />
-                        {formatBytes(edition.totalBytes)} — تأكد من باقتك
+                        <LtrValue>{formatBytes(edition.totalBytes)}</LtrValue> — تأكد من باقتك
                         <button
                           onClick={() => setConfirmHeavy(null)}
                           className="underline hover:no-underline"
@@ -511,10 +511,11 @@ export function ContentLibrary({
                     {book.id === HADITH_OF_DAY_BOOK && (
                       <Badge variant="gold">الافتراضي</Badge>
                     )}
-                    {book.bundled && (
-                      <Badge variant="neutral">مدمج مع التطبيق</Badge>
+                    {book.bundled ? (
+                      <Badge variant="neutral">مدمج</Badge>
+                    ) : (
+                      isInstalled && <Badge variant="success">محفوظ</Badge>
                     )}
-                    {isInstalled && <Badge variant="success">محفوظ</Badge>}
                   </div>
                   <p className="text-xs text-gray-500 dark:text-gray-400">{book.authorAr}</p>
                   <div className="flex items-center gap-3 mt-1.5 text-xs flex-wrap">
@@ -522,7 +523,7 @@ export function ContentLibrary({
                       {toArabicNumber(book.count)} حديث
                     </span>
                     <span className="text-gray-400 dark:text-gray-500">
-                      {formatBytes(book.downloadBytes)}
+                      <LtrValue>{formatBytes(book.downloadBytes)}</LtrValue>
                     </span>
                   </div>
 
@@ -535,7 +536,7 @@ export function ContentLibrary({
                         />
                       </div>
                       <p className="text-xs text-primary-600 dark:text-gold-400 mt-1">
-                        {running.label} ({running.percent}%)
+                        {running.label} ({toArabicNumber(running.percent)}٪)
                       </p>
                     </div>
                   )}
@@ -637,10 +638,10 @@ export function ContentLibrary({
 
                   <div className="flex items-center gap-3 mt-2 text-xs flex-wrap">
                     <span className="text-gray-400 dark:text-gray-500">
-                      {formatBytes(WORD_MEANINGS.downloadBytes)} تحميل
+                      <LtrValue>{formatBytes(WORD_MEANINGS.downloadBytes)}</LtrValue> تحميل
                     </span>
                     <span className="text-gray-400 dark:text-gray-500">
-                      {formatBytes(WORD_MEANINGS.storedBytes)} على الجهاز
+                      <LtrValue>{formatBytes(WORD_MEANINGS.storedBytes)}</LtrValue> على الجهاز
                     </span>
                     <span className="text-gray-400 dark:text-gray-500">
                       {toArabicNumber(WORD_MEANINGS.ayahs)} آية مفسَّرة
@@ -674,7 +675,7 @@ export function ContentLibrary({
                         />
                       </div>
                       <p className="text-xs text-primary-600 dark:text-gold-400 mt-1">
-                        {running.label} ({running.percent}%)
+                        {running.label} ({toArabicNumber(running.percent)}٪)
                       </p>
                     </div>
                   )}
@@ -729,16 +730,19 @@ export function ContentLibrary({
       </section>}
 
       <Card className="bg-gray-50 dark:bg-gray-800/20">
-        <div className="flex items-start gap-2">
-          <WifiOff size={18} className="text-gray-400 dark:text-gray-500 shrink-0 mt-0.5" />
-          <p className="text-xs md:text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
+        <details className="group">
+          <summary className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg text-sm font-semibold text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]">
+            <WifiOff size={18} className="shrink-0 text-gray-400 dark:text-gray-500" aria-hidden="true" />
+            مصادر المحتوى والرخص
+          </summary>
+          <p className="pt-2 text-[13px] leading-relaxed text-[var(--text-secondary)]">
             نصوص المصحف ({toArabicNumber(TOTAL_QURAN_AYAHS)} آية) مدمجة داخل البرنامج ولا تحتاج تحميلاً. أما التفاسير
-            والأحاديث ومعاني الكلمات والتلاوات الصوتية فتعتمد على مصادرها وتُنزل عند الطلب — راجع ملف
-            <span className="font-medium"> SOURCES.md </span>
-            لبيان المصادر والرخص. أسماء الأبواب في كتب الحديث تظهر بلغة المصدر (إنجليزية)
-            كما وردت في الأصل.
+            والأحاديث ومعاني الكلمات والتلاوات الصوتية فتعتمد على مصادرها وتُنزل عند الطلب — راجع ملف{' '}
+            <LtrValue className="font-medium">SOURCES.md</LtrValue>{' '}
+            لبيان المصادر والرخص. أسماء أبواب الحديث تظهر بالعربية، وتبقى أسماء المصدر
+            الإنجليزية قابلة للبحث.
           </p>
-        </div>
+        </details>
       </Card>
       {dialog}
     </div>

@@ -1,19 +1,22 @@
 import { useEffect, useState, useCallback } from 'react';
 import { getSettings, updateSettings, type Settings } from '@/db/database';
-import { COLOR_PALETTES, type ColorPalette } from '@/utils/colorThemes';
+import { recordMoreUsage } from '@/utils/moreUsage';
 
 /**
- * Pre-paint mirror of the theme settings in localStorage.
+ * Pre-paint mirror of the theme *mode* in localStorage.
  *
- * The real values live in IndexedDB, which only async code can read — so on a
+ * The real value lives in IndexedDB, which only async code can read — so on a
  * cold start the page used to paint light and flip dark a beat later, every
  * single time. index.html runs a tiny blocking script before first paint that
- * reads these two keys and sets `html.dark` / `data-palette` right away; every
- * path that applies the theme also rewrites the mirror here. Keep the key
- * strings in step with that script (it cannot import this module).
+ * reads this key and sets `html.dark` right away; every path that applies the
+ * theme also rewrites the mirror here. Keep the key string in step with that
+ * script (it cannot import this module).
+ *
+ * A saved `colorPalette` is deliberately ignored: the app identity now has one
+ * fixed palette. The old local/synced field is left untouched so an old backup
+ * still restores, but nothing reads or writes it.
  */
 const THEME_MIRROR_KEY = 'zad:theme';
-const PALETTE_MIRROR_KEY = 'zad:palette';
 
 export function useSettings() {
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -51,6 +54,15 @@ export function useSettings() {
     load();
   }, [load]);
 
+  // Reader-only presentation flags live on <html> so every screen sees them
+  // without threading settings through each one. Nothing is reported anywhere.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (settings?.hideStreaks === true) root.dataset.hideStreaks = 'true';
+    else delete root.dataset.hideStreaks;
+    root.dataset.hadithSize = settings?.hadithFontSize ?? 'medium';
+  }, [settings?.hideStreaks, settings?.hadithFontSize]);
+
   const save = useCallback(async (patch: Partial<Settings>) => {
     // updateSettings returns the row it wrote, so a save is one read + one
     // write instead of write-then-read-again.
@@ -61,28 +73,26 @@ export function useSettings() {
   return { settings, loading, error, save, reload: load };
 }
 
+/** Browser chrome: the app identity's deepest ink by day, its dark counterpart by night. */
+const THEME_COLOR_LIGHT = '#083D2D';
+const THEME_COLOR_DARK = '#0A2C21';
+
+function applyThemeColor(isDark: boolean) {
+  document.querySelector('meta[name="theme-color"]')?.setAttribute(
+    'content',
+    isDark ? THEME_COLOR_DARK : THEME_COLOR_LIGHT,
+  );
+}
+
 export function useTheme() {
-  const [theme, setTheme] = useState<'light' | 'dark'>('dark');
-  const [themeMode, setThemeMode] = useState<'light' | 'dark' | 'system'>('dark');
-  const [colorPalette, setColorPalette] = useState<ColorPalette>('ocean');
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [themeMode, setThemeMode] = useState<'light' | 'dark' | 'system'>('light');
 
   useEffect(() => {
     const loadTheme = async () => {
       try {
         const s = await getSettings();
         setThemeMode(s.theme);
-        const palette = COLOR_PALETTES.find((item) => item.id === s.colorPalette)?.id ?? 'ocean';
-        setColorPalette(palette);
-        document.documentElement.dataset.palette = palette;
-        try {
-          localStorage.setItem(PALETTE_MIRROR_KEY, palette);
-        } catch {
-          // Storage unavailable: the next cold start keeps the default palette's colors.
-        }
-        document.querySelector('meta[name="theme-color"]')?.setAttribute(
-          'content',
-          COLOR_PALETTES.find((item) => item.id === palette)?.color ?? '#1f734e',
-        );
         applyTheme(s.theme);
       } catch {
         // useSettings reports startup database failures with a retry action.
@@ -109,6 +119,8 @@ export function useTheme() {
       isDark = mode === 'dark';
     }
     setTheme(isDark ? 'dark' : 'light');
+    applyThemeColor(isDark);
+    document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
     if (isDark) {
       document.documentElement.classList.add('dark');
     } else {
@@ -130,20 +142,7 @@ export function useTheme() {
     await updateSettings({ theme: mode });
   };
 
-  const changeColorPalette = async (palette: ColorPalette) => {
-    await updateSettings({ colorPalette: palette });
-    setColorPalette(palette);
-    document.documentElement.dataset.palette = palette;
-    try {
-      localStorage.setItem(PALETTE_MIRROR_KEY, palette);
-    } catch {
-      // Storage unavailable: only the pre-paint mirror is lost.
-    }
-    const themeColor = COLOR_PALETTES.find((item) => item.id === palette)?.color;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeColor ?? '#1f734e');
-  };
-
-  return { theme, themeMode, changeTheme, colorPalette, changeColorPalette };
+  return { theme, themeMode, changeTheme };
 }
 
 // Simple navigation hook (no router library)
@@ -154,6 +153,10 @@ const SCREEN_NAMES = [
   'prayer',
   'salah',
   'hadith',
+  'sunnah',
+  'nawafil',
+  'prophet',
+  'huwaini',
   'library',
   'progress',
   'settings',
@@ -240,18 +243,37 @@ export function useNavigation() {
     }
   }, [history, params, paramsByScreen, screen]);
 
+  const TAB_ROOTS: ScreenName[] = ['home', 'quran', 'prayer', 'hadith', 'more'];
+
   const navigate = (target: ScreenName, p: NavParams = {}) => {
+    // Local, best-effort tap counts for the More page's shortcut row. Recording
+    // here (not in MoreScreen) means a section opened from anywhere counts.
+    recordMoreUsage({ screen: target, params: p });
     setParamsByScreen((current) => ({ ...current, [target]: p }));
     window.scrollTo(0, 0);
     if (target === screen) {
       setResetNonce((n) => n + 1);
       return;
     }
-    setHistory((current) => (current[current.length - 1] === target ? current : [...current, target]));
+    setHistory((current) => {
+      const currentRoot = current[current.length - 1];
+      // Switching between top-level tabs replaces the root rather than stacking,
+      // so the back button leaves the app instead of walking through every tab.
+      if (TAB_ROOTS.includes(target) && TAB_ROOTS.includes(currentRoot)) {
+        return [target];
+      }
+      return current[current.length - 1] === target ? current : [...current, target];
+    });
   };
 
   const goBack = () => {
+    if (history.length <= 1) {
+      if (screen === 'home') return false;
+      setHistory(['home']);
+      return true;
+    }
     setHistory((current) => (current.length <= 1 ? current : current.slice(0, -1)));
+    return true;
   };
 
   return { screen, params, navigate, resetNonce, goBack, history };

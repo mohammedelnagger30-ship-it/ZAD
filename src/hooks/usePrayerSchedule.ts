@@ -5,7 +5,7 @@ import {
   getNextPrayer,
   getPrayerTimeZone,
   type PrayerTimeAdjustments,
-} from '@/utils/prayerTimes';
+} from '@/utils/prayer/prayerTimes';
 import { trustedNow } from '@/utils/clock';
 import { countdownTickDelayMs } from '@/utils/countdown';
 
@@ -28,6 +28,8 @@ export interface PrayerScheduleInput {
   cityName?: string;
   prayerTimeAdjustments?: PrayerTimeAdjustments;
   now: Date;
+  /** Bumped by an explicit «إعادة المحاولة» so a transient calculation failure is retried. */
+  retryKey?: number;
 }
 
 export function usePrayerSchedule({
@@ -39,6 +41,7 @@ export function usePrayerSchedule({
   cityName,
   prayerTimeAdjustments,
   now,
+  retryKey = 0,
 }: PrayerScheduleInput) {
   const prayerTimeZone = getPrayerTimeZone(timeZone, cityName);
   const hasLocation = latitude != null && longitude != null;
@@ -49,24 +52,43 @@ export function usePrayerSchedule({
     return `${day.year}-${day.month}-${day.day}`;
   }, [hasLocation, now, prayerTimeZone]);
 
+  // Corrupt saved coordinates used to arrive here as NaN and be silently swapped
+  // for Cairo's. The fallback still keeps the app safe, but the reader is told:
+  // a wrong-looking time must never look like a confident answer.
+  const coordinateError =
+    hasLocation && !(Number.isFinite(latitude!) && Number.isFinite(longitude!))
+      ? 'بيانات الموقع غير صالحة. اختر مدينتك من الإعدادات.'
+      : null;
+
   // The day's times: expensive (adhan's full calculation) and immutable while the
   // day lasts, so it stays pinned to the calendar day exactly as the header above
   // promises. `now` is named here only through cityDayKey — the instant inside the
   // day cannot change the day's times.
-  const dayResult = useMemo(
-    () =>
-      hasLocation && cityDayKey
-        ? calculatePrayerTimes(
-            latitude!, longitude!, now, calcMethod, asrMadhab, prayerTimeZone,
-            prayerTimeAdjustments,
-          )
-        : null,
+  const calculation = useMemo(() => {
+    if (!hasLocation || !cityDayKey) return { result: null, error: null };
+    if (coordinateError) return { result: null, error: coordinateError };
+    try {
+      const result = calculatePrayerTimes(
+        latitude!, longitude!, now, calcMethod, asrMadhab, prayerTimeZone,
+        prayerTimeAdjustments,
+      );
+      if (result.prayers.filter((prayer) => prayer.name !== 'sunrise').length === 0) {
+        return { result, error: 'لم يتمكن محرك الحساب من إخراج مواقيت هذا اليوم.' };
+      }
+      return { result, error: null };
+    } catch (cause) {
+      const detail = cause instanceof Error && cause.message ? cause.message : null;
+      return {
+        result: null,
+        error: detail ? `تعذّر حساب المواقيت: ${detail}` : 'تعذّر حساب مواقيت الصلاة.',
+      };
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [
-      hasLocation, cityDayKey, latitude, longitude, calcMethod, asrMadhab,
-      prayerTimeZone, prayerTimeAdjustments,
-    ],
-  );
+  }, [
+    hasLocation, cityDayKey, latitude, longitude, calcMethod, asrMadhab,
+    prayerTimeZone, prayerTimeAdjustments, coordinateError, retryKey,
+  ]);
+  const dayResult = calculation.result;
 
   // `passed` is the one field `calculatePrayerTimes` fills in from the clock rather
   // than from the date, so reading it back out of the day-pinned memo froze it at the
@@ -103,29 +125,45 @@ export function usePrayerSchedule({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dayResult, passedSignature]);
 
-  const nextPrayer = useMemo(
-    () =>
-      hasLocation
-        ? getNextPrayer(
-            latitude!, longitude!, calcMethod, asrMadhab, prayerTimeZone,
-            prayerTimeAdjustments,
-          )
-        : null,
+  const upcoming = useMemo(() => {
+    if (!hasLocation || coordinateError) return { prayer: null, error: null };
+    try {
+      return {
+        prayer: getNextPrayer(
+          latitude!, longitude!, calcMethod, asrMadhab, prayerTimeZone,
+          prayerTimeAdjustments,
+        ),
+        error: null,
+      };
+    } catch (cause) {
+      const detail = cause instanceof Error && cause.message ? cause.message : null;
+      return {
+        prayer: null,
+        error: detail ? `تعذّر تحديد الصلاة القادمة: ${detail}` : 'تعذّر تحديد الصلاة القادمة.',
+      };
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [
-      hasLocation,
-      cityDayKey,
-      passedSignature,
-      latitude,
-      longitude,
-      calcMethod,
-      asrMadhab,
-      prayerTimeZone,
-      prayerTimeAdjustments,
-    ],
-  );
+  }, [
+    hasLocation,
+    coordinateError,
+    cityDayKey,
+    passedSignature,
+    latitude,
+    longitude,
+    calcMethod,
+    asrMadhab,
+    prayerTimeZone,
+    prayerTimeAdjustments,
+    retryKey,
+  ]);
 
-  return { prayerTimeZone, hasLocation, prayerResult, nextPrayer };
+  return {
+    prayerTimeZone,
+    hasLocation,
+    prayerResult,
+    nextPrayer: upcoming.prayer,
+    prayerError: calculation.error ?? upcoming.error,
+  };
 }
 
 /**

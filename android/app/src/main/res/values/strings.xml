@@ -12,4 +12,10 @@
     <!-- Shown when the snapshot describes another day — yesterday's tasks read
          as today's would be a lie in a widget nobody opens to check. -->
     <string name="wird_widget_stale_tasks">افتح قُرّة لتجديد واجب اليوم</string>
+
+    <!-- The instant adhan cover: shown natively from the first frame, while the
+         WebView boots the real adhan page. -->
+    <string name="adhan_cover_title">حَانَ الآنْ مَوْعِدُ الأَذَانْ</string>
+    <string name="adhan_cover_prayer">صلاة %1$s</string>
+    <string name="adhan_cover_opening">جارٍ فتح صفحة الأذان…</string>
 </resources>

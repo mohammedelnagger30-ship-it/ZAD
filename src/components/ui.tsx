@@ -5,6 +5,7 @@ interface CardProps {
   className?: string;
   onClick?: () => void;
   noPadding?: boolean;
+  style?: CSSProperties;
 }
 
 /**
@@ -12,7 +13,10 @@ interface CardProps {
  * every card in the app is invisible to the keyboard and to screen readers — a
  * `cursor-pointer` div has neither focus nor an accessible role.
  */
-export function Card({ children, className = '', onClick, noPadding }: CardProps) {
+export function Card({ children, className = '', onClick, noPadding, style }: CardProps) {
+  const hasGradientBackground = className
+    .split(/\s+/)
+    .some((name) => name.startsWith('bg-linear-') || name.startsWith('bg-gradient-to-'));
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!onClick) return;
     // Enter and Space are the two keys a native <button> would respond to. Space must
@@ -29,8 +33,11 @@ export function Card({ children, className = '', onClick, noPadding }: CardProps
       onKeyDown={onClick ? handleKeyDown : undefined}
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
+      style={style}
       className={`
+        card-enter
         bg-panel dark:bg-raised
+        ${hasGradientBackground ? '' : 'app-card-surface'}
         rounded-2xl shadow-sm
         border border-primary-100/80 dark:border-primary-800/60
         transition-smooth
@@ -46,23 +53,89 @@ export function Card({ children, className = '', onClick, noPadding }: CardProps
   );
 }
 
+/**
+ * Loading shape that holds the reader's place. The bars are announced once as
+ * a status, and the reduced-motion rules stop the pulse without hiding the
+ * fact that something is still arriving.
+ */
+export function Skeleton({ lines = 3, className = '' }: { lines?: number; className?: string }) {
+  return (
+    <div role="status" aria-label="جارٍ التحميل" className={`space-y-2 ${className}`}>
+      {Array.from({ length: lines }, (_, index) => (
+        <div
+          key={index}
+          aria-hidden="true"
+          className="h-3 animate-pulse rounded-lg bg-[var(--surface-soft)]"
+          style={{ width: index === lines - 1 ? '62%' : '100%' }}
+        />
+      ))}
+    </div>
+  );
+}
+
 interface SectionHeaderProps {
   title: string;
   icon?: ReactNode;
   action?: ReactNode;
 }
 
+interface PageHeaderProps {
+  title: string;
+  description?: string;
+  icon?: ReactNode;
+  actions?: ReactNode;
+  eyebrow?: string;
+}
+
+export function PageHeader({ title, description, icon, actions, eyebrow }: PageHeaderProps) {
+  return (
+    <header className="flex flex-wrap items-center justify-between gap-3 border-b border-primary-100 pb-3.5 dark:border-primary-800/80">
+      <div className="flex min-w-0 items-center gap-3">
+        {icon && <IconWell>{icon}</IconWell>}
+        <div className="min-w-0">
+          {eyebrow && (
+            <p className="mb-0.5 text-xs font-semibold tracking-wide text-primary-600 dark:text-gold-300">
+              {eyebrow}
+            </p>
+          )}
+          <h1 className="text-xl font-bold text-primary-900 dark:text-primary-50 sm:text-2xl">{title}</h1>
+          {description && (
+            <p className="mt-1 max-w-2xl text-sm leading-relaxed text-primary-700/75 dark:text-primary-300/80">
+              {description}
+            </p>
+          )}
+        </div>
+      </div>
+      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+    </header>
+  );
+}
+
+export function IconWell({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-700 dark:bg-primary-900/60 dark:text-gold-300 ${className}`}
+    >
+      {children}
+    </span>
+  );
+}
+
 export function SectionHeader({ title, icon, action }: SectionHeaderProps) {
   return (
-    <div className="flex items-center justify-between mb-3">
-      <div className="flex items-center gap-2">
-        {icon && <span className="text-primary-600 dark:text-gold-400">{icon}</span>}
+    /* At very narrow CSS widths (200% zoom on a small phone) the title and its
+       actions cannot share one line; wrapping keeps both reachable instead of
+       pushing the RTL actions off the left edge. */
+    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-3">
+      <div className="flex min-w-0 items-center gap-2">
+        {icon && <span className="app-accent-icon">{icon}</span>}
         <h2 className="text-lg md:text-xl font-bold text-primary-800 dark:text-primary-100">{title}</h2>
       </div>
       {/* The action arrives as a bare text link; grow the BUTTON itself to a
           finger-sized target. The negative margin keeps the header exactly where
           it was — the extra area lands in the gaps that already surround it. */}
-      {action && <div className="flex items-center [&>button]:-my-2 [&>button]:py-2.5">{action}</div>}
+      {action && <div className="flex shrink-0 items-center [&>button]:-my-2 [&>button]:py-2.5">{action}</div>}
     </div>
   );
 }
@@ -90,7 +163,7 @@ export function Button({
   style,
 }: ButtonProps) {
   const variants: Record<string, string> = {
-    primary: 'bg-primary-600 hover:bg-primary-700 text-white shadow-sm',
+    primary: 'app-button-primary bg-primary-600 hover:bg-primary-700 text-white shadow-sm',
     secondary: 'bg-primary-100 hover:bg-primary-200 dark:bg-primary-800 dark:hover:bg-primary-700 text-primary-700 dark:text-primary-100',
     // These four sit on bright fills — gold-500, success-500, warning-500,
     // error-500 — and white on them measures 2.38, 2.28, 2.15 and 3.76:1, all
@@ -168,15 +241,21 @@ export function ToggleRow({ label, description, icon, value, onChange, disabled 
         aria-label={label}
         disabled={disabled}
         onClick={() => onChange(!value)}
-        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-50 ${
-          value ? 'bg-primary-600' : 'bg-gray-300 dark:bg-gray-700'
-        }`}
+        className="relative inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
       >
+        {/* The visual track stays 24px; the button around it is the 44px target. */}
         <span
-          className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
-            value ? '-translate-x-5' : 'translate-x-0'
+          aria-hidden="true"
+          className={`pointer-events-none inline-flex h-6 w-11 items-center rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+            value ? 'bg-primary-600' : 'bg-gray-300 dark:bg-gray-700'
           }`}
-        />
+        >
+          <span
+            className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
+              value ? '-translate-x-5' : 'translate-x-0'
+            }`}
+          />
+        </span>
       </button>
     </div>
   );
@@ -184,12 +263,12 @@ export function ToggleRow({ label, description, icon, value, onChange, disabled 
 
 export function Badge({ children, variant = 'primary' }: BadgeProps) {
   const variants: Record<string, string> = {
-    primary: 'bg-primary-100 text-primary-700 dark:bg-primary-800/60 dark:text-primary-200',
-    gold: 'bg-gold-100 text-gold-700 dark:bg-gold-900/50 dark:text-gold-300',
-    success: 'bg-success-100 text-success-700 dark:bg-success-900/50 dark:text-success-300',
-    warning: 'bg-warning-100 text-warning-700 dark:bg-warning-900/50 dark:text-warning-300',
-    error: 'bg-error-100 text-error-700 dark:bg-error-900/50 dark:text-error-300',
-    neutral: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
+    primary: 'bg-[var(--primary-soft)] text-[var(--primary-dark)]',
+    gold: 'bg-[var(--gold-soft)] text-[var(--gold-text)]',
+    success: 'bg-[var(--primary-soft)] text-[var(--primary-dark)]',
+    warning: 'bg-[var(--gold-soft)] text-[var(--gold-text)]',
+    error: 'bg-[var(--surface-soft)] text-[var(--danger)]',
+    neutral: 'bg-[var(--surface-soft)] text-[var(--text-secondary)]',
   };
   return (
     <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium ${variants[variant]}`}>

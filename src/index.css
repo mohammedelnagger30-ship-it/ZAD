@@ -1,9 +1,10 @@
 /*
  * Google Fonts used to be pulled in with a CSS `@import` here. A stylesheet `@import`
  * is render-blocking, so on a slow or unreachable network the very first paint waited
- * on fonts.googleapis.com — which contradicts this app's "works fully offline" promise.
- * The font request now lives in index.html behind a media="print" swap, so text paints
- * immediately in the system Arabic fallback and upgrades when the webfonts arrive.
+ * on fonts.googleapis.com — which contradicted this app's "works fully offline" promise.
+ * The faces are now self-hosted under /fonts/webfonts (OFL notices alongside), linked
+ * from index.html behind a media="print" swap. No external font host is contacted, so
+ * the first offline start renders with the same Amiri/Cairo/Tajawal faces as online.
  */
 @import "tailwindcss";
 
@@ -11,36 +12,45 @@
  * Tailwind v4 ships a CSS-first config: the old tailwind.config.js became the
  * @theme block below, and class-based dark mode needs an explicit variant.
  */
-@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant dark (&:where(.dark, [data-theme='dark'], .dark *, [data-theme='dark'] *));
 
 /*
  * v3's preflight painted every uncolored border gray-200; v4 switched the
  * default to currentColor. The ~150 call sites that rely on the old look are
  * restored by this base rule — utilities still beat base, so every explicit
- * border-* color keeps winning. The value is the warm gray-200 the theme now
- * defines, so an uncolored rule reads as paper's own edge, not as a cold line.
+ * border-* color keeps winning. The value is the pale gold the theme now
+ * defines, so an uncolored rule reads as the active palette's own edge.
  */
 @layer base {
   *,
   ::after,
   ::before,
   ::backdrop {
-    border-color: #ece4d6;
+    border-color: var(--border);
   }
 }
 
 /*
  * `inline` matters: the primary/surface tokens wrap CSS variables that the
- * palette switcher and html.dark redefine at runtime — inlining puts the
- * var() reference into each utility so the cascade resolves it per element.
- * Opacity modifiers (e.g. bg-primary-600/10) work through color-mix in v4,
- * so the v3 <alpha-value> placeholder is gone.
+ * palette switcher and the canonical dark block redefine at runtime — inlining
+ * puts the var() reference into each utility so the cascade resolves it per
+ * element. Opacity modifiers (e.g. bg-primary-600/10) work through color-mix
+ * in v4, so the v3 <alpha-value> placeholder is gone.
  */
 @theme inline {
   --font-quran: 'Amiri', 'Amiri Quran', serif;
   --font-ui: 'Cairo', 'Tajawal', sans-serif;
   --font-display: 'Cairo', sans-serif;
 
+  /* Responsive rungs. 360px is the unprefixed mobile base; the named steps are
+     480 / 768 / 1024 / 1280. `sm` is deliberately 480 rather than Tailwind's
+     640, so the existing `sm:` utilities land on the first real tablet rung. */
+  --breakpoint-sm: 30rem;
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 64rem;
+  --breakpoint-xl: 80rem;
+
+  /* Every Tailwind colour name resolves to one of the two identity ramps. */
   --color-primary-50: rgb(var(--primary-50));
   --color-primary-100: rgb(var(--primary-100));
   --color-primary-200: rgb(var(--primary-200));
@@ -53,25 +63,6 @@
   --color-primary-900: rgb(var(--primary-900));
   --color-primary-950: rgb(var(--primary-950));
 
-  /*
-   * The app's neutrals are warm — a paper-and-ink register rather than the stock
-   * cool gray. Tinting the gray scale from the active primary ramp carries each
-   * palette through existing bg-/text-/border-gray-* call sites without per-screen
-   * overrides. The muted-text tone stays close to its original contrast-safe value.
-   */
-  --color-white: #fffdf9;
-  --color-gray-50: color-mix(in srgb, #fbf8f3 50%, rgb(var(--primary-50)) 50%);
-  --color-gray-100: color-mix(in srgb, #f5f0e8 52%, rgb(var(--primary-100)) 48%);
-  --color-gray-200: color-mix(in srgb, #ece4d6 60%, rgb(var(--primary-200)) 40%);
-  --color-gray-300: color-mix(in srgb, #dbd0bd 70%, rgb(var(--primary-300)) 30%);
-  --color-gray-400: color-mix(in srgb, #a99c85 80%, rgb(var(--primary-400)) 20%);
-  --color-gray-500: color-mix(in srgb, #786c58 90%, rgb(var(--primary-600)) 10%);
-  --color-gray-600: color-mix(in srgb, #5f5443 88%, rgb(var(--primary-700)) 12%);
-  --color-gray-700: color-mix(in srgb, #4a4133 86%, rgb(var(--primary-800)) 14%);
-  --color-gray-800: color-mix(in srgb, #2f2921 82%, rgb(var(--primary-900)) 18%);
-  --color-gray-900: color-mix(in srgb, #201b14 78%, rgb(var(--primary-900)) 22%);
-  --color-gray-950: color-mix(in srgb, #14100b 74%, rgb(var(--primary-950)) 26%);
-
   --color-gold-50: rgb(var(--accent-50));
   --color-gold-100: rgb(var(--accent-100));
   --color-gold-200: rgb(var(--accent-200));
@@ -82,8 +73,7 @@
   --color-gold-700: rgb(var(--accent-700));
   --color-gold-800: rgb(var(--accent-800));
   --color-gold-900: rgb(var(--accent-900));
-  --color-gold-950: rgb(var(--accent-900));
-
+  --color-gold-950: rgb(var(--accent-950));
   --color-accent-50: rgb(var(--accent-50));
   --color-accent-100: rgb(var(--accent-100));
   --color-accent-200: rgb(var(--accent-200));
@@ -94,56 +84,281 @@
   --color-accent-700: rgb(var(--accent-700));
   --color-accent-800: rgb(var(--accent-800));
   --color-accent-900: rgb(var(--accent-900));
+  --color-accent-950: rgb(var(--accent-950));
+  --color-amber-50: rgb(var(--accent-50));
+  --color-amber-100: rgb(var(--accent-100));
+  --color-amber-200: rgb(var(--accent-200));
+  --color-amber-300: rgb(var(--accent-300));
+  --color-amber-400: rgb(var(--accent-400));
+  --color-amber-500: rgb(var(--accent-500));
+  --color-amber-600: rgb(var(--accent-600));
+  --color-amber-700: rgb(var(--accent-700));
+  --color-amber-800: rgb(var(--accent-800));
+  --color-amber-900: rgb(var(--accent-900));
+  --color-amber-950: rgb(var(--accent-950));
+  --color-orange-50: rgb(var(--accent-50));
+  --color-orange-100: rgb(var(--accent-100));
+  --color-orange-200: rgb(var(--accent-200));
+  --color-orange-300: rgb(var(--accent-300));
+  --color-orange-400: rgb(var(--accent-400));
+  --color-orange-500: rgb(var(--accent-500));
+  --color-orange-600: rgb(var(--accent-600));
+  --color-orange-700: rgb(var(--accent-700));
+  --color-orange-800: rgb(var(--accent-800));
+  --color-orange-900: rgb(var(--accent-900));
+  --color-orange-950: rgb(var(--accent-950));
+  --color-yellow-50: rgb(var(--accent-50));
+  --color-yellow-100: rgb(var(--accent-100));
+  --color-yellow-200: rgb(var(--accent-200));
+  --color-yellow-300: rgb(var(--accent-300));
+  --color-yellow-400: rgb(var(--accent-400));
+  --color-yellow-500: rgb(var(--accent-500));
+  --color-yellow-600: rgb(var(--accent-600));
+  --color-yellow-700: rgb(var(--accent-700));
+  --color-yellow-800: rgb(var(--accent-800));
+  --color-yellow-900: rgb(var(--accent-900));
+  --color-yellow-950: rgb(var(--accent-950));
+  --color-warning-50: rgb(var(--accent-50));
+  --color-warning-100: rgb(var(--accent-100));
+  --color-warning-200: rgb(var(--accent-200));
+  --color-warning-300: rgb(var(--accent-300));
+  --color-warning-400: rgb(var(--accent-400));
+  --color-warning-500: rgb(var(--accent-500));
+  --color-warning-600: rgb(var(--accent-600));
+  --color-warning-700: rgb(var(--accent-700));
+  --color-warning-800: rgb(var(--accent-800));
+  --color-warning-900: rgb(var(--accent-900));
+  --color-warning-950: rgb(var(--accent-950));
 
-  --color-success-50: #f0fdf4;
-  --color-success-100: #dcfce7;
-  --color-success-200: #bbf7d0;
-  --color-success-300: #86efac;
-  --color-success-400: #4ade80;
-  --color-success-500: #22c55e;
-  --color-success-600: #16a34a;
-  --color-success-700: #15803d;
-  --color-success-800: #166534;
-  --color-success-900: #14532d;
+  --color-success-50: rgb(var(--primary-50));
+  --color-success-100: rgb(var(--primary-100));
+  --color-success-200: rgb(var(--primary-200));
+  --color-success-300: rgb(var(--primary-300));
+  --color-success-400: rgb(var(--primary-400));
+  --color-success-500: rgb(var(--primary-500));
+  --color-success-600: rgb(var(--primary-600));
+  --color-success-700: rgb(var(--primary-700));
+  --color-success-800: rgb(var(--primary-800));
+  --color-success-900: rgb(var(--primary-900));
+  --color-success-950: rgb(var(--primary-950));
+  --color-emerald-50: rgb(var(--primary-50));
+  --color-emerald-100: rgb(var(--primary-100));
+  --color-emerald-200: rgb(var(--primary-200));
+  --color-emerald-300: rgb(var(--primary-300));
+  --color-emerald-400: rgb(var(--primary-400));
+  --color-emerald-500: rgb(var(--primary-500));
+  --color-emerald-600: rgb(var(--primary-600));
+  --color-emerald-700: rgb(var(--primary-700));
+  --color-emerald-800: rgb(var(--primary-800));
+  --color-emerald-900: rgb(var(--primary-900));
+  --color-emerald-950: rgb(var(--primary-950));
+  --color-green-50: rgb(var(--primary-50));
+  --color-green-100: rgb(var(--primary-100));
+  --color-green-200: rgb(var(--primary-200));
+  --color-green-300: rgb(var(--primary-300));
+  --color-green-400: rgb(var(--primary-400));
+  --color-green-500: rgb(var(--primary-500));
+  --color-green-600: rgb(var(--primary-600));
+  --color-green-700: rgb(var(--primary-700));
+  --color-green-800: rgb(var(--primary-800));
+  --color-green-900: rgb(var(--primary-900));
+  --color-green-950: rgb(var(--primary-950));
+  --color-teal-50: rgb(var(--primary-50));
+  --color-teal-100: rgb(var(--primary-100));
+  --color-teal-200: rgb(var(--primary-200));
+  --color-teal-300: rgb(var(--primary-300));
+  --color-teal-400: rgb(var(--primary-400));
+  --color-teal-500: rgb(var(--primary-500));
+  --color-teal-600: rgb(var(--primary-600));
+  --color-teal-700: rgb(var(--primary-700));
+  --color-teal-800: rgb(var(--primary-800));
+  --color-teal-900: rgb(var(--primary-900));
+  --color-teal-950: rgb(var(--primary-950));
+  --color-lime-50: rgb(var(--primary-50));
+  --color-lime-100: rgb(var(--primary-100));
+  --color-lime-200: rgb(var(--primary-200));
+  --color-lime-300: rgb(var(--primary-300));
+  --color-lime-400: rgb(var(--primary-400));
+  --color-lime-500: rgb(var(--primary-500));
+  --color-lime-600: rgb(var(--primary-600));
+  --color-lime-700: rgb(var(--primary-700));
+  --color-lime-800: rgb(var(--primary-800));
+  --color-lime-900: rgb(var(--primary-900));
+  --color-lime-950: rgb(var(--primary-950));
 
-  --color-warning-50: #fffbeb;
-  --color-warning-100: #fef3c7;
-  --color-warning-200: #fde68a;
-  --color-warning-300: #fcd34d;
-  --color-warning-400: #fbbf24;
-  --color-warning-500: #f59e0b;
-  --color-warning-600: #d97706;
-  --color-warning-700: #b45309;
-  --color-warning-800: #92400e;
-  --color-warning-900: #78350f;
+  --color-error-50: rgb(var(--d-50));
+  --color-error-100: rgb(var(--d-100));
+  --color-error-200: rgb(var(--d-200));
+  --color-error-300: rgb(var(--d-300));
+  --color-error-400: rgb(var(--d-400));
+  --color-error-500: rgb(var(--d-500));
+  --color-error-600: rgb(var(--d-600));
+  --color-error-700: rgb(var(--d-700));
+  --color-error-800: rgb(var(--d-800));
+  --color-error-900: rgb(var(--d-900));
+  --color-error-950: rgb(var(--d-950));
+  --color-red-50: rgb(var(--d-50));
+  --color-red-100: rgb(var(--d-100));
+  --color-red-200: rgb(var(--d-200));
+  --color-red-300: rgb(var(--d-300));
+  --color-red-400: rgb(var(--d-400));
+  --color-red-500: rgb(var(--d-500));
+  --color-red-600: rgb(var(--d-600));
+  --color-red-700: rgb(var(--d-700));
+  --color-red-800: rgb(var(--d-800));
+  --color-red-900: rgb(var(--d-900));
+  --color-red-950: rgb(var(--d-950));
+  --color-rose-50: rgb(var(--d-50));
+  --color-rose-100: rgb(var(--d-100));
+  --color-rose-200: rgb(var(--d-200));
+  --color-rose-300: rgb(var(--d-300));
+  --color-rose-400: rgb(var(--d-400));
+  --color-rose-500: rgb(var(--d-500));
+  --color-rose-600: rgb(var(--d-600));
+  --color-rose-700: rgb(var(--d-700));
+  --color-rose-800: rgb(var(--d-800));
+  --color-rose-900: rgb(var(--d-900));
+  --color-rose-950: rgb(var(--d-950));
 
-  --color-error-50: #fef2f2;
-  --color-error-100: #fee2e2;
-  --color-error-200: #fecaca;
-  --color-error-300: #fca5a5;
-  --color-error-400: #f87171;
-  --color-error-500: #ef4444;
-  --color-error-600: #dc2626;
-  --color-error-700: #b91c1c;
-  --color-error-800: #991b1b;
-  --color-error-900: #7f1d1d;
+  --color-gray-50: rgb(var(--n-50));
+  --color-gray-100: rgb(var(--n-100));
+  --color-gray-200: rgb(var(--n-200));
+  --color-gray-300: rgb(var(--n-300));
+  --color-gray-400: rgb(var(--n-400));
+  --color-gray-500: rgb(var(--n-500));
+  --color-gray-600: rgb(var(--n-600));
+  --color-gray-700: rgb(var(--n-700));
+  --color-gray-800: rgb(var(--n-800));
+  --color-gray-900: rgb(var(--n-900));
+  --color-gray-950: rgb(var(--n-950));
+  --color-slate-50: rgb(var(--n-50));
+  --color-slate-100: rgb(var(--n-100));
+  --color-slate-200: rgb(var(--n-200));
+  --color-slate-300: rgb(var(--n-300));
+  --color-slate-400: rgb(var(--n-400));
+  --color-slate-500: rgb(var(--n-500));
+  --color-slate-600: rgb(var(--n-600));
+  --color-slate-700: rgb(var(--n-700));
+  --color-slate-800: rgb(var(--n-800));
+  --color-slate-900: rgb(var(--n-900));
+  --color-slate-950: rgb(var(--n-950));
+  --color-blue-50: rgb(var(--n-50));
+  --color-blue-100: rgb(var(--n-100));
+  --color-blue-200: rgb(var(--n-200));
+  --color-blue-300: rgb(var(--n-300));
+  --color-blue-400: rgb(var(--n-400));
+  --color-blue-500: rgb(var(--n-500));
+  --color-blue-600: rgb(var(--n-600));
+  --color-blue-700: rgb(var(--n-700));
+  --color-blue-800: rgb(var(--n-800));
+  --color-blue-900: rgb(var(--n-900));
+  --color-blue-950: rgb(var(--n-950));
+  --color-sky-50: rgb(var(--n-50));
+  --color-sky-100: rgb(var(--n-100));
+  --color-sky-200: rgb(var(--n-200));
+  --color-sky-300: rgb(var(--n-300));
+  --color-sky-400: rgb(var(--n-400));
+  --color-sky-500: rgb(var(--n-500));
+  --color-sky-600: rgb(var(--n-600));
+  --color-sky-700: rgb(var(--n-700));
+  --color-sky-800: rgb(var(--n-800));
+  --color-sky-900: rgb(var(--n-900));
+  --color-sky-950: rgb(var(--n-950));
+  --color-cyan-50: rgb(var(--n-50));
+  --color-cyan-100: rgb(var(--n-100));
+  --color-cyan-200: rgb(var(--n-200));
+  --color-cyan-300: rgb(var(--n-300));
+  --color-cyan-400: rgb(var(--n-400));
+  --color-cyan-500: rgb(var(--n-500));
+  --color-cyan-600: rgb(var(--n-600));
+  --color-cyan-700: rgb(var(--n-700));
+  --color-cyan-800: rgb(var(--n-800));
+  --color-cyan-900: rgb(var(--n-900));
+  --color-cyan-950: rgb(var(--n-950));
+  --color-indigo-50: rgb(var(--n-50));
+  --color-indigo-100: rgb(var(--n-100));
+  --color-indigo-200: rgb(var(--n-200));
+  --color-indigo-300: rgb(var(--n-300));
+  --color-indigo-400: rgb(var(--n-400));
+  --color-indigo-500: rgb(var(--n-500));
+  --color-indigo-600: rgb(var(--n-600));
+  --color-indigo-700: rgb(var(--n-700));
+  --color-indigo-800: rgb(var(--n-800));
+  --color-indigo-900: rgb(var(--n-900));
+  --color-indigo-950: rgb(var(--n-950));
+  --color-violet-50: rgb(var(--n-50));
+  --color-violet-100: rgb(var(--n-100));
+  --color-violet-200: rgb(var(--n-200));
+  --color-violet-300: rgb(var(--n-300));
+  --color-violet-400: rgb(var(--n-400));
+  --color-violet-500: rgb(var(--n-500));
+  --color-violet-600: rgb(var(--n-600));
+  --color-violet-700: rgb(var(--n-700));
+  --color-violet-800: rgb(var(--n-800));
+  --color-violet-900: rgb(var(--n-900));
+  --color-violet-950: rgb(var(--n-950));
+  --color-purple-50: rgb(var(--n-50));
+  --color-purple-100: rgb(var(--n-100));
+  --color-purple-200: rgb(var(--n-200));
+  --color-purple-300: rgb(var(--n-300));
+  --color-purple-400: rgb(var(--n-400));
+  --color-purple-500: rgb(var(--n-500));
+  --color-purple-600: rgb(var(--n-600));
+  --color-purple-700: rgb(var(--n-700));
+  --color-purple-800: rgb(var(--n-800));
+  --color-purple-900: rgb(var(--n-900));
+  --color-purple-950: rgb(var(--n-950));
+  --color-fuchsia-50: rgb(var(--n-50));
+  --color-fuchsia-100: rgb(var(--n-100));
+  --color-fuchsia-200: rgb(var(--n-200));
+  --color-fuchsia-300: rgb(var(--n-300));
+  --color-fuchsia-400: rgb(var(--n-400));
+  --color-fuchsia-500: rgb(var(--n-500));
+  --color-fuchsia-600: rgb(var(--n-600));
+  --color-fuchsia-700: rgb(var(--n-700));
+  --color-fuchsia-800: rgb(var(--n-800));
+  --color-fuchsia-900: rgb(var(--n-900));
+  --color-fuchsia-950: rgb(var(--n-950));
+  --color-pink-50: rgb(var(--n-50));
+  --color-pink-100: rgb(var(--n-100));
+  --color-pink-200: rgb(var(--n-200));
+  --color-pink-300: rgb(var(--n-300));
+  --color-pink-400: rgb(var(--n-400));
+  --color-pink-500: rgb(var(--n-500));
+  --color-pink-600: rgb(var(--n-600));
+  --color-pink-700: rgb(var(--n-700));
+  --color-pink-800: rgb(var(--n-800));
+  --color-pink-900: rgb(var(--n-900));
+  --color-pink-950: rgb(var(--n-950));
+  --color-plum-50: rgb(var(--n-50));
+  --color-plum-100: rgb(var(--n-100));
+  --color-plum-200: rgb(var(--n-200));
+  --color-plum-300: rgb(var(--n-300));
+  --color-plum-400: rgb(var(--n-400));
+  --color-plum-500: rgb(var(--n-500));
+  --color-plum-600: rgb(var(--n-600));
+  --color-plum-700: rgb(var(--n-700));
+  --color-plum-800: rgb(var(--n-800));
+  --color-plum-900: rgb(var(--n-900));
+  --color-plum-950: rgb(var(--n-950));
+  --color-stone-50: rgb(var(--n-50));
+  --color-stone-100: rgb(var(--n-100));
+  --color-stone-200: rgb(var(--n-200));
+  --color-stone-300: rgb(var(--n-300));
+  --color-stone-400: rgb(var(--n-400));
+  --color-stone-500: rgb(var(--n-500));
+  --color-stone-600: rgb(var(--n-600));
+  --color-stone-700: rgb(var(--n-700));
+  --color-stone-800: rgb(var(--n-800));
+  --color-stone-900: rgb(var(--n-900));
+  --color-stone-950: rgb(var(--n-950));
 
-  --color-surface-light: rgb(var(--surface-light));
-  --color-surface-dark: rgb(var(--surface-dark));
-  --color-panel: var(--surface-panel);
-  --color-raised: var(--surface-raised);
-
-  --animate-fade-in: fadeIn 0.3s ease-out;
-  --animate-slide-up: slideUp 0.4s ease-out;
-  --animate-slide-down: slideDown 0.4s ease-out;
-  --animate-scale-in: scaleIn 0.2s ease-out;
-  --animate-pulse-soft: pulseSoft 2s ease-in-out infinite;
-  --animate-shimmer: shimmer 2s linear infinite;
-  --animate-float: float 6s ease-in-out infinite;
-  --animate-float-slow: floatSlow 8s ease-in-out infinite;
-  --animate-flame: flameGlow 2.5s ease-in-out infinite;
-  --animate-ping-soft: pingSoft 2s cubic-bezier(0, 0, 0.2, 1) infinite;
-  --animate-mesh: gradientFlow 10s ease infinite;
+  --color-white: #FFFFFF;
+  --color-black: #000000;
+  --color-surface-light: var(--surface);
+  --color-surface-dark: var(--bg);
+  --color-panel: var(--surface);
+  --color-raised: var(--surface-soft);
 
   @keyframes fadeIn {
     0% { opacity: 0; }
@@ -178,8 +393,8 @@
     50% { transform: translate(5px, -8px) scale(1.06); }
   }
   @keyframes flameGlow {
-    0%, 100% { transform: scale(1); filter: drop-shadow(0 0 2px rgba(245, 158, 11, 0.4)); }
-    50% { transform: scale(1.1); filter: drop-shadow(0 0 7px rgba(239, 68, 68, 0.65)); }
+    0%, 100% { transform: scale(1); filter: drop-shadow(0 0 2px rgba(201, 162, 39, 0.4)); }
+    50% { transform: scale(1.1); filter: drop-shadow(0 0 7px rgba(201, 162, 39, 0.55)); }
   }
   @keyframes pingSoft {
     0% { transform: scale(0.95); opacity: 0.75; }
@@ -201,435 +416,605 @@
   font-display: swap;
 }
 
+/*
+ * Design tokens — Emerald & Gold on ivory.
+ * 60% neutral surfaces / 30% emerald / 10% muted gold. The RGB triplets below are
+ * the compatibility layer: legacy `rgb(var(--x))` call sites keep working, while
+ * every new rule uses the semantic hex tokens above them.
+ */
+/* Small Latin values inside RTL prose — byte units, clocks, versions. */
+.ltr-value {
+  unicode-bidi: isolate;
+  white-space: nowrap;
+}
+
+/* Tabs carry the active state in a 2px primary rule, not only in a fill. The
+   inactive ink uses the checked secondary token so it clears 4.5:1 in both themes. */
+.app-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border-bottom: 2px solid transparent;
+  color: var(--text-secondary);
+}
+.app-tab[aria-selected='true'] {
+  border-bottom-color: var(--primary);
+  color: var(--primary-dark);
+}
+
+/* Search everywhere follows one contract: a 12px label, a 44px field and a
+   full-width list. The shared input already owns the 44px/14px contract. */
+.app-search-label {
+  width: 100%;
+  max-width: 48rem;
+}
+.app-search-label > span:first-child {
+  font-size: 12px;
+}
+.app-search-list {
+  width: 100%;
+  max-width: 48rem;
+  font-size: 12px;
+}
+.app-search-input,
+.app-field {
+  min-height: 44px;
+  font-size: 14px;
+}
+
+/* The tasbih counter is the largest figure on its screen. Cairo's Arabic-Indic
+   zero has a 10x8px ink box at 60px and reads as a dot; Tajawal/Amiri draw a
+   round 16px glyph. Pin the large counter to that clearer family and scale it
+   so even zero has a legible shape, without touching the rest of the app's
+   digits or any saved numeral preference. */
+.tasbih-counter {
+  font-family: 'Tajawal', 'Amiri', var(--font-ui);
+  font-size: clamp(76px, 22vw, 96px);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
 :root {
+  color-scheme: light;
+
+  --bg: #F8F6F0;
+  --surface: #FFFFFF;
+  --surface-soft: #F1EEE5;
+  --border: #E5E0D2;
+  /* A clearly visible outline for quiet controls. Derived from the two existing
+     tokens, so the dark root automatically gets the dark border + primary mix. */
+  --border-strong: color-mix(in srgb, var(--primary) 30%, var(--border));
+  /* Non-text UI outlines need 3:1 against both the panel and the control's own
+     fill. The quiet 30% mix is decorative; this one is for icon-button edges. */
+  --ui-border: color-mix(in srgb, var(--primary) 70%, var(--border));
+  --primary: #0F6B4F;
+  --primary-dark: #0A4F3A;
+  --primary-deep: #083D2D;
+  --primary-soft: #E6F2EC;
+  --gold: #C29A3E;
+  --gold-text: #8A6416;
+  --gold-soft: #F6EDD3;
+  --text: #17231E;
+  --text-secondary: #55645D;
+  --text-on-primary: #FFFFFF;
+  /* Darkened from #1E8E5A: that shade was only 4.14:1 on white and 3.57:1 on
+     --surface-soft, below the 4.5:1 floor for ordinary-sized success text. */
+  --success: #15784A;
+  --danger: #B5443A;
+  --danger-soft: #FBECEA;
+  --hero: linear-gradient(135deg, var(--primary-deep), var(--primary));
+  --shadow-sm: 0 1px 3px rgba(10, 61, 46, .07);
+  --shadow-md: 0 8px 24px rgba(10, 61, 46, .10);
+
+  /* Reading sheets: three papers, no pure white and no pure black. */
+  --paper-ivory: #FBF7EA;
+  --paper-sepia: #F1E6CF;
+  --paper-night: #12100B;
+  --ink-ivory: #1B1B16;
+  --ink-sepia: #3B2F1E;
+  --ink-night: #EDE3C8;
+
+  --radius-sm: 12px;
+  --radius-md: 18px;
+  --radius-lg: 24px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+
+    --primary-50: 235 247 241;
+  --primary-100: 214 236 225;
+  --primary-200: 178 216 195;
+  --primary-300: 22 121 94;
+  --primary-400: 20 113 87;
+  --primary-500: 15 107 79;
+  --primary-600: 10 79 58;
+  --primary-700: 8 61 45;
+  --primary-800: 6 46 34;
+  --primary-900: 4 33 24;
+  --primary-950: 3 25 18;
+    --accent-50: 251 248 240;
+  --accent-100: 246 237 211;
+  --accent-200: 238 220 170;
+  --accent-300: 226 194 117;
+  --accent-400: 208 172 85;
+  --accent-500: 194 154 62;
+  --accent-600: 138 100 22;
+  --accent-700: 110 78 17;
+  --accent-800: 83 59 13;
+  --accent-900: 61 43 10;
+  --accent-950: 42 30 7;
+    --n-50: 248 246 240;
+  --n-100: 241 238 229;
+  --n-200: 229 224 210;
+  --n-300: 169 182 174;
+  --n-400: 99 115 106;
+  --n-500: 91 107 98;
+  --n-600: 85 100 93;
+  --n-700: 68 82 74;
+  --n-800: 51 66 58;
+  --n-900: 23 35 30;
+  --n-950: 12 21 18;
+    --d-50: 251 236 234;
+  --d-100: 246 214 210;
+  --d-200: 235 175 168;
+  --d-300: 224 132 121;
+  --d-400: 202 95 82;
+  --d-500: 181 68 58;
+  --d-600: 150 54 46;
+  --d-700: 116 41 34;
+  --d-800: 87 29 24;
+  --d-900: 59 20 16;
+  --d-950: 36 11 8;
+  --surface-light: 255 255 255;
+  --surface-dark: 12 21 18;
+
   --font-uidir: rtl;
-  /* Emerald — default professional palette. Deep green primary with refined emerald accent. */
-  --primary-50: 239 247 243;
-  --primary-100: 219 238 227;
-  --primary-200: 186 223 200;
-  --primary-300: 134 200 166;
-  --primary-400: 74 171 121;
-  --primary-500: 34 139 83;
-  --primary-600: 21 128 61;
-  --primary-700: 19 108 53;
-  --primary-800: 17 86 45;
-  --primary-900: 15 72 39;
-  --primary-950: 8 39 22;
-  --accent-50: 240 253 244;
-  --accent-100: 220 252 231;
-  --accent-200: 187 247 208;
-  --accent-300: 134 239 172;
-  --accent-400: 74 222 128;
-  --accent-500: 34 197 94;
-  --accent-600: 22 163 74;
-  --accent-700: 21 128 61;
-  --accent-800: 22 101 52;
-  --accent-900: 20 83 45;
-  --surface-light: 239 247 243;
-  --surface-dark: 15 26 20;
-  --surface-panel: color-mix(in srgb, rgb(var(--surface-light)) 72%, rgb(var(--primary-100)) 28%);
-  --surface-raised: color-mix(in srgb, rgb(var(--surface-light)) 42%, var(--color-white) 58%);
-  /* Deep, high-contrast brand gradient — emerald dominant, professional. */
-  --brand-from: #15803d;
-  --brand-to: #166534;
-  --brand-gradient: linear-gradient(135deg, #15803d 0%, #0f5c2c 55%, #14532d 100%);
-  --brand-glow: rgba(21, 128, 61, 0.32);
-  --brand-glow-strong: rgba(34, 197, 94, 0.18);
-  --brand-soft: #ecfdf5;
-  /* Functional colors — unified and harmonious. */
-  --func-primary: rgb(var(--primary-700));
-  --func-primary-soft: rgb(var(--primary-50));
-  --func-accent: rgb(var(--accent-600));
-  --func-accent-soft: rgb(var(--accent-50));
-  --func-success: rgb(var(--accent-700));
-  --func-success-soft: rgb(var(--accent-50));
-  --func-warning: rgb(var(--accent-600));
-  --func-warning-soft: rgb(var(--accent-50));
-  --func-gold: rgb(var(--primary-700));
-  --func-gold-soft: rgb(var(--primary-50));
-  --func-error: rgb(var(--primary-800));
-  --func-error-soft: rgb(var(--primary-50));
+  --white-share: 60;
+  --gold-share: 10;
+  --black-share: 30;
+
+  --surface-panel: var(--surface-soft);
+  --surface-raised: var(--surface);
+  --brand-from: var(--primary-deep);
+  --brand-to: var(--gold);
+  --brand-gradient: var(--hero);
+  --brand-glow: rgba(10, 61, 46, .3);
+  --brand-glow-strong: rgba(194, 154, 62, .22);
+  --brand-soft: var(--surface-soft);
+
+  --func-primary: var(--primary);
+  --func-primary-soft: var(--primary-soft);
+  --func-accent: var(--gold-text);
+  --func-accent-soft: var(--gold-soft);
+  --func-success: var(--success);
+  --func-success-soft: var(--primary-soft);
+  --func-warning: var(--gold-text);
+  --func-warning-soft: var(--gold-soft);
+  --func-gold: var(--gold-text);
+  --func-gold-soft: var(--gold-soft);
+  --func-error: var(--danger);
+  --func-error-soft: var(--danger-soft);
+  --text-primary: var(--text);
+  --text-muted: var(--text-secondary);
+
+  /* Reader chrome follows the semantic tokens, so it needs no second dark copy. */
+  --panel: var(--surface);
+  --line: var(--border);
+  --fg: var(--text);
+  --fg-muted: var(--text-secondary);
+  --chip: var(--primary-soft);
+  --chip-fg: var(--primary-dark);
+  --accent: var(--primary);
+  --accent-soft: var(--primary-soft);
+  --on-accent: var(--text-on-primary);
+  --field: var(--surface-soft);
 }
 
-html.dark {
-  --surface-panel: color-mix(in srgb, rgb(var(--surface-dark)) 76%, rgb(var(--primary-900)) 24%);
-  --surface-raised: color-mix(in srgb, rgb(var(--surface-dark)) 64%, rgb(var(--primary-800)) 36%);
-  --func-primary: rgb(var(--primary-500));
-  --func-primary-soft: rgb(var(--primary-950));
-  --func-accent: rgb(var(--accent-500));
-  --func-accent-soft: rgb(var(--accent-950));
-  --func-success: rgb(var(--accent-600));
-  --func-success-soft: rgb(var(--accent-950));
-  --func-warning: rgb(var(--accent-600));
-  --func-warning-soft: rgb(var(--accent-950));
-  --func-gold: rgb(var(--primary-500));
-  --func-gold-soft: rgb(var(--primary-950));
-  --func-error: rgb(var(--primary-600));
-  --func-error-soft: rgb(var(--primary-950));
+/*
+ * Canonical dark identity, activated by `data-theme` from either the manual
+ * switch or the pre-paint system-preference mirror. Less saturated green and
+ * gold, lighter ink — a lit room at night, never an inverted light theme.
+ */
+:root.dark,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #0C1512;
+  --surface: #121E19;
+  --surface-soft: #172620;
+  --border: #24352E;
+  --ui-border: color-mix(in srgb, var(--primary) 70%, var(--border));
+  --primary: #4DBF94;
+  --primary-dark: #3AA97F;
+  --primary-deep: #0A2C21;
+  --primary-soft: #16352B;
+  --gold: #E0BC66;
+  --gold-text: #E0BC66;
+  --gold-soft: #2B2411;
+  --text: #E9F1ED;
+  --text-secondary: #A3B5AC;
+  --text-on-primary: #062A1F;
+  --success: #4DBF94;
+  --danger: #DC7A6C;
+  --danger-soft: #3B1B17;
+  /* primary-800 keeps white hero ink at 7.1:1; primary-dark would fall below 4.5. */
+  --hero: linear-gradient(135deg, var(--primary-deep), var(--primary-800));
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, .45);
+
+  --primary-50: 230 242 236;
+  --primary-100: 214 236 225;
+  --primary-200: 178 216 195;
+  --primary-300: 125 190 159;
+  --primary-400: 102 174 140;
+  --primary-500: 77 191 148;
+  --primary-600: 58 169 127;
+  --primary-700: 60 155 117;
+  --primary-800: 36 87 66;
+  --primary-900: 26 57 45;
+  --primary-950: 16 37 28;
+  --accent-50: 253 251 245;
+  --accent-100: 246 237 211;
+  --accent-200: 238 220 170;
+  --accent-300: 224 188 102;
+  --accent-400: 208 172 85;
+  --accent-500: 194 154 62;
+  --accent-600: 180 141 47;
+  --accent-700: 176 137 43;
+  --accent-800: 110 78 17;
+  --accent-900: 74 53 16;
+  --accent-950: 43 36 17;
+  --n-50: 246 249 247;
+  --n-100: 233 241 237;
+  --n-200: 214 227 219;
+  --n-300: 185 203 193;
+  --n-400: 163 181 172;
+  --n-500: 147 166 156;
+  --n-600: 135 154 145;
+  --n-700: 116 136 125;
+  --n-800: 36 53 46;
+  --n-900: 23 38 32;
+  --n-950: 12 21 18;
+  --d-50: 253 236 232;
+  --d-100: 249 213 207;
+  --d-200: 240 175 164;
+  --d-300: 232 137 122;
+  --d-400: 220 122 108;
+  --d-500: 208 96 80;
+  --d-600: 220 122 108;
+  --d-700: 143 59 50;
+  --d-800: 90 36 30;
+  --d-900: 59 23 19;
+  --d-950: 36 13 10;
+  --surface-light: 18 30 25;
+  --surface-dark: 12 21 18;
+
+  --brand-glow: rgba(0, 0, 0, .45);
+  --brand-glow-strong: rgba(224, 188, 102, .2);
 }
 
-:root[data-palette='ocean'] {
-  --primary-50: 239 246 250;
-  --primary-100: 219 236 244;
-  --primary-200: 186 220 235;
-  --primary-300: 134 198 219;
-  --primary-400: 74 169 197;
-  --primary-500: 34 137 171;
-  --primary-600: 3 105 161;
-  --primary-700: 4 89 137;
-  --primary-800: 6 74 112;
-  --primary-900: 6 58 89;
-  --primary-950: 3 32 50;
-  /* Deep sea with a sunset amber accent: unmistakable next to emerald. */
-  --accent-50: 253 244 233;
-  --accent-100: 251 230 201;
-  --accent-200: 248 203 147;
-  --accent-300: 244 171 96;
-  --accent-400: 238 132 45;
-  --accent-500: 217 119 6;
-  --accent-600: 174 94 9;
-  --accent-700: 139 75 13;
-  --accent-800: 116 63 17;
-  --accent-900: 97 53 20;
-  --surface-light: 238 247 251;
-  --surface-dark: 12 21 27;
-  --brand-from: #0369a1;
-  --brand-to: #d97706;
-  --brand-gradient: linear-gradient(135deg, #0369a1 0%, #064a70 55%, #ae5e09 100%);
-  --brand-glow: rgba(3, 105, 161, 0.30);
-  --brand-glow-strong: rgba(217, 119, 6, 0.18);
-  --brand-soft: #f0f9ff;
+/*
+ * System preference is resolved before paint in index.html, then followed by
+ * useTheme's matchMedia listener. Both write `data-theme`, so the block above
+ * is the single dark palette for manual and system choices alike. A saved
+ * `colorPalette` is ignored — there is no second palette to switch to.
+ */
+
+/* A quiet ivory field with two very faint identity washes — no third hue. */
+.app-shell {
+  isolation: isolate;
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(ellipse at 8% 0%, color-mix(in srgb, var(--primary) 8%, transparent), transparent 34rem),
+    radial-gradient(ellipse at 96% 28%, color-mix(in srgb, var(--gold) 7%, transparent), transparent 38rem),
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--gold) 1.8%, transparent) 0 1px, transparent 1px 4px);
 }
 
-:root[data-palette='plum'] {
-  --primary-50: 249 244 251;
-  --primary-100: 240 227 243;
-  --primary-200: 221 199 231;
-  --primary-300: 196 163 212;
-  --primary-400: 167 119 186;
-  --primary-500: 134 83 152;
-  --primary-600: 126 47 142;
-  --primary-700: 106 40 120;
-  --primary-800: 89 34 101;
-  --primary-900: 74 29 85;
-  --primary-950: 40 15 44;
-  /* Antique gold on royal velvet: the classic regal pairing. */
-  --accent-50: 252 247 236;
-  --accent-100: 246 235 199;
-  --accent-200: 235 214 143;
-  --accent-300: 223 192 87;
-  --accent-400: 204 157 47;
-  --accent-500: 146 64 14;
-  --accent-600: 117 51 16;
-  --accent-700: 94 41 18;
-  --accent-800: 77 35 19;
-  --accent-900: 64 30 20;
-  --surface-light: 248 241 251;
-  --surface-dark: 24 17 27;
-  --brand-from: #7e2f8e;
-  --brand-to: #92400e;
-  --brand-gradient: linear-gradient(135deg, #7e2f8e 0%, #592265 55%, #753310 100%);
-  --brand-glow: rgba(126, 47, 142, 0.30);
-  --brand-glow-strong: rgba(146, 64, 14, 0.18);
-  --brand-soft: #faf5ff;
+:root.dark .app-shell,
+:root[data-theme='dark'] .app-shell {
+  background-image:
+    radial-gradient(ellipse at 8% 0%, color-mix(in srgb, var(--primary) 14%, transparent), transparent 34rem),
+    radial-gradient(ellipse at 96% 28%, color-mix(in srgb, var(--gold) 10%, transparent), transparent 38rem),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, .012) 0 1px, transparent 1px 4px);
 }
 
-:root[data-palette='sand'] {
-  --primary-50: 248 246 240;
-  --primary-100: 240 237 223;
-  --primary-200: 225 218 188;
-  --primary-300: 209 197 145;
-  --primary-400: 186 167 97;
-  --primary-500: 159 137 65;
-  --primary-600: 133 77 14;
-  --primary-700: 107 62 16;
-  --primary-800: 85 50 18;
-  --primary-900: 68 41 19;
-  --primary-950: 39 23 10;
-  /* Oasis teal springing out of bronze dunes. */
-  --accent-50: 240 251 252;
-  --accent-100: 216 240 243;
-  --accent-200: 178 223 229;
-  --accent-300: 126 197 210;
-  --accent-400: 64 164 181;
-  --accent-500: 15 118 148;
-  --accent-600: 14 98 122;
-  --accent-700: 17 81 101;
-  --accent-800: 20 67 84;
-  --accent-900: 19 58 73;
-  --surface-light: 250 246 234;
-  --surface-dark: 25 23 17;
-  --brand-from: #854d0e;
-  --brand-to: #0f766e;
-  --brand-gradient: linear-gradient(135deg, #854d0e 0%, #553212 55%, #0e627a 100%);
-  --brand-glow: rgba(133, 77, 14, 0.30);
-  --brand-glow-strong: rgba(15, 118, 148, 0.18);
-  --brand-soft: #fbfaf3;
+.app-card-surface {
+  border-radius: var(--radius-md);
+  background-color: var(--surface);
+  border-color: var(--border);
+  box-shadow: var(--shadow-sm);
 }
 
-:root[data-palette='olive'] {
-  --primary-50: 246 248 242;
-  --primary-100: 232 238 222;
-  --primary-200: 212 223 191;
-  --primary-300: 184 203 147;
-  --primary-400: 144 168 97;
-  --primary-500: 107 134 65;
-  --primary-600: 77 124 15;
-  --primary-700: 62 99 15;
-  --primary-800: 51 79 17;
-  --primary-900: 42 66 18;
-  --primary-950: 23 33 10;
-  /* Warm brick rising from an olive grove. */
-  --accent-50: 253 243 241;
-  --accent-100: 249 226 220;
-  --accent-200: 241 192 173;
-  --accent-300: 230 152 118;
-  --accent-400: 214 101 65;
-  --accent-500: 185 28 28;
-  --accent-600: 148 25 25;
-  --accent-700: 119 24 24;
-  --accent-800: 98 23 23;
-  --accent-900: 82 21 21;
-  --surface-light: 243 248 236;
-  --surface-dark: 19 23 16;
-  --brand-from: #4d7c0f;
-  --brand-to: #b91c1c;
-  --brand-gradient: linear-gradient(135deg, #4d7c0f 0%, #334f11 55%, #941919 100%);
-  --brand-glow: rgba(77, 124, 15, 0.30);
-  --brand-glow-strong: rgba(185, 28, 28, 0.18);
-  --brand-soft: #f8faf2;
+/* Flat icon wells: one emerald family everywhere, gold reserved for the streak. */
+.app-icon-soft {
+  background-color: var(--primary-soft);
+  color: var(--primary);
 }
 
-:root[data-palette='rose'] {
-  --primary-50: 253 245 247;
-  --primary-100: 249 230 234;
-  --primary-200: 240 204 213;
-  --primary-300: 227 167 182;
-  --primary-400: 206 118 142;
-  --primary-500: 176 80 105;
-  --primary-600: 190 24 93;
-  --primary-700: 159 19 77;
-  --primary-800: 133 18 64;
-  --primary-900: 110 16 54;
-  --primary-950: 63 9 30;
-  /* Fresh emerald against deep rose. */
-  --accent-50: 253 247 246;
-  --accent-100: 251 234 228;
-  --accent-200: 244 210 197;
-  --accent-300: 233 177 155;
-  --accent-400: 213 136 110;
-  --accent-500: 5 150 105;
-  --accent-600: 4 120 87;
-  --accent-700: 6 95 70;
-  --accent-800: 8 76 60;
-  --accent-900: 9 64 51;
-  --surface-light: 252 242 245;
-  --surface-dark: 27 17 20;
-  --brand-from: #be185d;
-  --brand-to: #059669;
-  --brand-gradient: linear-gradient(135deg, #be185d 0%, #851240 55%, #047857 100%);
-  --brand-glow: rgba(190, 24, 93, 0.30);
-  --brand-glow-strong: rgba(5, 150, 105, 0.18);
-  --brand-soft: #fff1f3;
+.app-icon-gold {
+  background-color: var(--gold-soft);
+  color: var(--gold);
 }
 
-:root[data-palette='midnight'] {
-  --primary-50: 238 243 251;
-  --primary-100: 222 232 246;
-  --primary-200: 188 208 235;
-  --primary-300: 141 176 219;
-  --primary-400: 88 138 197;
-  --primary-500: 51 106 169;
-  --primary-600: 30 58 138;
-  --primary-700: 25 48 116;
-  --primary-800: 22 39 94;
-  --primary-900: 18 31 76;
-  --primary-950: 10 17 42;
-  /* Amber light on a midnight sky. */
-  --accent-50: 255 249 237;
-  --accent-100: 253 239 206;
-  --accent-200: 249 219 153;
-  --accent-300: 243 195 98;
-  --accent-400: 231 165 43;
-  --accent-500: 177 100 7;
-  --accent-600: 142 78 14;
-  --accent-700: 119 64 18;
-  --accent-800: 98 53 18;
-  --accent-900: 84 46 19;
-  --surface-light: 238 243 251;
-  --surface-dark: 10 16 26;
-  --brand-from: #1e3a8a;
-  --brand-to: #b45309;
-  --brand-gradient: linear-gradient(135deg, #1e3a8a 0%, #16275e 55%, #8e4e0e 100%);
-  --brand-glow: rgba(30, 58, 138, 0.30);
-  --brand-glow-strong: rgba(180, 83, 9, 0.18);
-  --brand-soft: #eff6ff;
+/*
+ * A quiet geometric veil for the home hero. The mask carries the tessellation;
+ * the fill is the existing on-primary token, held at 6% so no new colour enters
+ * the palette. No blur/glow behind the glass panel any more.
+ */
+.qura-hero-pattern {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-color: var(--text-on-primary);
+  opacity: 0.06;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='88' height='88' viewBox='0 0 88 88'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.2'%3E%3Cpath d='M44 4 54 34 84 44 54 54 44 84 34 54 4 44 34 34Z'/%3E%3Cpath d='M44 18 49 39 70 44 49 49 44 70 39 49 18 44 39 39Z'/%3E%3Ccircle cx='44' cy='44' r='5'/%3E%3C/g%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='88' height='88' viewBox='0 0 88 88'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.2'%3E%3Cpath d='M44 4 54 34 84 44 54 54 44 84 34 54 4 44 34 34Z'/%3E%3Cpath d='M44 18 49 39 70 44 49 49 44 70 39 49 18 44 39 39Z'/%3E%3Ccircle cx='44' cy='44' r='5'/%3E%3C/g%3E%3C/svg%3E");
+  -webkit-mask-size: 88px 88px;
+  mask-size: 88px 88px;
 }
 
-:root[data-palette='ruby'] {
-  --primary-50: 253 239 242;
-  --primary-100: 249 222 228;
-  --primary-200: 242 188 200;
-  --primary-300: 230 143 163;
-  --primary-400: 213 92 121;
-  --primary-500: 183 51 77;
-  --primary-600: 153 27 48;
-  --primary-700: 126 22 40;
-  --primary-800: 102 20 34;
-  --primary-900: 84 18 30;
-  --primary-950: 47 10 17;
-  /* Bright teal against a deep ruby. */
-  --accent-50: 237 251 251;
-  --accent-100: 212 241 242;
-  --accent-200: 173 226 228;
-  --accent-300: 120 202 206;
-  --accent-400: 63 172 179;
-  --accent-500: 14 116 148;
-  --accent-600: 13 98 102;
-  --accent-700: 15 81 84;
-  --accent-800: 17 67 70;
-  --accent-900: 16 57 60;
-  --surface-light: 253 241 244;
-  --surface-dark: 26 12 16;
-  --brand-from: #991b1b;
-  --brand-to: #0891b2;
-  --brand-gradient: linear-gradient(135deg, #991b1b 0%, #661422 55%, #0d6266 100%);
-  --brand-glow: rgba(153, 27, 27, 0.30);
-  --brand-glow-strong: rgba(14, 116, 148, 0.18);
-  --brand-soft: #fef2f2;
+.app-accent-icon {
+  color: var(--gold-text);
 }
 
-:root[data-palette='amber'] {
-  --primary-50: 251 247 235;
-  --primary-100: 245 239 211;
-  --primary-200: 236 223 168;
-  --primary-300: 223 202 115;
-  --primary-400: 203 173 61;
-  --primary-500: 171 141 24;
-  --primary-600: 180 83 9;
-  --primary-700: 144 66 12;
-  --primary-800: 115 53 15;
-  --primary-900: 92 43 17;
-  --primary-950: 45 22 7;
-  /* Deep indigo on golden honey. */
-  --accent-50: 239 238 256;
-  --accent-100: 226 224 255;
-  --accent-200: 201 198 254;
-  --accent-300: 167 160 252;
-  --accent-400: 131 116 246;
-  --accent-500: 37 99 235;
-  --accent-600: 29 78 216;
-  --accent-700: 26 64 173;
-  --accent-800: 22 54 142;
-  --accent-900: 19 44 114;
-  --surface-light: 251 248 238;
-  --surface-dark: 24 22 14;
-  --brand-from: #b45309;
-  --brand-to: #2563eb;
-  --brand-gradient: linear-gradient(135deg, #b45309 0%, #73350f 55%, #1d4ed8 100%);
-  --brand-glow: rgba(180, 83, 9, 0.30);
-  --brand-glow-strong: rgba(37, 99, 235, 0.18);
-  --brand-soft: #fffbeb;
+:root.dark .app-accent-icon,
+:root[data-theme='dark'] .app-accent-icon {
+  color: var(--gold);
 }
 
-:root[data-palette='forest'] {
-  --primary-50: 241 246 237;
-  --primary-100: 228 238 219;
-  --primary-200: 201 221 186;
-  --primary-300: 164 198 144;
-  --primary-400: 117 166 95;
-  --primary-500: 77 128 48;
-  --primary-600: 20 83 45;
-  --primary-700: 17 68 38;
-  --primary-800: 15 55 32;
-  --primary-900: 13 46 27;
-  --primary-950: 7 25 14;
-  /* Deep berry on forest green. */
-  --accent-50: 253 239 245;
-  --accent-100: 249 221 233;
-  --accent-200: 242 193 214;
-  --accent-300: 230 155 189;
-  --accent-400: 210 110 155;
-  --accent-500: 172 25 143;
-  --accent-600: 137 21 115;
-  --accent-700: 110 17 92;
-  --accent-800: 92 16 77;
-  --accent-900: 77 15 65;
-  --surface-light: 242 248 238;
-  --surface-dark: 16 22 12;
-  --brand-from: #14532d;
-  --brand-to: #86198f;
-  --brand-gradient: linear-gradient(135deg, #14532d 0%, #0f3720 55%, #891573 100%);
-  --brand-glow: rgba(20, 83, 45, 0.30);
-  --brand-glow-strong: rgba(172, 25, 143, 0.18);
-  --brand-soft: #f0fdf4;
+.app-button-primary,
+.app-brand-panel {
+  background-image: var(--hero);
 }
 
-:root[data-palette='slate'] {
-  --primary-50: 242 244 248;
-  --primary-100: 227 233 239;
-  --primary-200: 202 213 225;
-  --primary-300: 166 185 204;
-  --primary-400: 123 148 176;
-  --primary-500: 86 113 144;
-  --primary-600: 51 65 85;
-  --primary-700: 43 55 72;
-  --primary-800: 36 46 59;
-  --primary-900: 30 39 50;
-  --primary-950: 17 23 31;
-  /* Warm copper rust on slate stone. */
-  --accent-50: 252 244 233;
-  --accent-100: 247 229 201;
-  --accent-200: 238 199 145;
-  --accent-300: 227 167 94;
-  --accent-400: 209 129 47;
-  --accent-500: 194 65 12;
-  --accent-600: 155 52 18;
-  --accent-700: 124 45 22;
-  --accent-800: 103 40 23;
-  --accent-900: 87 36 22;
-  --surface-light: 243 245 249;
-  --surface-dark: 14 17 22;
-  --brand-from: #334155;
-  --brand-to: #c2410c;
-  --brand-gradient: linear-gradient(135deg, #334155 0%, #242e3b 55%, #9b3412 100%);
-  --brand-glow: rgba(51, 65, 85, 0.30);
-  --brand-glow-strong: rgba(194, 65, 12, 0.18);
-  --brand-soft: #f1f3f6;
+/*
+ * Hero type breathing with the viewport instead of jumping at 640px. The
+ * lower stops are the 360px phone, the upper stops the 1280px desktop; every
+ * step stays above the 13px floor applied to Arabic UI text below.
+ */
+.qura-hero-title {
+  font-size: clamp(1.5rem, 4.4vw, 2.25rem);
+  line-height: 1.15;
+}
+.qura-hero-heading {
+  font-size: clamp(1.125rem, 3.4vw, 1.5rem);
+  line-height: 1.2;
+}
+.qura-hero-time {
+  font-size: clamp(1.25rem, 4vw, 1.75rem);
+  line-height: 1.15;
+}
+.qura-hero-copy {
+  font-size: clamp(0.875rem, 2.8vw, 1.125rem);
+  line-height: 1.7;
 }
 
-:root[data-palette='lavender'] {
-  --primary-50: 244 241 256;
-  --primary-100: 233 227 255;
-  --primary-200: 214 206 253;
-  --primary-300: 186 173 249;
-  --primary-400: 152 133 242;
-  --primary-500: 126 60 239;
-  --primary-600: 109 40 217;
-  --primary-700: 92 33 183;
-  --primary-800: 77 28 151;
-  --primary-900: 65 24 126;
-  --primary-950: 37 15 73;
-  /* Fresh leaf green on lavender. */
-  --accent-50: 244 251 237;
-  --accent-100: 230 243 212;
-  --accent-200: 202 232 172;
-  --accent-300: 165 212 120;
-  --accent-400: 122 184 67;
-  --accent-500: 79 132 16;
-  --accent-600: 64 102 14;
-  --accent-700: 53 83 15;
-  --accent-800: 45 69 17;
-  --accent-900: 39 59 16;
-  --surface-light: 245 242 256;
-  --surface-dark: 20 16 32;
-  --brand-from: #6d28d9;
-  --brand-to: #15803d;
-  --brand-gradient: linear-gradient(135deg, #6d28d9 0%, #4d1c97 55%, #40660e 100%);
-  --brand-glow: rgba(109, 40, 217, 0.30);
-  --brand-glow-strong: rgba(21, 128, 61, 0.18);
-  --brand-soft: #f5f3ff;
+/* The prayer hero owns a larger clock than the home greeting. Kept separate so
+   changing it here never resizes the shared home hero time. */
+.prayer-hero-time {
+  font-size: clamp(40px, 7vw, 64px);
+  line-height: 1.05;
 }
+
+/*
+ * One search shape for every shelf. Inline start/end keep the glass on the
+ * right in RTL while the clear affordance stays on the left; the field itself
+ * is capped so it never stretches across a tablet-sized page.
+ */
+.app-search-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 48rem;
+}
+
+.app-search-input {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  padding-inline-start: 2.75rem;
+  padding-inline-end: 1rem;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.app-search-input--clear {
+  padding-inline-end: 3.5rem;
+}
+
+/* One text-field contract: note, suggestion and every search field. Inline
+   utility classes used to disagree about the surface, the border and the
+   placeholder; now only the padding and the type differ between them. */
+.app-field,
+.app-search-input {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.app-field {
+  width: 100%;
+  min-height: 44px;
+  border-radius: var(--radius-md);
+  padding: 0.6rem 0.75rem;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.app-field::placeholder,
+.app-search-input::placeholder {
+  color: var(--text-secondary);
+  opacity: 1;
+}
+
+.app-field:focus-visible,
+.app-search-input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+/* One touch contract for sliders too. The font-size slider used to be an 8px
+   strip — visually slim but almost impossible to grab on a phone. The input now
+   fills 44px while the track stays thin and both parts follow the theme tokens. */
+.app-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.app-range::-webkit-slider-runnable-track {
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--primary-soft);
+}
+.app-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-top: -0.5rem;
+  border: 2px solid var(--surface);
+  border-radius: 999px;
+  background: var(--primary);
+}
+.app-range::-moz-range-track {
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--primary-soft);
+}
+.app-range::-moz-range-thumb {
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 2px solid var(--surface);
+  border-radius: 999px;
+  background: var(--primary);
+}
+.app-range:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 999px;
+}
+
+.app-search-icon {
+  position: absolute;
+  inset-inline-start: 0.9rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--primary);
+  pointer-events: none;
+}
+
+.app-search-clear {
+  position: absolute;
+  inset-inline-end: 0.35rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+}
+
+.app-search-clear:hover {
+  background: var(--surface-soft);
+  color: var(--primary-dark);
+}
+
+/* One reading-side accent for both home feature cards. A straight 3px strip
+   inset from the rounded corners replaces the curved border: both cards share
+   this one rule, so the two edges cannot drift apart. */
+.app-featured-card {
+  position: relative;
+}
+.app-featured-card::before {
+  content: '';
+  position: absolute;
+  inset-block: 0.85rem;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: 0;
+  background: var(--gold);
+  pointer-events: none;
+}
+
+/* Copy is a quiet secondary action; sharing is the one primary action. */
+.app-copy-action,
+.app-share-action {
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+}
+
+.app-copy-action {
+  border: 1px solid var(--border-strong);
+  background: color-mix(in srgb, var(--surface-soft) 90%, var(--primary) 10%);
+  color: var(--primary-dark);
+}
+
+.app-share-action {
+  background: var(--primary);
+  color: var(--text-on-primary);
+}
+
+/* A share control that keeps its word beside the icon still gets the primary
+   token and the 44px height; only its width follows the label. */
+.app-share-action--labeled {
+  width: auto;
+  padding-inline: 0.75rem;
+}
+
+.app-copy-action:hover {
+  background: var(--primary-soft);
+}
+
+.app-share-action:hover {
+  filter: brightness(1.08);
+}
+
+.app-copy-action:disabled,
+.app-share-action:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* A short, staggered entrance for shelves; the reduced-motion block below
+   switches every animation off, so this never moves for a reader who opted out. */
+@keyframes cardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.card-enter {
+  animation: cardEnter 200ms cubic-bezier(.2, .8, .2, 1) both;
+}
+
+.card-enter:nth-child(2) { animation-delay: 40ms; }
+.card-enter:nth-child(3) { animation-delay: 80ms; }
+.card-enter:nth-child(4) { animation-delay: 120ms; }
+.card-enter:nth-child(5) { animation-delay: 160ms; }
+.card-enter:nth-child(n + 6) { animation-delay: 200ms; }
 
 /*
  * Icon style — a document-level presentation choice, set on <html> from the saved
@@ -649,36 +1034,19 @@ html.dark {
   stroke-width: 2.6;
 }
 
-/*
- * The reader's chrome tokens, stated for everywhere the reading shell is not. Its
- * sheets rise from the foot of the page wherever they are opened — the surah view's
- * ayah choice opens the very same sheet — and there it is the app's own theme that
- * dresses them, not the reading mode. Inside .mushaf-shell every one of these is
- * re-declared, so the reading mode keeps the last word where it belongs; these are
- * only the answer everywhere else. The dark set rides on `html` only: the reader
- * also puts a bare `.dark` class on a sheet's panel to reach Tailwind's variants,
- * and these values must not reach in there to outrank the mode's own.
- */
+/* Reader chrome: every value points at a semantic token, so the sheet and
+   the app answer to the same light/dark switch without duplicate rules. */
 :root {
-  --panel: rgb(var(--surface-light));
-  --line: rgb(var(--primary-100));
-  --fg: rgb(var(--primary-900));
-  --fg-muted: rgb(120 108 88);
-  --chip: rgb(var(--primary-50));
-  --chip-fg: rgb(var(--primary-700));
-  --accent: rgb(var(--accent-500));
-  --on-accent: #ffffff;
-}
-
-/* The app's dark theme, so a sheet raised outside the shell answers to it. */
-html.dark {
-  --panel: rgb(var(--surface-dark));
-  --line: rgb(var(--primary-800));
-  --fg: rgb(var(--primary-100));
-  --fg-muted: rgb(190 183 167);
-  --chip: rgb(var(--primary-900));
-  --chip-fg: rgb(var(--primary-200));
-  --accent: rgb(var(--accent-500));
+  --panel: var(--surface);
+  --line: var(--border);
+  --fg: var(--text);
+  --fg-muted: var(--text-secondary);
+  --chip: var(--primary-soft);
+  --chip-fg: var(--primary-dark);
+  --accent: var(--primary);
+  --accent-soft: var(--primary-soft);
+  --on-accent: var(--text-on-primary);
+  --field: var(--surface-soft);
 }
 
 * {
@@ -686,25 +1054,47 @@ html.dark {
 }
 
 @layer base {
+  /* One motion signature for every interactive surface. The curve is shared
+     with the utility below so a hover and a card lift move the same way. */
   @media (prefers-reduced-motion: no-preference) {
     button,
     a,
     input,
     select,
     textarea,
-    [role='button'] {
+    [role='button'],
+    [role='switch'],
+    .app-card-surface,
+    .collection-card,
+    .scholar-stat {
       transition:
-        color 160ms ease,
-        background-color 160ms ease,
-        border-color 160ms ease,
-        box-shadow 180ms ease,
-        opacity 160ms ease;
+        color 200ms cubic-bezier(.2, .8, .2, 1),
+        background-color 200ms cubic-bezier(.2, .8, .2, 1),
+        border-color 200ms cubic-bezier(.2, .8, .2, 1),
+        box-shadow 200ms cubic-bezier(.2, .8, .2, 1),
+        opacity 200ms cubic-bezier(.2, .8, .2, 1),
+        transform 200ms cubic-bezier(.2, .8, .2, 1);
+    }
+
+    button:hover:not(:disabled),
+    a:hover,
+    [role='button']:hover {
+      filter: brightness(1.05);
     }
 
     button:active:not(:disabled),
     [role='button']:active {
-      transform: scale(0.985);
+      transform: scale(.985);
     }
+  }
+
+  /* A finger-sized floor, not a redesign: controls already larger keep their
+     size, and a deliberately tiny inline control can opt out. */
+  button:not([data-compact-target]),
+  [role='button']:not([data-compact-target]),
+  [role='switch']:not([data-compact-target]) {
+    min-height: 44px;
+    min-width: 44px;
   }
 
   button:focus-visible,
@@ -712,36 +1102,83 @@ html.dark {
   input:focus-visible,
   select:focus-visible,
   textarea:focus-visible,
-  [role='button']:focus-visible {
-    outline: 2px solid rgb(var(--accent-500));
+  [role='button']:focus-visible,
+  [role='switch']:focus-visible {
+    outline: 2px solid var(--primary);
     outline-offset: 2px;
   }
 
-  html.dark :is(button, a, input, select, textarea, [role='button']):focus-visible {
-    outline-color: rgb(var(--accent-300));
+  button:disabled,
+  [role='button'][aria-disabled='true'] {
+    cursor: not-allowed;
+    opacity: .5;
+  }
+
+  /* Reader-only privacy choice. Nothing leaves the device either way. */
+  [data-hide-streaks='true'] [data-streak] {
+    display: none !important;
+  }
+
+  .hadith-text {
+    font-size: 22px;
+    line-height: 2.3;
+  }
+
+  [data-hadith-size='small'] .hadith-text {
+    font-size: 18px;
+  }
+
+  [data-hadith-size='medium'] .hadith-text {
+    font-size: 22px;
+  }
+
+  [data-hadith-size='large'] .hadith-text {
+    font-size: 27px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    scroll-behavior: auto !important;
+    transition: none !important;
   }
 }
 
 html {
   font-family: 'Cairo', 'Tajawal', sans-serif;
-  color-scheme: light;
 }
 
-html.dark {
-  color-scheme: dark;
+/* The web half of «تجاهل حجم الخط في النظام». */
+html[data-system-font='pinned'] {
+  font-size: 16px;
 }
 
 body {
   font-family: 'Cairo', 'Tajawal', sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  /* Painted on the page itself so the overscroll area at the top and foot of a
-     phone keeps the theme's paper rather than flashing the browser's white. */
-  background-color: rgb(var(--surface-light));
+  background-color: var(--bg);
+  color: var(--text);
 }
 
-html.dark body {
-  background-color: rgb(var(--surface-dark));
+/* U+FDFA is a presentation-form ligature, not a symbol Cairo covers. The Quran
+   face is bundled and draws all its presentation forms; Amiri and the generic
+   serif stay behind it for faces that do not ship the ligature. */
+.prophet-salla {
+  font-family: 'Amiri Quran', 'Amiri', 'Noto Naskh Arabic', serif;
+  font-weight: 400;
+  unicode-bidi: isolate;
+}
+
+/* Arabic-Indic digits in the UI face can read like V / Λ for ٦ ٧ ٨. The bundled
+   Amiri Quran face draws all ten with distinct Arabic forms; only the square
+   surah number uses it, leaving the card's words on the UI face. */
+.surah-number {
+  font-family: 'Amiri Quran', 'Amiri', serif;
+  font-variant-numeric: normal;
 }
 
 #root {
@@ -750,6 +1187,51 @@ html.dark body {
 
 .safe-bottom {
   padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.375rem);
+}
+
+/*
+ * The mobile tab bar: a 64px row plus the device's home-indicator inset,
+ * pinned to the full width below the 768px rung. The desktop rail replaces it
+ * from `md` up, so never both are painted at once.
+ */
+.qura-tab-bar {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 50;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.qura-tab-bar__row {
+  display: flex;
+  height: 64px;
+  align-items: stretch;
+  justify-content: space-around;
+  gap: 0.5rem;
+  padding-inline: 0.5rem;
+}
+
+/*
+ * 200% zoom on a 390px phone leaves ~195 CSS px. Five tabs can no longer fit a
+ * 36px icon well and a one-line label there; because the bar is fixed, the
+ * overflowing RTL-most tabs were clipped without growing the document's scroll
+ * width. Tighten the row, let the 12px labels wrap, and opt the tabs out of the
+ * global 44px button floor (their 64px row is already the touch target).
+ */
+@media (max-width: 22rem) {
+  .qura-tab-bar__row {
+    gap: 0.125rem;
+    padding-inline: 0.25rem;
+  }
+  .qura-tab-bar__icon {
+    width: 1.5rem;
+  }
+  .qura-tab-bar__label {
+    overflow-wrap: anywhere;
+    line-height: 1.05;
+    text-align: center;
+  }
 }
 
 /* RTL support */
@@ -791,55 +1273,71 @@ html.dark body {
    is already in the bundle. `--fs` is the base Quran size; the reader's zoom sets it.
    ============================================================ */
 /*
- * Day: a clean white page. White paper, neutral ink, and every rule, medallion, band
- * and wash in one warm graphite — nothing on the sheet is yellow, so the only colour
- * in the day frame comes from the app's own theme around it. Night states the same
- * six tokens in gold below and the whole page changes register with them.
+ * The printed sheet: ivory paper, dark ink, gold frame. Reading modes change
+ * only the paper/ink pair; rules, numbers and headings always use --gold.
+ * Tajweed marks live in their own variables so they can be tuned separately.
  */
 .mushaf-page {
-  --paper: #ffffff;
-  --ink: #141414;
-  --frame: #57534e;
-  --frame-soft: rgba(87, 83, 78, 0.35);
-  --wash: rgba(87, 83, 78, 0.07);
-  /* What the selected and the bookmarked ayah wear, and the ink that goes on the
-     frame's own disc: all three are answered from the sheet's palette, so night has
-     only to restate them for the whole page to agree with itself. */
-  --selected-wash: rgba(15, 23, 42, 0.12);
-  --bookmark-wash: rgba(15, 23, 42, 0.07);
-  --meaning-word: #946200;
-  --meaning-underline: rgba(148, 98, 0, 0.72);
-  --frame-on: #ffffff;
-  --spine: rgba(87, 83, 78, 0.11);
+  --paper: var(--paper-ivory);
+  --ink: var(--ink-ivory);
+  --frame: var(--gold);
+  --frame-soft: color-mix(in srgb, var(--gold) 55%, transparent);
+  --wash: color-mix(in srgb, var(--gold) 13%, transparent);
+  --selected-wash: color-mix(in srgb, var(--gold) 24%, transparent);
+  --bookmark-wash: color-mix(in srgb, var(--gold) 15%, transparent);
+  --hl-green: rgba(47, 122, 53, 0.34);
+  --hl-red: rgba(188, 58, 53, 0.32);
+  --hl-yellow: rgba(214, 154, 30, 0.38);
+  --hl-blue: rgba(42, 98, 172, 0.32);
+  /* The lower edge names the same colour without asking the reader to read a
+     faint wash against the paper. Fixed hues, so every paper mode agrees. */
+  --hl-green-edge: #2F7A35;
+  --hl-red-edge: #BC3A35;
+  --hl-yellow-edge: #D69A1E;
+  --hl-blue-edge: #2A62AC;
+  /* Opaque quiet inks: each clears 4.5:1 on #FBF7EA and #F1E6CF.
+     Fixed hexes, not app-theme tokens: the reader can show a light sheet while
+     the app is dark, and `--primary-dark` / `--gold-text` flip light there. */
+  --tajweed-madd: #0A4F3A;
+  --tajweed-hamza: #7A5610;
+  --tajweed-qalqala: #A63A30;
+  --tajweed-sajdah: #083D2D;
+  /* Ayah numerals sit on the sheet, not on the app surface. The app's --gold-text
+     flips light in dark mode, which would put light ink on the ivory sheet; keep a
+     fixed darker gold for light/sepia paper and a light gold for the night sheet. */
+  --gold-ink: #7A5610;
+  --frame-on: var(--surface);
+  --spine: color-mix(in srgb, var(--gold) 28%, transparent);
+  --page-sheen:
+    radial-gradient(130% 78% at 50% 0%, rgba(255, 255, 255, .72), transparent 62%),
+    radial-gradient(110% 68% at 50% 100%, color-mix(in srgb, var(--primary) 5%, transparent), transparent 64%),
+    linear-gradient(180deg, rgba(255, 255, 255, .3), transparent 32%);
+  --page-shadow:
+    0 32px 60px -32px rgba(10, 61, 46, .24),
+    0 10px 22px rgba(10, 61, 46, .08),
+    inset 0 0 0 1px rgba(255, 255, 255, .9),
+    inset 0 0 0 2px color-mix(in srgb, var(--gold) 30%, transparent);
+  --page-inner-rule: color-mix(in srgb, var(--gold) 45%, transparent);
   --fs: 26px;
-  /* The reader's default line height (its spacing formula at 100%), so a page that
-     passes no spacing of its own — the surah view — typesets exactly as the reader. */
   --lh: 1.9;
 
   position: relative;
   width: 100%;
   min-height: 20rem;
   padding: 2.4rem 2.8rem 4.6rem 3.15rem;
-  border-radius: 1rem;
+  border-radius: var(--radius-sm);
   color: var(--ink);
   background-color: var(--paper);
-  background-image:
-    radial-gradient(130% 78% at 50% 0%, rgba(255, 255, 255, 0.5), transparent 62%),
-    radial-gradient(110% 68% at 50% 100%, rgba(87, 83, 78, 0.06), transparent 64%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.2), transparent 32%);
-  box-shadow:
-    0 32px 60px -32px rgba(15, 23, 42, 0.45),
-    0 10px 22px rgba(15, 23, 42, 0.1),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.6),
-    inset 0 0 0 2px rgba(87, 83, 78, 0.1);
+  background-image: var(--page-sheen);
+  box-shadow: var(--page-shadow);
 }
 
 .mushaf-page::before {
   content: '';
   position: absolute;
-  inset: 0.8rem 0.9rem 1rem 0.9rem;
-  border: 1px solid rgba(87, 83, 78, 0.2);
-  border-radius: 0.7rem;
+  inset: .8rem .9rem 1rem .9rem;
+  border: 1px solid var(--page-inner-rule);
+  border-radius: .7rem;
   pointer-events: none;
 }
 
@@ -847,51 +1345,59 @@ html.dark body {
   content: '';
   position: absolute;
   z-index: 0;
-  top: 0.4rem;
+  top: .4rem;
   right: 0;
-  bottom: 0.4rem;
-  width: 0.55rem;
-  border-radius: 0 1rem 1rem 0;
+  bottom: .4rem;
+  width: .55rem;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   background: linear-gradient(90deg, transparent, var(--spine));
   pointer-events: none;
 }
 
-.mushaf-page--night {
-  --paper: #191510;
-  --ink: #ede3cd;
-  --frame: #cfa95c;
-  --frame-soft: rgba(207, 169, 92, 0.4);
-  --wash: rgba(207, 169, 92, 0.1);
-  --selected-wash: rgba(207, 169, 92, 0.3);
-  --bookmark-wash: rgba(207, 169, 92, 0.16);
-  --meaning-word: #f2c66d;
-  --meaning-underline: rgba(242, 198, 109, 0.82);
-  --frame-on: #171008;
-  --spine: rgba(207, 169, 92, 0.12);
+.mushaf-page--sepia {
+  --paper: var(--paper-sepia);
+  --ink: var(--ink-sepia);
+}
 
-  /*
-   * The light sheet's sheen is a highlight bouncing off paper. Inherited unchanged on a
-   * dark sheet it is just white paint, and it washed the top third of every night page
-   * grey. The night sheet gets the same shape of light in its own colour instead: a
-   * warm bloom from the head of the page, and rules in gold rather than brown.
-   *
-   * The gold above is the gold the chrome wears — the reader's accent, its frame and
-   * its fittings are one colour at different strengths, which is what makes the frame
-   * and the page read as one object rather than a theme over a template.
-   */
-  background-image:
-    radial-gradient(130% 78% at 50% 0%, rgba(207, 169, 92, 0.1), transparent 62%),
-    radial-gradient(110% 68% at 50% 100%, rgba(207, 169, 92, 0.05), transparent 64%),
-    linear-gradient(180deg, rgba(237, 227, 205, 0.05), transparent 32%);
-  box-shadow:
-    0 26px 55px -22px rgba(0, 0, 0, 0.85),
-    0 3px 8px rgba(0, 0, 0, 0.45),
-    inset 0 0 0 1px rgba(207, 169, 92, 0.22);
+/* One night sheet. The same class is also the shared night wash modifier, so
+   the page and the chrome around it cross the light boundary together. */
+.mushaf-page--night {
+  --paper: var(--paper-night);
+  --ink: var(--ink-night);
+  --gold-ink: #E0BC66;
+  --frame-on: var(--paper-night);
+  --frame-soft: color-mix(in srgb, var(--gold) 58%, transparent);
+  --wash: color-mix(in srgb, var(--gold) 16%, transparent);
+  --selected-wash: color-mix(in srgb, var(--gold) 36%, transparent);
+  --bookmark-wash: color-mix(in srgb, var(--gold) 22%, transparent);
+  --hl-green: rgba(47, 122, 53, 0.5);
+  --hl-red: rgba(188, 58, 53, 0.48);
+  --hl-yellow: rgba(214, 154, 30, 0.54);
+  --hl-blue: rgba(42, 98, 172, 0.48);
+  --hl-green-edge: #2F7A35;
+  --hl-red-edge: #BC3A35;
+  --hl-yellow-edge: #D69A1E;
+  --hl-blue-edge: #2A62AC;
+  --tajweed-madd: #7FD1B0;
+  --tajweed-hamza: #E0BC66;
+  --tajweed-qalqala: #DC7A6C;
+  --tajweed-sajdah: #A9D9C4;
+  --spine: color-mix(in srgb, var(--gold) 12%, transparent);
+  --page-sheen:
+    radial-gradient(130% 78% at 50% 0%, color-mix(in srgb, var(--gold) 10%, transparent), transparent 62%),
+    radial-gradient(110% 68% at 50% 100%, color-mix(in srgb, var(--gold) 5%, transparent), transparent 64%),
+    linear-gradient(180deg, rgba(255, 255, 255, .04), transparent 32%);
+  --page-shadow:
+    0 26px 55px -22px rgba(0, 0, 0, .9),
+    0 3px 8px rgba(0, 0, 0, .5),
+    inset 0 0 0 1px color-mix(in srgb, var(--gold) 22%, transparent);
+  --page-inner-rule: color-mix(in srgb, var(--gold) 42%, transparent);
 }
 
 .mushaf-page--night::before {
-  border-color: rgba(207, 169, 92, 0.18);
+  border-color: var(--page-inner-rule);
 }
+
 
 /* A restrained triple rule gives the page a printed, illuminated-manuscript edge. */
 .mushaf-frame {
@@ -917,7 +1423,7 @@ html.dark body {
   right: 0.16rem;
   width: 0.7rem;
   height: 1.8rem;
-  background: linear-gradient(180deg, #d1a34b, #9d7125);
+  background: linear-gradient(180deg, rgb(var(--accent-400)), rgb(var(--accent-800)));
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%);
   filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.2));
   pointer-events: none;
@@ -941,88 +1447,26 @@ html.dark body {
 }
 
 .mushaf-bookmark-error {
+  display: flex;
   flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
   margin: 0.35rem 0.75rem 0;
   padding: 0.45rem 0.7rem;
-  border: 1px solid var(--danger, #b42318);
+  border: 1px solid var(--danger, var(--danger));
   border-radius: 0.7rem;
-  background: var(--danger-soft, #fef3f2);
-  color: var(--danger, #b42318);
+  background: var(--danger-soft, var(--danger-soft));
+  color: var(--danger, var(--danger));
   font-size: 0.78rem;
   text-align: center;
 }
 
 .mushaf-page--night .mushaf-ribbon {
-  background: linear-gradient(180deg, #f0cf79, #b88936);
+  background: linear-gradient(180deg, var(--gold), var(--gold-text));
 }
 
-.mushaf-scroll-control {
-  position: absolute;
-  z-index: 20;
-  top: 50%;
-  left: max(0.25rem, calc((100vw - 54rem) / 2 - 2.9rem));
-  display: flex;
-  width: 2.5rem;
-  min-height: 10.5rem;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.35rem;
-  padding: 0.45rem 0.25rem;
-  border: 1px solid var(--line);
-  border-radius: 1.15rem;
-  background: color-mix(in srgb, var(--panel) 94%, transparent);
-  box-shadow: 0 8px 24px rgb(15 23 42 / 0.16);
-  transform: translateY(-50%);
-  backdrop-filter: blur(12px);
-}
 
-.mushaf-scroll-control__toggle {
-  display: grid;
-  width: 1.9rem;
-  height: 1.9rem;
-  place-items: center;
-  flex: 0 0 auto;
-  border-radius: 0.7rem;
-  background: var(--accent);
-  color: var(--on-accent);
-}
-
-.mushaf-scroll-control__toggle[aria-pressed='true'] {
-  background: var(--gold);
-  color: var(--on-gold);
-}
-
-.mushaf-scroll-control__speed {
-  position: relative;
-  display: flex;
-  min-height: 7.1rem;
-  flex: 1 1 auto;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  color: var(--fg-muted);
-}
-
-.mushaf-scroll-control__speed > span {
-  font-size: 0.65rem;
-  font-variant-numeric: tabular-nums;
-  color: var(--fg);
-}
-
-.mushaf-scroll-control__range {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 5.9rem;
-  height: 1.2rem;
-  margin: 0;
-  transform: translate(-50%, -50%) rotate(-90deg);
-  accent-color: var(--accent);
-  cursor: pointer;
-}
-
-/* Corner rosettes sit over the rules like small illuminated seals. */
 .mushaf-corner {
   position: absolute;
   z-index: 1;
@@ -1032,7 +1476,7 @@ html.dark body {
   padding: 0.08rem;
   color: var(--frame);
   background: var(--paper);
-  filter: drop-shadow(0 1px 1px rgba(15, 23, 42, 0.14));
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.14));
 }
 .mushaf-corner--tr { top: -0.64rem; right: -0.64rem; }
 .mushaf-corner--tl { top: -0.64rem; left: -0.64rem; }
@@ -1047,16 +1491,16 @@ html.dark body {
   top: 2.9rem;
   bottom: 4.6rem;
   left: 1rem;
-  width: 1.1rem;
+  width: 1.35rem;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
   font-family: 'Cairo', sans-serif;
-  font-size: 0.52rem;
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  color: var(--frame);
+  letter-spacing: 0;
+  color: var(--gold-text);
   opacity: 0.95;
   user-select: none;
 }
@@ -1079,32 +1523,76 @@ html.dark body {
  * to be the one that renders — leading with the Google "Amiri" broke the match whenever
  * the webfont arrived, and every measured break drifted.
  */
-.mushaf-body {
+.mushaf-body,
+.mushaf-line {
   position: relative;
   z-index: 1;
   font-family: 'Amiri Quran', 'Amiri', serif;
   font-size: var(--fs);
   line-height: var(--lh, 1.9);
+  /*
+   * The printed page is a column of a fixed measure (COLUMN_EM in mushafFlow.ts, handed in
+   * as `--mushaf-column`). Letting the paragraph stretch to the sheet width changes where
+   * the browser breaks lines and hands justification more slack to push into the gaps,
+   * which is exactly the wide, uneven spacing a printed mushaf never shows. Pinning the
+   * measure keeps the same words on the same line as the flow table, so justification only
+   * absorbs the few percent the table left behind. `margin-inline: auto` centres the
+   * column in whatever room the sheet gives it.
+   *
+   * `--word-extra` is the reader's word-spacing choice, added to the measure so it can
+   * survive justification (justification otherwise cancels `word-spacing` exactly).
+   */
+  width: calc(var(--mushaf-column, 18.08em) + var(--word-extra, 0em));
+  /*
+   * The printed measure is a type design, not a permission to leave the sheet. When the
+   * reader enlarges the letters the same em count grows wider than the page's content
+   * box, and a right-to-left paragraph escapes over the left border. Capping it at the
+   * page keeps the words inside at every size and lets the browser re-wrap into the room
+   * the sheet actually has.
+   */
+  max-width: 100%;
+  margin-inline: auto;
   text-align: justify;
-  text-align-last: center;
   text-justify: inter-word;
-  letter-spacing: var(--letter-gap, 0.01em);
+  letter-spacing: var(--letter-gap, 0);
   word-spacing: var(--word-gap, normal);
   color: var(--ink);
   text-shadow: 0 0 0 rgba(0, 0, 0, 0.02);
 }
 
-/* The reader's page rules apply to every mushaf page — the surah view included — so the
-   two screens never drift apart. Only the narrow screen keeps its own tighter margins. */
-@media (max-width: 480px) {
-  .mushaf-page {
-    padding: 1.8rem 1.35rem 4.6rem 3rem;
-  }
+/*
+ * One line of the printed page, drawn from `getPageLines()`.
+ *
+ * Every line is its own block, so the browser never re-wraps the text and never gets to
+ * decide where a line ends — the flow table already did, against the same measure. The
+ * only slack justification has to distribute is what the table's own greedy fit left
+ * over, which is less than one word per line: the gaps stay even and narrow, the way a
+ * printed mushaf sets them. No block margins: the lines stack on the leading exactly.
+ */
+.mushaf-line {
+  margin-block: 0;
+  text-align-last: justify;
+}
 
-  .mushaf-margin {
-    left: 0.65rem;
-    width: 0.9rem;
-  }
+/* Every line stays exactly where the flow table measured it. Zoom scales the whole
+   sheet from the reader, so no paragraph here is ever re-wrapped by the browser. */
+
+/* The closing line of a surah is short by nature; stretching it across the column would
+   blow its few gaps wide open. A printed page lets it finish where it finishes. */
+.mushaf-line--surah-end {
+  text-align-last: center;
+}
+
+/* One surah ends and the next begins further down the same page: the closing ayah gets
+   clear paper before the new surah's band, so the two read as two surahs rather than two
+   verses of one. The band's own top margin is only a hair for every other case. */
+.mushaf-line--surah-end + .mushaf-banner {
+  margin-top: 1.5rem;
+}
+
+/* The continuous surah view (not the page-turner) keeps a centred last line. */
+.mushaf-body {
+  text-align-last: center;
 }
 
 /* A wide sheet needs proportionate margins, or the frame crowds the text at the edges. */
@@ -1142,12 +1630,30 @@ html.dark body {
   background: var(--wash);
   border-radius: 0.15rem;
 }
-.mushaf-word--has-meaning {
-  color: var(--meaning-word);
-  text-decoration: underline dotted var(--meaning-underline);
-  text-underline-offset: 0.12em;
-  text-decoration-thickness: 1px;
+
+/* Hifz's "hide text" mask keeps the printed word box and its ordinary space;
+   only the ink goes transparent, so its lines break exactly like reading mode. */
+.mushaf-word--mask,
+.mushaf-word--mask:hover {
+  color: transparent;
+  background: color-mix(in srgb, var(--primary) 28%, var(--paper));
+  border-radius: 0.15rem;
+  cursor: pointer;
 }
+.mushaf-page--tajweed .mushaf-word--tajweed-madd { color: var(--tajweed-madd); }
+.mushaf-page--tajweed .mushaf-word--tajweed-hamza { color: var(--tajweed-hamza); }
+.mushaf-page--tajweed .mushaf-word--tajweed-qalqala { color: var(--tajweed-qalqala); }
+.mushaf-page--tajweed .mushaf-sajdah { color: var(--tajweed-sajdah); }
+
+/* A gloss marker is a reading aid, not part of the printed type: a thin dotted
+   rule in the secondary ink, never a gold tint. Scoped to the mushaf page so the
+   surah view's AyahSpan words keep their clean treatment. */
+.mushaf-page--show-meanings .mushaf-word--has-meaning {
+  text-decoration: underline dotted var(--text-secondary);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.16em;
+}
+
 .mushaf-word:focus-visible,
 button.mushaf-ayah-mark:focus-visible {
   outline: 2px solid var(--frame);
@@ -1155,22 +1661,37 @@ button.mushaf-ayah-mark:focus-visible {
 }
 
 /* Use the bundled Quran font's printed ayah-end sign so its numeral and ornament stay
-   together and scale with the page without changing the ayah's line rhythm. */
+   together and scale with the page without changing the ayah's line rhythm.
+
+   The button hugs the glyph. It used to be a fixed 1.45em circle, which left ~6px of
+   hollow ring on each side of the ornament at page size; add the space that already
+   separates one ayah from the next and every ayah began after a double-wide hole. A
+   printed mushaf leaves nothing but the ordinary word space there. Keeping the old
+   height keeps the glyph exactly where it sat — vertical-align: middle aligns the
+   box's midpoint, and the glyph stays centred in the box whatever its width. */
 button.mushaf-ayah-mark {
   position: relative;
   isolation: isolate;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: calc(var(--fs) * 1.45);
-  height: calc(var(--fs) * 1.45);
-  margin: 0 0.12em;
+  width: auto;
+  height: calc(var(--fs) * 1.05);
+  /*
+   * The flow table reserved exactly 1.15em for an end-of-ayah mark (AYAH_MARK_EM) while
+   * measuring every line. The bundled face draws the ornament at 1.279em, so leaving its
+   * advance at that width makes every line that carries a marker slightly wider than the
+   * measure it was broken against — and the last word of those lines wraps. Cancelling the
+   * extra in the side bearings (the ornament's ink is narrower than its advance) brings the
+   * mark back to the width the line breaks were computed for, without shrinking the glyph.
+   */
+  margin: 0 -0.065em;
   border: 0;
   border-radius: 50%;
-  color: var(--frame);
+  color: var(--gold-ink);
   background: transparent;
   line-height: 1;
-  vertical-align: middle;
+  vertical-align: baseline;
   user-select: none;
   padding: 0;
   font-family: inherit;
@@ -1190,16 +1711,18 @@ span.mushaf-ayah-mark {
   width: 1.5em;
   height: 1.5em;
   margin: 0 0.12em;
-  border: 1px solid var(--frame);
   border-radius: 50%;
   background:
     radial-gradient(circle at center, var(--paper) 0 52%, transparent 54%),
     linear-gradient(135deg, var(--wash), transparent 48%, var(--wash));
+  /* The circle is drawn with soft inset rings. A solid gold border here used to
+     read as a clickable control; gold stays ornament, and the numeral uses the
+     darker --gold-text for contrast. */
   box-shadow:
-    inset 0 0 0 2px var(--paper),
-    inset 0 0 0 3px var(--frame-soft),
-    0 1px 2px rgba(15, 23, 42, 0.12);
-  color: var(--frame);
+    inset 0 0 0 1px var(--frame-soft),
+    inset 0 0 0 3px var(--paper),
+    0 1px 2px rgba(0, 0, 0, 0.12);
+  color: var(--gold-ink);
   font-size: 0.58em;
   font-weight: 700;
   line-height: 1;
@@ -1208,17 +1731,48 @@ span.mushaf-ayah-mark {
   cursor: default;
 }
 
+/* The surah reader's medallion is a button (the ayah line itself must not be, or its
+   word buttons become nested controls), but it keeps the printed circle's exact shape
+   and weight instead of the page-turning mushaf's larger ornament button. */
+button.mushaf-ayah-mark--choice {
+  width: 1.5em;
+  height: 1.5em;
+  margin: 0 0.12em;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at center, var(--paper) 0 52%, transparent 54%),
+    linear-gradient(135deg, var(--wash), transparent 48%, var(--wash));
+  box-shadow:
+    inset 0 0 0 1px var(--frame-soft),
+    inset 0 0 0 3px var(--paper),
+    0 1px 2px rgba(0, 0, 0, 0.12);
+  color: var(--gold-ink);
+  font-size: 0.58em;
+  font-weight: 700;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+/* The continuous reader keeps its compact medallion but prints the same decorated
+   ayah-end sign as the page-turning mushaf. The glyph rule below is sized for the
+   full page (`--fs`); here the button already sets the medallion's scale. */
+button.mushaf-ayah-mark--choice .mushaf-ayah-mark__glyph {
+  font-size: 1em;
+  text-shadow: none;
+}
+
 .mushaf-ayah-mark__glyph {
   display: inline-block;
   color: inherit;
   font-family: 'Amiri Quran', 'Amiri', serif;
-  font-size: calc(var(--fs) * 0.8);
-  font-weight: 400;
+  font-size: var(--fs);
+  font-weight: 500;
   line-height: 1;
   white-space: nowrap;
   direction: rtl;
   unicode-bidi: isolate;
-  transform: translateY(-0.02em);
+  vertical-align: baseline;
+  transform: translateY(0);
   text-shadow: 0 0.5px 0 var(--paper);
 }
 
@@ -1260,7 +1814,7 @@ button.mushaf-ayah-mark:focus-visible {
   background:
     linear-gradient(90deg, transparent, var(--frame-soft), transparent) top / 42% 1px no-repeat,
     linear-gradient(180deg, var(--wash), transparent 82%);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18), 0 1px 3px rgba(15, 23, 42, 0.05);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18), 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 .mushaf-banner::before {
   content: '';
@@ -1275,7 +1829,7 @@ button.mushaf-ayah-mark:focus-visible {
   top: 50%;
   left: 0.42rem;
   padding: 0 0.12rem;
-  color: var(--frame);
+  color: var(--gold-text);
   background: var(--paper);
   font-family: 'Amiri', serif;
   font-size: calc(var(--fs) * 0.52);
@@ -1287,14 +1841,15 @@ button.mushaf-ayah-mark:focus-visible {
   font-size: calc(var(--fs) * 0.8);
   font-weight: 700;
   line-height: 1.4;
+  color: var(--gold-text);
 }
 .mushaf-banner__meta {
   font-family: 'Cairo', sans-serif;
-  font-size: 0.55rem;
+  font-size: 12px;
   font-weight: 500;
-  letter-spacing: 0.04em;
+  letter-spacing: 0;
   line-height: 1.3;
-  color: var(--frame);
+  color: var(--gold-text);
 }
 
 /* The band and the basmala sit close together so a stack of them stays compact. */
@@ -1304,10 +1859,10 @@ button.mushaf-ayah-mark:focus-visible {
   margin: 0 0 0.8rem;
   font-family: 'Amiri', serif;
   font-size: calc(var(--fs) * 0.82);
-  line-height: 1.65;
+  line-height: 1.9;
   text-align: center;
-  letter-spacing: 0.03em;
-  color: var(--frame);
+  letter-spacing: 0;
+  color: var(--gold-text);
 }
 .mushaf-basmala__rule {
   display: inline-block;
@@ -1318,14 +1873,18 @@ button.mushaf-ayah-mark:focus-visible {
   background: var(--frame-soft);
 }
 
+/* The prostration sign a printed mushaf sets after the ayah: the ۩ rosette in the
+   mushaf's own face, inline with the text — never a word set beneath the page. Cairo
+   and the generic faces draw that codepoint as a bare arch, so Amiri Quran has to be
+   the one that leads, exactly as it does for the ayah around it. */
 .mushaf-sajdah {
-  margin: 0 0 0.7rem;
-  font-family: 'Cairo', sans-serif;
-  font-size: 0.62rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-align: center;
-  color: var(--frame);
+  display: inline;
+  margin: 0 0.08em;
+  font: inherit;
+  color: inherit;
+  user-select: none;
+  direction: rtl;
+  unicode-bidi: isolate;
 }
 
 /* The folio is set into the lower frame, with enough clear paper above it for the text. */
@@ -1346,9 +1905,9 @@ button.mushaf-ayah-mark:focus-visible {
   background: var(--paper);
   box-shadow: 0 0 0 0.22rem var(--paper), inset 0 0 0 1px var(--frame-soft);
   font-family: 'Cairo', sans-serif;
-  font-size: 0.72rem;
+  font-size: 12px;
   font-weight: 700;
-  color: var(--frame);
+  color: var(--gold-text);
 }
 .mushaf-folio::before,
 .mushaf-folio::after {
@@ -1362,38 +1921,29 @@ button.mushaf-ayah-mark:focus-visible {
 .mushaf-folio::after { left: calc(100% + 0.45rem); }
 
 /* ============================================================
-   Mushaf reader chrome — the frame around the sheet.
-
-   The reader is one design top to bottom: a bar above the page, a dock
-   below it, and sheets that rise from the foot. Every colour comes from
-   a token the reading mode sets (day / night), so the controls
-   and the page read as one object instead of a themed sheet sitting in
-   an unrelated app bar. Nothing here uses Tailwind's `dark:` variants on
-   purpose: the reading mode and the app theme are two different choices
-   and both have to work in any combination.
+   Mushaf reader chrome — one identity in every reading mode.
+   Day uses the app's surfaces; every night paper uses the same lifted green/gold
+   ramp instead of the old brown, navy and graphite sheets.
    ============================================================ */
 .mushaf-shell {
-  --surface: rgb(var(--surface-light));
-  --panel: #ffffff;
-  --line: rgb(var(--primary-100));
-  --fg: rgb(var(--primary-900));
-  --fg-muted: rgb(107 114 128);
-  --accent: rgb(var(--primary-600));
-  --accent-soft: rgb(var(--primary-50));
-  --on-accent: #ffffff;
-  --chip: rgb(var(--primary-50));
-  --chip-fg: rgb(var(--primary-700));
-  /* The marked star and the dot it leaves in the jump grid are a step of the page's
-     own frame rather than a colour of their own: graphite in day, gold after dark. */
-  --gold: #57534e;
-  --on-gold: #ffffff;
-  /* A control sitting above its track — the selected jump tab — and the fittings that
-     follow the reader rather than the app: text selection, the scrollbar, a hover. */
-  --raised: var(--panel);
-  --selection: rgb(var(--primary-500) / 0.3);
-  --scroll-thumb: rgb(var(--primary-500) / 0.3);
-  --scroll-thumb-hover: rgb(var(--primary-500) / 0.5);
-  --hover: rgb(15 23 42 / 0.05);
+  --surface: var(--bg);
+  --panel: var(--surface);
+  --line: var(--border);
+  --fg: var(--text);
+  --fg-muted: var(--text-secondary);
+  --accent: var(--primary);
+  --accent-soft: var(--primary-soft);
+  --on-accent: var(--text-on-primary);
+  --chip: var(--primary-soft);
+  --chip-fg: var(--primary-dark);
+  --field: var(--surface-soft);
+  --gold: var(--gold);
+  --on-gold: var(--text-on-primary);
+  --raised: var(--surface);
+  --selection: color-mix(in srgb, var(--primary) 30%, transparent);
+  --scroll-thumb: color-mix(in srgb, var(--gold) 30%, transparent);
+  --scroll-thumb-hover: color-mix(in srgb, var(--gold) 50%, transparent);
+  --hover: color-mix(in srgb, var(--primary) 8%, transparent);
 
   position: fixed;
   inset: 0;
@@ -1403,53 +1953,70 @@ button.mushaf-ayah-mark:focus-visible {
   overflow: hidden;
   background: var(--surface);
   color: var(--fg);
-  /* Native controls (the jump field, scrollbars) follow the mode
-     rather than always drawing themselves as light widgets on a dark page. */
   color-scheme: light;
 }
 
-.dark .mushaf-shell[data-mode='day'] {
+:root.dark .mushaf-shell[data-mode='day'],
+:root[data-theme='dark'] .mushaf-shell[data-mode='day'] {
   color-scheme: dark;
-  --surface: rgb(var(--surface-dark));
-  --panel: #101c16;
-  --line: rgb(var(--primary-800));
-  --fg: rgb(var(--primary-100));
-  --fg-muted: rgb(156 163 175);
-  --accent: rgb(var(--primary-500));
-  --accent-soft: rgb(var(--primary-900));
-  --chip: rgb(var(--primary-900));
-  --chip-fg: rgb(var(--primary-200));
-  --hover: rgb(255 255 255 / 0.06);
+  --surface: var(--bg);
+  --panel: var(--surface);
+  --line: var(--border);
+  --fg: var(--text);
+  --fg-muted: var(--text-secondary);
+  --accent: var(--primary);
+  --accent-soft: var(--primary-soft);
+  --chip: var(--primary-soft);
+  --chip-fg: var(--primary);
+  --field: var(--surface-soft);
 }
 
-/*
- * Night: the manuscript read by lamplight. One warm ramp runs the whole frame — the
- * sheet behind everything deepest, the chrome a step above it, controls a step above
- * that — and a single gold does the accent, the frame and the fittings, so nothing
- * around the page competes with it. Every value is a step in that ramp rather than a
- * colour chosen to match its neighbour, which is what keeps a dark UI from reading as
- * a stack of unrelated darks.
- */
 .mushaf-shell[data-mode='night'] {
   color-scheme: dark;
-  --surface: #0a0a09;
-  --panel: #17140f;
-  --line: #2c261b;
-  --fg: #ece4d1;
-  --fg-muted: #a99d84;
-  --accent: #cfa95c;
-  --accent-soft: #2e2718;
-  --on-accent: #171008;
-  --chip: #1f1b14;
-  --chip-fg: #e5d9b8;
-  --gold: #d9b56a;
-  --on-gold: #171008;
-  --raised: #282218;
-  --selection: rgb(207 169 92 / 0.34);
-  --scroll-thumb: rgb(207 169 92 / 0.3);
-  --scroll-thumb-hover: rgb(207 169 92 / 0.5);
-  --hover: rgb(207 169 92 / 0.12);
+  --surface: #0C1512;
+  --panel: var(--surface-soft);
+  --line: var(--border);
+  --fg: #EDE3C8;
+  --fg-muted: color-mix(in srgb, var(--fg) 70%, var(--panel) 30%);
+  --accent: var(--gold);
+  --accent-soft: var(--gold-soft);
+  --on-accent: #12100B;
+  --chip: var(--gold-soft);
+  --chip-fg: var(--gold);
+  --field: var(--surface-soft);
+  --gold: var(--gold);
+  --on-gold: #12100B;
+  --raised: var(--surface-soft);
+  --selection: color-mix(in srgb, var(--gold) 34%, transparent);
+  --scroll-thumb: color-mix(in srgb, var(--gold) 30%, transparent);
+  --scroll-thumb-hover: color-mix(in srgb, var(--gold) 50%, transparent);
+  --hover: color-mix(in srgb, var(--gold) 12%, transparent);
 }
+
+.mushaf-shell[data-paper='sepia'],
+:root.dark .mushaf-shell[data-paper='sepia'],
+:root[data-theme='dark'] .mushaf-shell[data-paper='sepia'] {
+  color-scheme: light;
+  --surface: var(--bg);
+  --panel: var(--surface);
+  --line: var(--border);
+  --fg: var(--text);
+  --fg-muted: var(--text-secondary);
+  --accent: var(--primary);
+  --accent-soft: var(--primary-soft);
+  --on-accent: var(--text-on-primary);
+  --chip: var(--primary-soft);
+  --chip-fg: var(--primary-dark);
+  --field: var(--surface-soft);
+  --gold: var(--gold);
+  --on-gold: var(--text-on-primary);
+  --raised: var(--panel);
+  --selection: color-mix(in srgb, var(--primary) 28%, transparent);
+  --scroll-thumb: color-mix(in srgb, var(--gold) 30%, transparent);
+  --scroll-thumb-hover: color-mix(in srgb, var(--gold) 50%, transparent);
+  --hover: color-mix(in srgb, var(--primary) 10%, transparent);
+}
+
 
 .mushaf-shell button:focus-visible,
 .mushaf-shell input:focus-visible,
@@ -1478,22 +2045,30 @@ button.mushaf-ayah-mark:focus-visible {
    and one gold hairline where the panel meets the page behind it. */
 .mushaf-shell[data-mode='night'] .mushaf-sheet__panel {
   box-shadow:
-    0 -26px 60px -26px rgb(0 0 0 / 0.9),
-    0 -1px 0 rgb(207 169 92 / 0.14);
+    0 -26px 60px -26px rgba(0, 0, 0, .7),
+    0 -1px 0 color-mix(in srgb, var(--gold) 14%, transparent);
 }
 
 .mushaf-shell[data-mode='night'] .mushaf-sheet__backdrop {
-  background: rgb(0 0 0 / 0.68);
+  background: rgba(0, 0, 0, .68);
 }
 
 /* The one hero action in night is struck gold rather than painted it — a shallow
    gradient, enough to read as metal without becoming a highlight of its own. */
 .mushaf-shell[data-mode='night'] .mushaf-tool--primary {
-  background: linear-gradient(180deg, #dab871, #c49a4c);
+  background: var(--primary);
+  color: var(--text-on-primary);
 }
 
 /* ---- Top bar ---- */
 .mushaf-topbar {
+  position: relative;
+  /* The shell is a fixed flex column: the bar is its own row, never painted over
+     the scroll row. An explicit z-index keeps any absolutely positioned chrome
+     from slipping between the two, and the opaque panel hides scrolled text. */
+  z-index: 2;
+  flex: 0 0 auto;
+  isolation: isolate;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
@@ -1501,7 +2076,9 @@ button.mushaf-ayah-mark:focus-visible {
   padding: 0.5rem 0.65rem;
   padding-top: calc(env(safe-area-inset-top, 0px) + 0.5rem);
   background: var(--panel);
-  border-bottom: 1px solid var(--line);
+  /* A quiet border is still a meaningful boundary at the top of the reader:
+     use the checked UI token so it clears 3:1 in both themes. */
+  border-bottom: 1px solid var(--ui-border);
   /* On a wide screen the bar's controls stay in a readable measure
      instead of flying to the two edges of the viewport. */
   max-width: 56rem;
@@ -1524,7 +2101,7 @@ button.mushaf-ayah-mark:focus-visible {
 }
 
 .mushaf-heading__meta {
-  font-size: 0.68rem;
+  font-size: 12px;
   line-height: 1.4;
   color: var(--fg-muted);
   white-space: nowrap;
@@ -1535,15 +2112,16 @@ button.mushaf-ayah-mark:focus-visible {
 .mushaf-actions {
   display: flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.5rem;
 }
 
 .mushaf-iconbtn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.35rem;
-  height: 2.35rem;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--ui-border);
   border-radius: 0.8rem;
   background: var(--chip);
   color: var(--chip-fg);
@@ -1563,11 +2141,13 @@ button.mushaf-ayah-mark:focus-visible {
 
 .mushaf-iconbtn[aria-pressed='true'],
 .mushaf-iconbtn[aria-expanded='true'] {
+  border-color: transparent;
   background: var(--accent);
   color: var(--on-accent);
 }
 
 .mushaf-iconbtn--gold[aria-pressed='true'] {
+  border-color: transparent;
   background: var(--gold);
   color: var(--on-gold);
 }
@@ -1586,6 +2166,43 @@ button.mushaf-ayah-mark:focus-visible {
      its own scroll as it does; the browser's anchoring would correct it a second time. */
   overflow-anchor: none;
 }
+
+/*
+ * Phone gutters are the other half of `mushafTextColumnWidth()`: 4px of scroll padding
+ * and 16px of page padding on each side leave exactly the printed 18.08em column at
+ * 360px. These have to sit after the base `.mushaf-scroll` declaration to win over it —
+ * otherwise the flow table's line breaks no longer match the browser's column and a
+ * measured line re-wraps at the last word.
+ */
+@media (max-width: 767px) {
+  .mushaf-scroll {
+    padding: 0.75rem 0.25rem 1rem;
+  }
+  .mushaf-page {
+    padding: 1.5rem 1rem 3rem;
+  }
+  /* Three 44px actions leave little room for the title column on a phone. Let the
+     juz/hizb line wrap instead of ellipsing away the hizb; the bar keeps its own row
+     so nothing is painted over by the scrolling page. */
+  .mushaf-topbar {
+    gap: 0.25rem;
+    padding-inline: 0.4rem;
+  }
+  .mushaf-heading__title {
+    font-size: 0.84rem;
+  }
+  .mushaf-heading__meta {
+    flex-wrap: wrap;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    font-size: 11px;
+  }
+  .mushaf-actions {
+    gap: 0.25rem;
+  }
+}
+
 
 /*
  * Both ways of travelling lay the same sheet down: one column of type. The turn is the
@@ -1616,13 +2233,21 @@ button.mushaf-ayah-mark:focus-visible {
 .mushaf-stack {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 0.5rem;
 }
 
 .mushaf-leaf {
   /* A flex item refuses to drop below its min-content width by default; a sheet of
      type has to be allowed to, or one long word would widen the whole stack. */
   min-width: 0;
+}
+
+/* Only the outer edges of a stack carry rosettes. Two neighbouring pages used to
+   put their bottom and top corners into the same narrow band and repeat the
+   ornament; hiding the trailing pair leaves one quiet boundary and no empty strip. */
+.mushaf-stack .mushaf-leaf:not(:last-child) .mushaf-corner--br,
+.mushaf-stack .mushaf-leaf:not(:last-child) .mushaf-corner--bl {
+  display: none;
 }
 
 @keyframes mushaf-fade-in {
@@ -1770,7 +2395,7 @@ button.mushaf-ayah-mark:focus-visible {
   border-radius: 0.8rem;
   background: var(--chip);
   color: var(--chip-fg);
-  font-size: 0.74rem;
+  font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
   transition: background-color 0.18s ease;
@@ -1830,7 +2455,7 @@ button.mushaf-ayah-mark:focus-visible {
 .mushaf-zoom__value {
   min-width: 2.5rem;
   text-align: center;
-  font-size: 0.7rem;
+  font-size: 13px;
   font-weight: 700;
   color: var(--fg-muted);
   font-variant-numeric: tabular-nums;
@@ -1859,7 +2484,7 @@ button.mushaf-ayah-mark:focus-visible {
   position: relative;
   display: flex;
   flex-direction: column;
-  max-height: min(85vh, 46rem);
+  max-height: min(85dvh, 46rem);
   background: var(--panel);
   color: var(--fg);
   border-top: 1px solid var(--line);
@@ -1872,13 +2497,18 @@ button.mushaf-ayah-mark:focus-visible {
   outline: none;
 }
 
+.mushaf-sheet__panel[data-dragging='true'] {
+  animation: none;
+  transition: none;
+}
+
 /* On a wide screen the sheet stops hugging the bottom and reads as a dialog. */
 @media (min-width: 768px) {
   .mushaf-sheet { justify-content: center; padding: 1.5rem; }
   .mushaf-sheet__panel {
-    width: min(100%, 40rem);
+    width: min(100%, 32.5rem);
     margin-inline: auto;
-    max-height: min(80vh, 40rem);
+    max-height: min(70vh, 40rem);
     border: 1px solid var(--line);
     border-radius: 1.5rem;
   }
@@ -1886,20 +2516,71 @@ button.mushaf-ayah-mark:focus-visible {
 }
 
 .mushaf-sheet__grip {
+  width: 3.5rem;
+  height: 1.25rem;
+  flex: 0 0 auto;
+  margin: 0.2rem auto 0;
+  border-radius: 999px;
+  cursor: grab;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mushaf-sheet__grip::after {
+  content: '';
   width: 3rem;
   height: 0.3rem;
-  margin: 0.55rem auto 0;
   border-radius: 999px;
   background: var(--line);
 }
 
 .mushaf-sheet__head {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
   padding: 0.4rem 0.75rem 0.55rem;
   border-bottom: 1px solid var(--line);
+}
+
+/* The tafsir step's close is a plain ✕ at the reader's usual left edge: no chip,
+   no fill, but the same 44px touch target and focus ring as every other control. */
+.mushaf-sheet__close--bare {
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.75rem;
+  color: var(--fg-muted);
+}
+.mushaf-sheet__close--bare:hover {
+  color: var(--fg);
+  background: var(--accent-soft);
+}
+.mushaf-sheet__close--bare:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.mushaf-sheet__back {
+  display: inline-flex;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  border-radius: 0.75rem;
+  color: var(--fg-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.mushaf-sheet__back:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 .mushaf-sheet__title {
@@ -2068,7 +2749,7 @@ button.mushaf-ayah-mark:focus-visible {
   align-items: center;
   gap: 0.4rem;
   color: var(--fg-muted);
-  font-size: 0.68rem;
+  font-size: 12px;
 }
 
 .mushaf-page-legend__current {
@@ -2080,7 +2761,7 @@ button.mushaf-ayah-mark:focus-visible {
   border-radius: 0.3rem;
   background: var(--accent);
   color: var(--on-accent);
-  font-size: 0.6rem;
+  font-size: 12px;
   font-weight: 800;
 }
 
@@ -2096,7 +2777,7 @@ button.mushaf-ayah-mark:focus-visible {
   position: absolute;
   top: 0.3rem;
   inset-inline-end: 0.45rem;
-  font-size: 0.6rem;
+  font-size: 12px;
   font-weight: 700;
   opacity: 0.55;
   font-variant-numeric: tabular-nums;
@@ -2115,7 +2796,7 @@ button.mushaf-ayah-mark:focus-visible {
 }
 
 .mushaf-cell__sub {
-  font-size: 0.66rem;
+  font-size: 12px;
   font-weight: 500;
   opacity: 0.75;
 }
@@ -2130,7 +2811,7 @@ button.mushaf-ayah-mark:focus-visible {
   align-items: center;
   gap: 0.5rem;
   margin: 0 0 0.5rem;
-  font-size: 0.7rem;
+  font-size: 12px;
   font-weight: 800;
   color: var(--fg-muted);
 }
@@ -2164,11 +2845,11 @@ button.mushaf-ayah-mark:focus-visible {
   align-items: center;
   gap: 0.2rem;
   /* Tall enough that the segment reads as a control, not a label. */
-  padding: 0.75rem 0.4rem;
+  padding: 0.85rem 0.45rem;
   border-radius: 1rem;
   background: var(--chip);
   color: var(--chip-fg);
-  font-size: 0.76rem;
+  font-size: 0.8rem;
   font-weight: 700;
   transition:
     background-color 0.18s ease,
@@ -2185,10 +2866,469 @@ button.mushaf-ayah-mark:focus-visible {
   color: var(--on-accent);
 }
 
+.mushaf-highlight-picker {
+  margin-top: 0.75rem;
+}
+
+.mushaf-highlight-picker__label {
+  margin-bottom: 0.5rem;
+  color: var(--fg-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.mushaf-highlight-picker__colors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.mushaf-highlight-picker__swatch {
+  display: inline-flex;
+  width: 2.25rem;
+  height: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--panel);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--line);
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1;
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+.mushaf-highlight-picker__swatch[aria-pressed='true'] {
+  transform: scale(1.12);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.mushaf-highlight-picker__swatch:focus-visible,
+.mushaf-highlight-picker__clear:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.mushaf-highlight-picker__clear {
+  min-height: 2rem;
+  padding: 0.25rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--fg);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.mushaf-highlight-picker__clear[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* One compact key serves the picker and the saved-ayah list: the glyph is the
+   non-colour cue, the word names the colour without claiming a hifz state. */
+.mushaf-highlight-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.8rem;
+  margin-top: 0.6rem;
+  color: var(--fg-muted);
+  font-size: 0.75rem;
+}
+.mushaf-highlight-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.mushaf-highlight-legend__dot {
+  display: inline-flex;
+  width: 1.25rem;
+  height: 1.25rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* One 56px player for both readers. Fixed above the tab bar, clear of the
+   safe area, and deliberately outside the ayah sheet: closing the menu must not
+   cut the recitation. */
+.app-voice-dock {
+  position: fixed;
+  inset-inline: 0;
+  bottom: calc(4rem + 1px + env(safe-area-inset-bottom, 0px));
+  z-index: 40;
+  box-sizing: border-box;
+  height: 56px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: 0 -8px 24px -20px rgb(0 0 0 / 0.7);
+}
+.app-voice-dock__progress {
+  position: absolute;
+  inset-block-start: -1px;
+  inset-inline-start: 0;
+  height: 2px;
+  width: var(--voice-progress, 0%);
+  background: var(--primary);
+}
+.app-voice-dock__card {
+  display: flex;
+  height: 100%;
+  width: 100%;
+  max-width: 56rem;
+  align-items: center;
+  gap: 6px;
+  margin-inline: auto;
+  padding: 0 0.75rem;
+}
+.app-voice-dock__text {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+.app-voice-dock__title {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app-voice-dock__meta {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app-voice-dock__control {
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+}
+.app-voice-dock__control:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.app-voice-dock__control:focus-visible,
+.app-voice-dock__play:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+.app-voice-dock__play {
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+}
+.app-voice-dock__play svg {
+  display: block;
+}
+/* The recited ayah is the heart of the expanded player: the bundled Uthmani
+   face, a calm reading size and the same tokens as the rest of the sheet. */
+.app-voice-dock__ayah-text {
+  font-family: var(--font-quran);
+  font-size: clamp(1.25rem, 5vw, 1.625rem);
+  line-height: 1.9;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.app-voice-dock__ayah-sign {
+  margin-inline-start: 0.25em;
+  color: var(--primary);
+  font-size: 0.8em;
+}
+
+.mushaf-mini-play {
+  background: var(--primary);
+  color: var(--text-on-primary);
+}
+.mushaf-mini-play:hover {
+  background: var(--primary-dark);
+}
+
+.mushaf-ayah-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.mushaf-ayah-actions__button {
+  display: flex;
+  min-height: 60px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 12px;
+  background: var(--chip);
+  color: var(--chip-fg);
+  font-size: 12px;
+  font-weight: 700;
+  transition: background-color 0.2s cubic-bezier(.2,.8,.2,1), color 0.2s cubic-bezier(.2,.8,.2,1);
+}
+.mushaf-ayah-actions__button[aria-expanded='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/* Bookmark is a state, not a colour-coded action. The filled icon and primary
+   fill say «محفوظة», and the label stays text — never a gold action chip. */
+.mushaf-ayah-actions__button--saved {
+  background: var(--primary);
+  color: var(--text-on-primary);
+}
+.mushaf-ayah-actions__button--saved svg {
+  fill: currentColor;
+}
+
+/* Share is one button with two answers: the apps that can take the ayah, or the
+   clipboard. Keeping Copy inside this menu leaves the bar free for the colour
+   section, without taking the reader to a second dialog for a two-choice ask. */
+.mushaf-ayah-share-menu {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--chip);
+}
+.mushaf-ayah-share-menu__item {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 10px;
+  color: var(--chip-fg);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  transition: background-color 0.2s cubic-bezier(.2,.8,.2,1), color 0.2s cubic-bezier(.2,.8,.2,1);
+}
+.mushaf-ayah-share-menu__item:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.mushaf-action-notice {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--fg-muted);
+  text-align: center;
+}
+
+/* Three papers plus auto in one row: the swatch is the choice, the word is the name. */
+.mushaf-paper-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.mushaf-paper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.6rem 0.25rem;
+  border-radius: 1rem;
+  background: var(--chip);
+  color: var(--chip-fg);
+  font-size: 12px;
+  font-weight: 700;
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.1s ease;
+}
+
+.mushaf-paper:active {
+  transform: scale(0.97);
+}
+
+.mushaf-paper[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.mushaf-paper__swatch {
+  display: block;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid color-mix(in srgb, var(--gold) 28%, transparent);
+  border-radius: var(--radius-sm);
+  box-shadow:
+    inset 0 0 0 3px rgba(255, 255, 255, .35),
+    inset 0 1px 2px rgba(255, 255, 255, .5),
+    var(--shadow-sm);
+}
+
+.mushaf-paper__swatch--ivory {
+  background: var(--paper-ivory);
+}
+
+.mushaf-paper__swatch--sepia {
+  background: var(--paper-sepia);
+}
+
+.mushaf-paper__swatch--night {
+  border-color: color-mix(in srgb, var(--gold) 50%, transparent);
+  background: var(--paper-night);
+}
+
+.mushaf-paper__swatch--auto {
+  border-color: color-mix(in srgb, var(--gold) 50%, transparent);
+  background: linear-gradient(135deg, var(--paper-ivory) 0 48%, var(--paper-sepia) 52% 72%, var(--paper-night) 76%);
+}
+
+/* The header's one-tap paper switch: the current sheet as a small round swatch. */
+.mushaf-paper-dot {
+  display: block;
+  width: 1.05rem;
+  height: 1.05rem;
+  border: 1px solid color-mix(in srgb, var(--gold) 32%, transparent);
+  border-radius: 50%;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, .5),
+    var(--shadow-sm);
+}
+
+.mushaf-paper-dot--ivory {
+  background: var(--paper-ivory);
+}
+
+.mushaf-paper-dot--sepia {
+  background: var(--paper-sepia);
+}
+
+.mushaf-paper-dot--night {
+  border-color: color-mix(in srgb, var(--gold) 60%, transparent);
+  background: var(--paper-night);
+}
+
+.mushaf-paper-dot--auto {
+  border-color: color-mix(in srgb, var(--gold) 60%, transparent);
+  background: linear-gradient(135deg, var(--paper-ivory) 0 48%, var(--paper-sepia) 52% 72%, var(--paper-night) 76%);
+}
+
+
+/* ============================================================
+   Smart day card (Home) — a time-of-day reminder that speaks the
+   language of the prayers rather than the clock.
+   ============================================================ */
+.smart-day-card--morning,
+.smart-day-card--midday,
+.smart-day-card--evening {
+  --smart-accent: var(--primary);
+  --smart-accent-strong: var(--primary);
+  --smart-accent-soft: var(--primary-soft);
+  --smart-on-accent: var(--text-on-primary);
+}
+
+
+/* Night lifts the badge ink with the surface; the light ink only belongs on
+   the light-time card. */
+:root.dark .smart-day-card--morning,
+:root[data-theme='dark'] .smart-day-card--morning {
+  --smart-accent-strong: var(--primary);
+  --smart-on-accent: var(--primary-deep);
+}
+
+:root.dark .smart-day-card--midday,
+:root.dark .smart-day-card--evening,
+:root[data-theme='dark'] .smart-day-card--midday,
+:root[data-theme='dark'] .smart-day-card--evening {
+  --smart-accent-strong: var(--primary);
+  --smart-on-accent: var(--text-on-primary);
+}
+
+.smart-day-card__pattern {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.4;
+  background-color: var(--primary-soft);
+  -webkit-mask-image: radial-gradient(120% 100% at 100% 0%, #000 0%, transparent 72%);
+  mask-image: radial-gradient(120% 100% at 100% 0%, #000 0%, transparent 72%);
+}
+
+.smart-day-card__icon {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex-shrink: 0;
+  border-radius: 0.9rem;
+  background: var(--smart-accent-soft);
+  color: var(--smart-accent-strong);
+}
+
+.smart-day-card__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: var(--smart-accent-soft);
+  color: var(--smart-accent-strong);
+  font-weight: 800;
+}
+
+.smart-day-card__action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.75rem;
+  border-radius: 0.85rem;
+  padding: 0.55rem 0.85rem;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition:
+    transform 0.1s ease,
+    box-shadow 0.18s ease,
+    background-color 0.18s ease;
+}
+
+.smart-day-card__action:active {
+  transform: scale(0.97);
+}
+
+.smart-day-card__action--primary {
+  background: var(--smart-accent);
+  color: var(--smart-on-accent);
+  box-shadow: 0 10px 20px -12px var(--smart-accent);
+}
+
+.smart-day-card__action--secondary {
+  border: 1px solid var(--border-strong);
+  background: color-mix(in srgb, var(--smart-accent-soft) 90%, var(--primary) 10%);
+  color: var(--smart-accent-strong);
+}
+
 /* What the chosen way of travelling does, so the pair above is not a guess. */
 .mushaf-hint {
   margin: 0.45rem 0 0;
-  font-size: 0.72rem;
+  font-size: 12px;
   line-height: 1.65;
   color: var(--fg-muted);
 }
@@ -2240,7 +3380,7 @@ button.mushaf-ayah-mark:focus-visible {
 
 .mushaf-word-analysis__book {
   padding: 0.4rem 0.55rem;
-  font-size: 0.72rem;
+  font-size: 12px;
 }
 
 /* A book with nothing to say about the tapped word stays visible — so the reader can
@@ -2281,7 +3421,7 @@ button.mushaf-ayah-mark:focus-visible {
 
 .mushaf-word-analysis__book-credit {
   margin: 0.4rem 0 0;
-  font-size: 0.72rem;
+  font-size: 12px;
   color: var(--fg-muted);
   text-align: center;
 }
@@ -2342,30 +3482,99 @@ button.mushaf-ayah-mark:focus-visible {
 .mushaf-voice__track strong {
   overflow: hidden;
   color: var(--fg);
-  font-size: 0.82rem;
+  font-size: 0.9rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .mushaf-voice__track small {
   color: var(--fg-muted);
-  font-size: 0.72rem;
+  font-size: 0.8rem;
 }
 
 .mushaf-voice__status {
   flex: 0 0 auto;
   margin-inline-start: auto;
-  padding: 0.25rem 0.5rem;
+  padding: 0.3rem 0.6rem;
   border-radius: 999px;
   background: var(--chip);
   color: var(--chip-fg);
-  font-size: 0.63rem;
+  font-size: 12px;
   font-weight: 700;
 }
 
 .mushaf-voice__status.is-loading {
   background: var(--accent-soft);
   color: var(--fg);
+}
+
+.mushaf-voice__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 0.5rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.75rem;
+  background: linear-gradient(135deg, var(--accent-soft) 0%, transparent 50%);
+  border: 1px solid var(--voice-frame-soft);
+}
+
+.mushaf-voice__info {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.mushaf-voice__icon {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.mushaf-voice__details {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.mushaf-voice__surah {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.mushaf-voice__ayah {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.mushaf-voice__ayah-display {
+  font-family: 'Amiri', serif;
+  font-size: 1.5rem;
+  line-height: 2;
+  text-align: center;
+  color: var(--fg);
+  padding: 0.8rem 1rem;
+  margin: 0.5rem 0;
+  border-radius: 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--voice-frame-soft);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.04);
+}
+
+.mushaf-voice__reciter-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--fg-muted);
+  padding: 0.4rem 0.7rem;
+  border-radius: 0.5rem;
+  background: var(--chip);
+  margin: 0.3rem 0 0.5rem 0;
+  width: fit-content;
 }
 
 .mushaf-voice__scope {
@@ -2379,7 +3588,7 @@ button.mushaf-ayah-mark:focus-visible {
   --frame: var(--voice-frame);
   --frame-soft: var(--voice-frame-soft);
   --wash: var(--accent-soft);
-  margin: 0;
+  margin: 0 0 0.8rem;
   padding: 0.45rem 0.25rem;
   text-align: justify;
   text-align-last: center;
@@ -2393,7 +3602,7 @@ button.mushaf-ayah-mark:focus-visible {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 0.76rem;
+  font-size: 0.82rem;
   font-weight: 600;
   color: var(--fg-muted);
 }
@@ -2465,7 +3674,7 @@ button.mushaf-ayah-mark:focus-visible {
   display: flex;
   justify-content: space-between;
   color: var(--fg-muted);
-  font-size: 0.68rem;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -2536,20 +3745,217 @@ button.mushaf-ayah-mark:focus-visible {
   min-width: 0;
   gap: 0.32rem;
   color: var(--fg-muted);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 700;
 }
 
 .mushaf-voice__settings .mushaf-select {
   width: 100%;
-  font-size: 0.72rem;
+  font-size: 0.8rem;
 }
 
 .mushaf-voice__repeat-note {
   margin: 0;
   color: var(--fg-muted);
-  font-size: 0.7rem;
+  font-size: 12px;
   text-align: center;
+}
+
+/* ── Voice panel: professional header ── */
+.mushaf-voice__header {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.9rem 0.9rem 0.7rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  margin-bottom: 0.8rem;
+}
+
+.mushaf-voice__icon {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  flex: 0 0 auto;
+  border-radius: 0.9rem;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.mushaf-voice__info {
+  flex: 1;
+  min-width: 0;
+}
+
+.mushaf-voice__surah {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--fg);
+  line-height: 1.2;
+}
+
+.mushaf-voice__ayah-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+}
+
+.mushaf-voice__ayah-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--fg-muted);
+}
+
+.mushaf-voice__ayah-number {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--accent);
+}
+
+.mushaf-voice__follow-badge {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.mushaf-voice__mode-badge {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  background: var(--chip);
+  color: var(--chip-fg);
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid var(--line);
+}
+
+.mushaf-voice__mode-label {
+  font-size: 12px;
+}
+
+/* ── Ayah text card ── */
+.mushaf-voice__ayah-card {
+  margin: 0 0 0.8rem;
+  padding: 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface);
+}
+
+.mushaf-verse {
+  font-family: 'Amiri', serif;
+  font-size: 1.35rem;
+  line-height: 1.9;
+  color: var(--ink);
+  text-align: right;
+  margin-bottom: 0.4rem;
+  direction: rtl;
+}
+
+.mushaf-verse-meta {
+  font-size: 12px;
+  color: var(--fg-muted);
+  text-align: right;
+}
+
+/* ── Reciter row ── */
+.mushaf-voice__reciter-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.8rem;
+  padding: 0.55rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface);
+}
+
+.mushaf-voice__reciter-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--fg-muted);
+  flex: 0 0 auto;
+}
+
+.mushaf-voice__reciter-value {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.mushaf-voice__reciter-select {
+  display: grid;
+  gap: 0.32rem;
+  margin: 0 0 0.8rem;
+}
+
+.mushaf-voice__reciter-select > span {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--fg-muted);
+}
+
+/* ── Segment active state ── */
+.mushaf-seg__item--active {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* ── Next ayah button ── */
+.mushaf-voice__next {
+  display: grid;
+  place-items: center;
+  width: 2.65rem;
+  height: 2.65rem;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--chip);
+  color: var(--chip-fg);
+  transition: background-color 0.18s ease, opacity 0.18s ease, transform 0.1s ease;
+}
+
+.mushaf-voice__next:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+
+.mushaf-voice__next:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+/* ── Settings grid ── */
+.mushaf-voice__settings-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.6rem;
+  margin: 0.5rem 0 0;
+}
+
+@media (min-width: 640px) {
+  .mushaf-voice__settings-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.mushaf-voice__setting {
+  display: grid;
+  gap: 0.32rem;
+}
+
+.mushaf-voice__setting > span {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--fg-muted);
 }
 
 .mushaf-select {
@@ -2630,6 +4036,7 @@ button.mushaf-ayah-mark:focus-visible {
      reader who had asked the system to keep still. A spinner does not vanish:
      without its rotation it reads as the static ring it always was, which is
      still an honest "something is happening". */
+  .card-enter,
   .animate-fade-in,
   .animate-slide-up,
   .animate-slide-down,
@@ -2641,6 +4048,15 @@ button.mushaf-ayah-mark:focus-visible {
   .animate-ping,
   .animate-bounce {
     animation: none;
+  }
+
+  /* No residue from a transition that was interrupted when the preference
+     changed: reduced motion means still, not briefly still. */
+  *,
+  ::before,
+  ::after {
+    transition: none !important;
+    animation: none !important;
   }
 }
 
@@ -2661,7 +4077,427 @@ button.mushaf-ayah-mark:focus-visible {
   display: none;
 }
 
+/* A hidden scrollbar hides the fact that the strip continues. These edge veils
+   say "there is more" without adding another scrollbar or covering the chips. */
+.app-tabs-wrap::before,
+.app-tabs-wrap::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0.375rem;
+  width: 1.5rem;
+  z-index: 1;
+  pointer-events: none;
+}
+.app-tabs-wrap::before {
+  right: 0;
+  background: linear-gradient(to left, var(--bg), transparent);
+}
+.app-tabs-wrap::after {
+  left: 0;
+  background: linear-gradient(to right, var(--bg), transparent);
+}
+@media (min-width: 768px) {
+  .app-tabs-wrap::before,
+  .app-tabs-wrap::after {
+    display: none;
+  }
+}
+
+/* The year map reads from gold (a little done) to green (all done). Each level
+   also carries a quiet edge, so the swatches stay distinguishable when two
+   neighbouring days sit side by side in either theme. */
+.heat-cell {
+  box-sizing: border-box;
+  border-radius: 3px;
+}
+.heat-cell--future {
+  border: 1px dashed var(--border-strong);
+  background: color-mix(in srgb, var(--surface-soft) 55%, transparent);
+}
+.heat-cell--empty {
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+}
+.heat-cell--partial {
+  border: 1px solid var(--gold);
+  background: var(--gold-soft);
+}
+.heat-cell--half {
+  border: 1px solid var(--primary);
+  background: var(--primary-soft);
+}
+.heat-cell--complete {
+  border: 1px solid var(--primary-dark);
+  background: var(--primary);
+}
+
+/* One panel for every small statistic: the week/month numbers, the task totals
+   and the history counters now share the same surface and edge. */
+.stat-tile {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+}
+
+/* A plan template and a due-review row are both a quiet tinted card with an
+   icon square. Only the icon and the action differ. */
+.template-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+}
+
 /* Smooth transitions */
 .transition-smooth {
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 200ms cubic-bezier(.2, .8, .2, 1);
+}
+
+/* ===========================================================================
+   Scholar hero, counters and collection cards — all two accents only.
+   Ivory surfaces carry the page; emerald and gold do the accents.
+   =========================================================================== */
+.scholar-hero {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid color-mix(in srgb, var(--gold) 32%, transparent);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(120% 90% at 50% -20%, color-mix(in srgb, var(--gold) 15%, transparent), transparent 62%),
+    linear-gradient(160deg, color-mix(in srgb, var(--primary) 8%, var(--surface)) 0%, var(--surface) 58%);
+  box-shadow:
+    0 1px 0 color-mix(in srgb, var(--gold) 14%, transparent) inset,
+    var(--shadow-md);
+}
+
+.scholar-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: .5;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%23C29A3E' stroke-width='1' stroke-opacity='0.28'%3E%3Cpath d='M32 2 L62 32 L32 62 L2 32 Z'/%3E%3Cpath d='M32 20 L44 32 L32 44 L20 32 Z'/%3E%3Ccircle cx='32' cy='32' r='3'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 64px 64px;
+  -webkit-mask-image: radial-gradient(130% 110% at 50% 0%, #000 0%, transparent 72%);
+  mask-image: radial-gradient(130% 110% at 50% 0%, #000 0%, transparent 72%);
+}
+
+.scholar-hero__medallion {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 5rem;
+  height: 5rem;
+  margin-inline: auto;
+  border-radius: var(--radius-md);
+  color: var(--text-on-primary);
+  background: var(--hero);
+  box-shadow: 0 10px 24px -10px color-mix(in srgb, var(--primary) 70%, transparent);
+}
+
+.scholar-hero__medallion::after {
+  content: '';
+  position: absolute;
+  inset: -.4rem;
+  border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+  border-radius: 1.95rem;
+}
+
+.scholar-hero__name {
+  font-family: var(--font-display);
+  font-size: clamp(1.7rem, 5.2vw, 2.4rem);
+  font-weight: 800;
+  letter-spacing: 0;
+  line-height: 1.25;
+}
+
+.scholar-hero__rule {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .55rem;
+  color: var(--gold-text);
+}
+
+.scholar-hero__rule::before,
+.scholar-hero__rule::after {
+  content: '';
+  height: 1px;
+  width: clamp(1.5rem, 12vw, 4rem);
+  background: linear-gradient(to var(--dir, left), transparent, currentColor);
+}
+
+.scholar-hero__rule::after {
+  --dir: right;
+}
+
+.scholar-stat {
+  border: 1px solid color-mix(in srgb, var(--gold) 24%, transparent);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  padding: .65rem .5rem;
+  text-align: center;
+  transition: transform .2s ease, border-color .2s ease;
+}
+
+.scholar-stat:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--gold) 50%, transparent);
+}
+
+.scholar-stat__value {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--primary);
+}
+
+.huwaini-stat {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  padding: .9rem .75rem;
+  color: var(--text-on-primary);
+  text-align: center;
+  background: var(--hero);
+  box-shadow: var(--shadow-sm);
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+
+.huwaini-stat:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.huwaini-stat__glow {
+  position: absolute;
+  inset-block-start: -2rem;
+  inset-inline-end: -2rem;
+  width: 6rem;
+  height: 6rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .16);
+  pointer-events: none;
+}
+
+.huwaini-stat__icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  margin-inline: auto;
+  margin-block-end: .5rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .2);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25);
+}
+
+.huwaini-stat__value {
+  position: relative;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.huwaini-stat__unit {
+  font-size: .75rem;
+  font-weight: 500;
+  opacity: .85;
+}
+
+.huwaini-stat__label {
+  position: relative;
+  margin-block-start: .15rem;
+  font-size: .75rem;
+  opacity: .9;
+}
+
+.collection-card {
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  border: 1px solid color-mix(in srgb, var(--gold) 22%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 6%, var(--surface)) 0%, var(--surface) 42%);
+  box-shadow: var(--shadow-sm);
+  transition: box-shadow .2s ease, transform .2s ease;
+}
+
+.collection-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.collection-card__cover {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 3.4rem;
+  height: 3.4rem;
+  flex: 0 0 auto;
+  border-radius: var(--radius-sm);
+  color: var(--text-on-primary);
+  background: var(--hero);
+  box-shadow: var(--shadow-sm);
+}
+
+.collection-card__cover::after {
+  content: '';
+  position: absolute;
+  inset-inline: 22%;
+  top: 50%;
+  height: 1px;
+  background: rgba(255, 255, 255, .4);
+}
+
+/* Six pairings, all inside the same two accents. */
+.collection-cover--a { background: linear-gradient(150deg, var(--primary), var(--primary-deep)); }
+.collection-cover--b { background: linear-gradient(150deg, var(--gold), var(--primary-dark)); }
+.collection-cover--c { background: linear-gradient(150deg, var(--primary-dark), var(--gold-text)); }
+.collection-cover--d { background: linear-gradient(150deg, var(--success), var(--primary-dark)); }
+.collection-cover--e { background: linear-gradient(150deg, var(--gold-text), var(--primary-deep)); }
+.collection-cover--f { background: linear-gradient(150deg, var(--primary-deep), var(--gold)); }
+
+.collection-card__progress {
+  height: .3rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--gold) 18%, transparent);
+  overflow: hidden;
+}
+
+.collection-card__progress > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(to left, var(--primary), var(--gold));
+  transition: width .5s ease;
+}
+
+
+/* ---------------------------------------------------------------------------
+   Final utilities. Keeping Tailwind's class names but resolving them through
+   the tokens above lets 5k+ call sites change palette without touching markup.
+   --------------------------------------------------------------------------- */
+@layer utilities {
+  .bg-white {
+    background-color: var(--surface);
+  }
+
+  /* Only solid emerald/gold fills swap to dark ink in night mode. A dark hero
+     gradient also carries `text-white`; it must keep white ink in both modes. */
+  :is(.bg-primary-400, .bg-primary-500, .bg-primary-600, .bg-primary-700, .bg-primary-800,
+      .bg-gold-300, .bg-gold-400, .bg-gold-500, .bg-gold-600,
+      .bg-accent-500, .bg-accent-600):is(.text-white) {
+    color: var(--text-on-primary);
+  }
+
+  .rounded-xl,
+  .rounded-2xl,
+  .rounded-3xl {
+    border-radius: var(--radius-sm);
+  }
+
+  .text-xs {
+    font-size: .75rem;
+  }
+
+  /* Decorative-looking gray text still has to clear 4.5:1. */
+  .text-gray-300 {
+    color: var(--text-secondary);
+  }
+}
+
+
+/* The azan overlay is a night surface in either app theme: keep its own ink
+   light instead of letting the theme's neutral ramp flip underneath it. */
+.azan-overlay :is(.text-slate-100, .text-slate-200, .text-slate-300, .text-slate-400) {
+  color: #E9F1ED;
+}
+.azan-overlay .text-slate-600 {
+  color: var(--gold);
+}
+.azan-overlay .bg-slate-800 {
+  background-color: #172620;
+}
+.azan-overlay .hover\:bg-slate-700:hover {
+  background-color: #24352E;
+}
+.azan-overlay :is(.border-white\/10, .ring-white\/10) {
+  border-color: rgba(255, 255, 255, .12);
+}
+
+
+/* Accessibility floor: Arabic secondary text never drops below 13px, and long
+   Arabic copy breathes at 1.9. Latin micro-labels keep their own 12px/rhythm. */
+[class~="text-[9px]"],
+[class~="text-[10px]"],
+[class~="text-[11px]"],
+[class~="text-[0.5625rem]"],
+[class~="text-[0.62rem]"],
+[class~="text-[0.625rem]"],
+[class~="text-[0.65rem]"],
+[class~="text-[0.6875rem]"],
+[class~="text-[0.7rem]"],
+[class~="text-[0.72rem]"],
+.text-xs,
+.smart-day-card__badge {
+  font-size: 13px;
+}
+
+:lang(en),
+[lang="en"] {
+  font-size: 12px !important;
+  letter-spacing: 0.04em !important;
+}
+
+/* Arabic UI text carries no tracking; only explicitly English labels keep theirs.
+   The wider element list closes the gaps left by generic wrappers and inline
+   labels. Mushaf lines are excluded: their reader-controlled tracking is part
+   of the printed-page layout, not UI letter spacing. */
+[dir="rtl"] :is(p, h1, h2, h3, h4, h5, h6, span, button, a, li, div, section, label, strong, small, td, th):not(:lang(en)):not(.quran-text):not(.mushaf-body):not(.mushaf-line):not(.mushaf-word) {
+  letter-spacing: 0 !important;
+}
+
+[dir="rtl"] p:not(.quran-text),
+[dir="rtl"] li {
+  line-height: 1.9;
+}
+
+/*
+ * Phase 6 interaction floor, kept unlayered so a utility such as `h-10` or
+ * `outline-none` cannot quietly take it back. The base-layer versions above
+ * document the intent; these are the ones the browser actually obeys.
+ */
+button:not([data-compact-target]),
+[role='button']:not([data-compact-target]),
+[role='switch']:not([data-compact-target]) {
+  min-width: 44px !important;
+  min-height: 44px !important;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role='button']:focus-visible,
+[role='switch']:focus-visible {
+  outline: 2px solid var(--primary) !important;
+  outline-offset: 2px !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  [role='button'],
+  [role='switch'] {
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform, filter !important;
+    transition-duration: 200ms !important;
+    transition-timing-function: cubic-bezier(.2, .8, .2, 1) !important;
+  }
 }

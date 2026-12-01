@@ -6,7 +6,7 @@ import { useOverlayDismiss } from '@/hooks/useOverlayDismiss';
 interface ConfirmDialogProps {
   open: boolean;
   title: string;
-  description?: string;
+  description?: React.ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
   /** Destructive confirmations paint the confirm button red and warn with an icon. */

@@ -15,7 +15,7 @@ import {
   composeWirdPrayers,
   composeWirdTasks,
   type WirdTaskRow,
-} from '@/utils/wirdWidget';
+} from '@/utils/quran/wirdWidget';
 
 const hifz = (portion: string, status = 'pending'): WirdTaskRow => ({
   type: 'hifz',
@@ -165,6 +165,6 @@ describe('composeWirdPrayers', () => {
     });
 
     expect(prayers[0].name).toBe('العصر');
-    expect(prayers[0].timeLabel).toBe('12:45 م');
+    expect(prayers[0].timeLabel).toBe('١٢:٤٥ م');
   });
 });

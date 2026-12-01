@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
 import { Sheet } from '@/components/mushaf/Sheet';
+import { LtrValue } from '@/components/LtrValue';
 import { toArabicNumber } from '@/data/surahs';
 import { formatBytes, WORD_MEANINGS } from '@/data/contentCatalog';
 import {
@@ -9,7 +10,7 @@ import {
   getWordMeanings,
   type WordMeaningHit,
   type WordMeaningsProgress,
-} from '@/utils/wordMeaningsService';
+} from '@/utils/quran/wordMeaningsService';
 import { useWordMeanings } from '@/hooks/useContent';
 
 export interface SelectedQuranWord {
@@ -119,12 +120,12 @@ export function WordAnalysisSheet({ selectedWord, onClose }: WordAnalysisSheetPr
       panelRef={panelRef}
     >
       <div className="mushaf-word-analysis">
-        <p className="mushaf-word-analysis__word" lang="ar" dir="rtl">
-          {selectedWord.word}
-        </p>
         <p className="mushaf-word-analysis__location">
           سورة {selectedWord.surahName} · الآية {toArabicNumber(selectedWord.ayahNumber)} · الكلمة{' '}
           {toArabicNumber(selectedWord.wordPosition)}
+        </p>
+        <p className="mushaf-word-analysis__word" lang="ar" dir="rtl">
+          {selectedWord.word}
         </p>
 
         {/* ---- The meaning, from the books on the device ---- */}
@@ -138,8 +139,8 @@ export function WordAnalysisSheet({ selectedWord, onClose }: WordAnalysisSheetPr
               <p className="mushaf-hint">
                 معاني غريب القرآن محفوظة في كتب {WORD_MEANINGS.books.length} مضمَّنة في البرنامج
                 (السراج، تذكرة الأريب، التبيان، كلمات القرآن). حمّلها مرة واحدة لتعمل بدون
-                إنترنت — {formatBytes(WORD_MEANINGS.downloadBytes)} مضغوطاً،{' '}
-                {formatBytes(WORD_MEANINGS.storedBytes)} على الجهاز.
+                إنترنت — <LtrValue>{formatBytes(WORD_MEANINGS.downloadBytes)}</LtrValue> مضغوطاً،{' '}
+                <LtrValue>{formatBytes(WORD_MEANINGS.storedBytes)}</LtrValue> على الجهاز.
               </p>
               <button
                 className="mushaf-seg__item mushaf-word-analysis__download"
@@ -248,7 +249,8 @@ export function WordAnalysisSheet({ selectedWord, onClose }: WordAnalysisSheetPr
               )}
 
               <p className="mushaf-word-analysis__credit">
-                المصدر: quranpedia.net · نسخة {WORD_MEANINGS.version}
+                المصدر: <LtrValue>quranpedia.net</LtrValue> · نسخة{' '}
+                <LtrValue>{WORD_MEANINGS.version}</LtrValue>
               </p>
             </>
           )}

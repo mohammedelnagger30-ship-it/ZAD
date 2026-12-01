@@ -1,47 +1,77 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { AUDIO_RECITERS, loadPreferredReciter, savePreferredReciter } from '@/data/audioReciters';
+import { loadPreferredReciter, savePreferredReciter } from '@/data/audioReciters';
 import { getSurah } from '@/data/surahs';
-import { loadSurahAudio, type SurahAudioSource, type VerseTiming } from '@/utils/quranAudio';
+import { loadSurahAudio, type SurahAudioSource, type VerseTiming } from '@/utils/audio/quranAudio';
 import { isSurahEnd, type MushafPrefs, type VoiceScope } from '@/components/mushaf/readerConfig';
+import {
+  registerAudioSource,
+  releaseAudioFocus,
+  takeAudioFocus,
+  unregisterAudioSource,
+} from '@/utils/audio/audioFocus';
 
 interface UseAyahVoiceOptions {
+  /** The ayah the reader last pressed. Its window can close while the voice goes on. */
   ayahChoice: { surahId: number; ayahNumber: number } | null;
-  setAyahChoice: (choice: { surahId: number; ayahNumber: number } | null) => void;
   showAyah: (surahId: number, ayahNumber: number) => void;
   updatePrefs: (patch: Partial<MushafPrefs>) => void;
   voiceScope: VoiceScope;
+  /** Called when the followed ayah changes (e.g. sheikh advances to next ayah). */
+  onAyahChange?: (surahId: number, ayahNumber: number) => void;
 }
 
 export function useAyahVoice({
   ayahChoice,
-  setAyahChoice,
   showAyah,
   updatePrefs,
   voiceScope,
+  onAyahChange,
 }: UseAyahVoiceOptions) {
   const [reciterId, setReciterId] = useState(loadPreferredReciter);
+  /** The voice has been started and owns the dock, whether or not its menu is up. */
   const [voiceEngaged, setVoiceEngaged] = useState(false);
+  /** The ayah the recitation is actually reading — independent of the pressed menu. */
+  const [voiceChoice, setVoiceChoice] = useState<{ surahId: number; ayahNumber: number } | null>(null);
   /** True when the loaded source holds no verse timings: the whole file plays. */
   const [voiceWholeFile, setVoiceWholeFile] = useState(false);
   const [voicePhase, setVoicePhase] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [voicePlaying, setVoicePlaying] = useState(false);
   const [voiceTime, setVoiceTime] = useState({ current: 0, duration: 0 });
+  /** The ayah currently being read (followed), derived from audio position. */
+  const [currentFollowedAyah, setCurrentFollowedAyah] = useState<{ surahId: number; ayahNumber: number } | null>(null);
   const [playbackRate, setPlaybackRate] = useState(1);
   /** Total plays per ayah, including the first play. */
   const [repeatCount, setRepeatCount] = useState(1);
+  /** Read by the stable transport callbacks, so changing the count cannot re-run
+   *  the screen-level effect that closes a sheet on a surah change. */
+  const repeatCountRef = useRef(repeatCount);
+  repeatCountRef.current = repeatCount;
   const repeatRemainingRef = useRef(0);
   /** Set when this ayah has run to its end: «متابعة» then means the one after it. */
   const [voiceDone, setVoiceDone] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const voiceAudioRef = useRef<HTMLAudioElement>(null);
-  /** The surah's file, held once per reciter and read for every ayah in it. */
-  const voiceSourceRef = useRef<{ surahId: number; source: SurahAudioSource } | null>(null);
+  /** The surah's file, held once per reciter and read for every ayah in it.
+   *  Per-ayah streams hold only the ayah named here. */
+  const voiceSourceRef = useRef<{ surahId: number; ayah: number; source: SurahAudioSource } | null>(null);
   const voiceTimingRef = useRef<VerseTiming | null>(null);
   /** The blob URL's only handle — nothing else can release the file it maps to. */
   const voiceUrlRef = useRef<string | null>(null);
+  /** Last ayah reported via onAyahChange, to avoid duplicate callbacks. */
+  const lastReportedFollowedAyahRef = useRef<{ surahId: number; ayahNumber: number } | null>(null);
   const pauseVoice = useCallback(() => {
     voiceAudioRef.current?.pause();
     setVoicePlaying(false);
+  }, []);
+
+  /** A load still in flight, cancelled when the sheet closes or the voice changes. */
+  const loadControllerRef = useRef<AbortController | null>(null);
+  const loadTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelLoad = useCallback(() => {
+    if (loadTimeoutRef.current) clearTimeout(loadTimeoutRef.current);
+    loadTimeoutRef.current = null;
+    loadControllerRef.current?.abort();
+    loadControllerRef.current = null;
   }, []);
 
   /** The file is held only for as long as the ayah is being asked about. */
@@ -52,14 +82,32 @@ export function useAyahVoice({
     voiceTimingRef.current = null;
   }, []);
 
-  const closeAyahChoice = useCallback(() => {
-    // The audio element leaves with the sheet, and an element no longer in the
-    // document is not paused for us — stop it while it can still be reached.
+  /**
+   * Stop the recitation and take the dock down. This is deliberately separate
+   * from closing the ayah's window: a reader who closes the menu to carry on
+   * reading must not lose the voice they started.
+   */
+  const stopVoice = useCallback(() => {
     pauseVoice();
+    const audio = voiceAudioRef.current;
+    if (audio) {
+      audio.removeAttribute('src');
+      audio.load();
+    }
     releaseVoice();
+    cancelLoad();
+    setVoiceChoice(null);
+    setVoiceEngaged(false);
     setVoiceWholeFile(false);
-    setAyahChoice(null);
-  }, [pauseVoice, releaseVoice, setAyahChoice]);
+    setVoicePhase('idle');
+    setVoicePlaying(false);
+    setVoiceDone(false);
+    setVoiceError(null);
+    setVoiceTime({ current: 0, duration: 0 });
+    setCurrentFollowedAyah(null);
+    lastReportedFollowedAyahRef.current = null;
+    repeatRemainingRef.current = repeatCountRef.current - 1;
+  }, [pauseVoice, releaseVoice, cancelLoad]);
 
   /**
    * One ayah at a time, out of the surah's own file: playback opens at the
@@ -74,6 +122,42 @@ export function useAyahVoice({
       setVoiceError('تعذّر تشغيل التلاوة — أعد المحاولة.');
       return;
     }
+    // Per-ayah reciters stream one small MP3 at a time: no surah-wide stitching,
+    // no 300-request wait before the first sound. The element's own `ended`
+    // event is the ayah boundary, so there are no verse timings to consult.
+    if (source.singleAyah && source.ayahUrl) {
+      voiceTimingRef.current = null;
+      const url = source.ayahUrl(ayah);
+      const changed = audio.src !== url;
+      if (changed) audio.src = url;
+      audio.playbackRate = playbackRate;
+      if (restart || audio.ended || changed) audio.currentTime = 0;
+      setVoiceTime({ current: 0, duration: Number.isFinite(audio.duration) ? audio.duration : 0 });
+      const play = () => {
+        // The reader's voice is a sound of its own: the recitation, a lecture or a
+        // preview must stand down before this one reaches the speaker.
+        takeAudioFocus('ayahVoice');
+        audio.play().catch(() => {
+          setVoicePhase('error');
+          setVoiceError('تعذّر تشغيل التلاوة — أعد المحاولة.');
+        });
+      };
+      if (audio.readyState >= 2) {
+        play();
+      } else {
+        const onCanPlay = () => {
+          audio.removeEventListener('canplay', onCanPlay);
+          play();
+        };
+        audio.addEventListener('canplay', onCanPlay, { once: true });
+        setTimeout(() => {
+          audio.removeEventListener('canplay', onCanPlay);
+          play();
+        }, 1_000);
+      }
+      setVoiceDone(false);
+      return;
+    }
     // A recording with no verse timings (the children-repetition muallim)
     // plays as one whole surah file: any ayah press starts it.
     if (source.verseTimings.length === 0) {
@@ -84,6 +168,7 @@ export function useAyahVoice({
         audio.currentTime = 0;
       }
       setVoiceTime({ current: audio.currentTime, duration: Number.isFinite(audio.duration) ? audio.duration : 0 });
+      takeAudioFocus('ayahVoice');
       audio.play().catch(() => {
         setVoicePhase('error');
         setVoiceError('تعذّر تشغيل التلاوة — أعد المحاولة.');
@@ -108,10 +193,29 @@ export function useAyahVoice({
       audio.currentTime = start;
     }
     setVoiceTime({ current: Math.max(0, audio.currentTime - start), duration: end - start });
-    audio.play().catch(() => {
-      setVoicePhase('error');
-      setVoiceError('تعذّر تشغيل التلاوة — أعد المحاولة.');
-    });
+    // Wait for the audio to be ready before playing, so we don't hit a silent
+    // failure when the source URL changed but the decoder hasn't caught up.
+    const play = () => {
+      takeAudioFocus('ayahVoice');
+      audio.play().catch(() => {
+        setVoicePhase('error');
+        setVoiceError('تعذّر تشغيل التلاوة — أعد المحاولة.');
+      });
+    };
+    if (audio.readyState >= 2) {
+      play();
+    } else {
+      const onCanPlay = () => {
+        audio.removeEventListener('canplay', onCanPlay);
+        play();
+      };
+      audio.addEventListener('canplay', onCanPlay, { once: true });
+      // Fallback: if canplay never fires, try playing anyway after a short delay.
+      setTimeout(() => {
+        audio.removeEventListener('canplay', onCanPlay);
+        play();
+      }, 1_000);
+    }
     setVoiceDone(false);
   }, [playbackRate]);
 
@@ -121,42 +225,70 @@ export function useAyahVoice({
    * the transport says so instead of looking broken.
    */
   const startVoice = useCallback(
-    (reciter = reciterId, ayahNumber?: number) => {
-      if (!ayahChoice) return;
+    (
+      reciter = reciterId,
+      ayahNumber?: number,
+      choice: { surahId: number; ayahNumber: number } | null = voiceChoice ?? ayahChoice,
+    ) => {
+      if (!choice) return;
       // The recitation opens at the ayah being asked about — where the reader is
       // now, not back at the top — and the scope only says where it is to stop:
       // at this ayah's end, or at the surah's.
-      const ayah = ayahNumber ?? ayahChoice.ayahNumber;
+      const ayah = ayahNumber ?? choice.ayahNumber;
+      const surahId = choice.surahId;
+      setVoiceChoice({ surahId, ayahNumber: ayah });
       const cached = voiceSourceRef.current;
-      if (cached && cached.surahId === ayahChoice.surahId) {
+      if (
+        cached &&
+        cached.surahId === surahId &&
+        (!cached.source.singleAyah || cached.source.singleAyah === ayah)
+      ) {
         setVoicePhase('ready');
         playAyahFrom(cached.source, ayah);
         return;
       }
-      const { surahId } = ayahChoice;
+      cancelLoad();
+      const controller = new AbortController();
+      loadControllerRef.current = controller;
+      loadTimeoutRef.current = setTimeout(() => controller.abort(), 45_000);
       setVoicePhase('loading');
       setVoiceError(null);
-      repeatRemainingRef.current = repeatCount - 1;
-      void loadSurahAudio(reciter, surahId)
+      repeatRemainingRef.current = repeatCountRef.current - 1;
+
+      void loadSurahAudio(reciter, surahId, controller.signal, ayah)
         .then((source) => {
-          // The reader may have closed the sheet while the file was on its way.
+          if (controller.signal.aborted || loadControllerRef.current !== controller) {
+            if (source.blob) URL.revokeObjectURL(source.url);
+            return;
+          }
           if (!voiceAudioRef.current) {
             if (source.blob) URL.revokeObjectURL(source.url);
             return;
           }
           releaseVoice();
           if (source.blob) voiceUrlRef.current = source.url;
-          voiceSourceRef.current = { surahId, source };
-          setVoiceWholeFile(source.verseTimings.length === 0);
+          voiceSourceRef.current = { surahId, ayah, source };
+          setVoiceWholeFile(source.verseTimings.length === 0 && !source.singleAyah);
           setVoicePhase('ready');
           playAyahFrom(source, ayah);
         })
         .catch((cause: unknown) => {
+          if (controller.signal.aborted || loadControllerRef.current !== controller) return;
           setVoicePhase('error');
-          setVoiceError(cause instanceof Error ? cause.message : 'تعذّر تجهيز التلاوة.');
+          setVoiceError(
+            (cause as Error).name === 'AbortError'
+              ? 'توقّف تجهيز التلاوة — تحقّق من الإنترنت وحاول مجددًا.'
+              : cause instanceof Error
+                ? cause.message
+                : 'تعذّر تجهيز التلاوة.',
+          );
+          releaseVoice();
+        })
+        .finally(() => {
+          if (loadControllerRef.current === controller) cancelLoad();
         });
     },
-    [ayahChoice, reciterId, playAyahFrom, releaseVoice, repeatCount],
+    [ayahChoice, voiceChoice, reciterId, playAyahFrom, releaseVoice, cancelLoad],
   );
 
   /**
@@ -180,11 +312,12 @@ export function useAyahVoice({
       const timing = voiceSourceRef.current?.source.verseTimings.find((entry) => entry.ayah === ayahNumber);
       if (timing) {
         voiceTimingRef.current = timing;
-        repeatRemainingRef.current = repeatCount - 1;
+        repeatRemainingRef.current = repeatCountRef.current - 1;
       }
+      setVoiceChoice({ surahId, ayahNumber });
       showAyah(surahId, ayahNumber);
     },
-    [showAyah, repeatCount],
+    [showAyah],
   );
 
   /**
@@ -197,10 +330,46 @@ export function useAyahVoice({
     const timing = voiceTimingRef.current;
     if (!audio) return;
     if (!timing) {
+      const source = voiceSourceRef.current?.source;
       setVoiceTime({
         current: audio.currentTime,
         duration: Number.isFinite(audio.duration) ? audio.duration : 0,
       });
+      // A streamed single ayah has no surah-wide timings: its own `ended` event
+      // is the boundary, where the same repeat / next-ayah rules apply.
+      if (source?.singleAyah) {
+        if (!atEnd) return;
+        const ayah = source.singleAyah;
+        if (repeatRemainingRef.current > 0) {
+          repeatRemainingRef.current -= 1;
+          playAyahFrom(source, ayah, true);
+          return;
+        }
+        const choice = voiceChoice ?? ayahChoice;
+        const surah = choice ? getSurah(choice.surahId) : undefined;
+        if (voiceScope === 'surah' && choice && surah && ayah < surah.ayahCount) {
+          advanceAyah(choice.surahId, ayah + 1);
+          startVoice(reciterId, ayah + 1, { surahId: choice.surahId, ayahNumber: ayah + 1 });
+          return;
+        }
+        finishVoice();
+        return;
+      }
+      // Whole-surah file with no per-ayah timings: estimate current ayah proportionally.
+      const surahId = (voiceChoice ?? ayahChoice)?.surahId;
+      if (surahId && voiceWholeFile && audio.duration > 0) {
+        const proportion = Math.min(1, audio.currentTime / audio.duration);
+        const surah = getSurah(surahId);
+        if (surah) {
+          const estimatedAyah = Math.max(1, Math.ceil(proportion * surah.ayahCount));
+          const last = lastReportedFollowedAyahRef.current;
+          if (!last || last.surahId !== surahId || last.ayahNumber !== estimatedAyah) {
+            lastReportedFollowedAyahRef.current = { surahId, ayahNumber: estimatedAyah };
+            setCurrentFollowedAyah({ surahId, ayahNumber: estimatedAyah });
+            onAyahChange?.(surahId, estimatedAyah);
+          }
+        }
+      }
       return;
     }
     const start = timing.startMs / 1000;
@@ -209,6 +378,45 @@ export function useAyahVoice({
       current: Math.min(end - start, Math.max(0, audio.currentTime - start)),
       duration: end - start,
     });
+
+    // Report which ayah is currently being read so the page can follow along.
+    const source = voiceSourceRef.current?.source;
+    const timings = source?.verseTimings;
+    const surahId = (voiceChoice ?? ayahChoice)?.surahId;
+    if (surahId && timings && timings.length > 0 && audio.duration > 0) {
+      const currentMs = audio.currentTime * 1000;
+      let estimatedAyah: number | null = null;
+      for (const t of timings) {
+        if (currentMs >= t.startMs && currentMs < t.endMs) {
+          estimatedAyah = t.ayah;
+          break;
+        }
+      }
+      if (estimatedAyah === null && currentMs >= timings[timings.length - 1].endMs) {
+        estimatedAyah = timings[timings.length - 1].ayah;
+      }
+      if (estimatedAyah !== null) {
+        const last = lastReportedFollowedAyahRef.current;
+        if (!last || last.surahId !== surahId || last.ayahNumber !== estimatedAyah) {
+          lastReportedFollowedAyahRef.current = { surahId, ayahNumber: estimatedAyah };
+          setCurrentFollowedAyah({ surahId, ayahNumber: estimatedAyah });
+          onAyahChange?.(surahId, estimatedAyah);
+        }
+      }
+    } else if (surahId && voiceWholeFile && audio.duration > 0) {
+      const proportion = Math.min(1, audio.currentTime / audio.duration);
+      const surah = getSurah(surahId);
+      if (surah) {
+        const estimatedAyah = Math.max(1, Math.ceil(proportion * surah.ayahCount));
+        const last = lastReportedFollowedAyahRef.current;
+        if (!last || last.surahId !== surahId || last.ayahNumber !== estimatedAyah) {
+          lastReportedFollowedAyahRef.current = { surahId, ayahNumber: estimatedAyah };
+          setCurrentFollowedAyah({ surahId, ayahNumber: estimatedAyah });
+          onAyahChange?.(surahId, estimatedAyah);
+        }
+      }
+    }
+
     if (!atEnd && audio.currentTime < end) return;
     if (repeatRemainingRef.current > 0) {
       const source = voiceSourceRef.current?.source;
@@ -217,21 +425,24 @@ export function useAyahVoice({
         return;
       }
       repeatRemainingRef.current -= 1;
-      playAyahFrom(source, ayahChoice?.ayahNumber ?? timing.ayah, true);
+      playAyahFrom(source, (voiceChoice ?? ayahChoice)?.ayahNumber ?? timing.ayah, true);
       return;
     }
-    const choice = ayahChoice;
+    const choice = voiceChoice ?? ayahChoice;
     const surah = choice ? getSurah(choice.surahId) : undefined;
     if (voiceScope === 'surah' && choice && surah && choice.ayahNumber < surah.ayahCount) {
       advanceAyah(choice.surahId, choice.ayahNumber + 1);
       return;
     }
     finishVoice();
-  }, [finishVoice, advanceAyah, ayahChoice, voiceScope, playAyahFrom]);
+  }, [finishVoice, advanceAyah, ayahChoice, voiceChoice, voiceScope, playAyahFrom, startVoice, reciterId, onAyahChange, voiceWholeFile]);
 
   const handleVoiceEnded = useCallback(() => {
-    if (voiceTimingRef.current) handleVoiceTime(true);
-    else finishVoice();
+    if (voiceTimingRef.current || voiceSourceRef.current?.source.singleAyah) {
+      handleVoiceTime(true);
+      return;
+    }
+    finishVoice();
   }, [finishVoice, handleVoiceTime]);
 
   /**
@@ -240,21 +451,26 @@ export function useAyahVoice({
    * printed page with it. A surah's last ayah has nothing after it, and says so.
    */
   const playNextAyah = useCallback(() => {
-    const choice = ayahChoice;
+    const choice = voiceChoice ?? ayahChoice;
     const surah = choice ? getSurah(choice.surahId) : undefined;
     if (!choice || !surah) return;
     const next = choice.ayahNumber + 1;
     if (next > surah.ayahCount) return;
+    setVoiceChoice({ surahId: choice.surahId, ayahNumber: next });
     showAyah(choice.surahId, next);
     setVoiceDone(false);
-    repeatRemainingRef.current = repeatCount - 1;
+    repeatRemainingRef.current = repeatCountRef.current - 1;
     const cached = voiceSourceRef.current;
-    if (cached && cached.surahId === choice.surahId) {
+    if (
+      cached &&
+      cached.surahId === choice.surahId &&
+      (!cached.source.singleAyah || cached.source.singleAyah === next)
+    ) {
       playAyahFrom(cached.source, next);
       return;
     }
-    startVoice(reciterId, next);
-  }, [ayahChoice, showAyah, playAyahFrom, startVoice, reciterId, repeatCount]);
+    startVoice(reciterId, next, { surahId: choice.surahId, ayahNumber: next });
+  }, [ayahChoice, voiceChoice, showAyah, playAyahFrom, startVoice, reciterId]);
 
   /**
    * The whole surah from its opening ayah — «من الأول», offered only once a
@@ -262,12 +478,13 @@ export function useAyahVoice({
    * simply pressing its first ayah.
    */
   const startSurah = useCallback(() => {
-    const choice = ayahChoice;
+    const choice = voiceChoice ?? ayahChoice;
     if (!choice) return;
+    setVoiceChoice({ surahId: choice.surahId, ayahNumber: 1 });
     showAyah(choice.surahId, 1);
-    repeatRemainingRef.current = repeatCount - 1;
-    startVoice(reciterId, 1);
-  }, [ayahChoice, showAyah, startVoice, reciterId, repeatCount]);
+    repeatRemainingRef.current = repeatCountRef.current - 1;
+    startVoice(reciterId, 1, { surahId: choice.surahId, ayahNumber: 1 });
+  }, [ayahChoice, voiceChoice, showAyah, startVoice, reciterId]);
 
   /**
    * One ayah, or the whole of it. The choice says only where the recitation is to
@@ -294,7 +511,7 @@ export function useAyahVoice({
       pauseVoice();
       return;
     }
-    if (voiceDone && isSurahEnd(ayahChoice)) {
+    if (voiceDone && isSurahEnd(voiceChoice ?? ayahChoice)) {
       // The whole of it has been heard, and is offered again; a one-ayah listen
       // standing here has nothing after it, and its button is disabled anyway.
       if (voiceScope === 'surah') startSurah();
@@ -311,8 +528,9 @@ export function useAyahVoice({
       startVoice(); // a first run, or a retry after an error
       return;
     }
-    if (!ayahChoice) return;
-    playAyahFrom(cached.source, ayahChoice.ayahNumber);
+    const choice = voiceChoice ?? ayahChoice;
+    if (!choice) return;
+    playAyahFrom(cached.source, choice.ayahNumber);
   }, [
     voicePlaying,
     voiceDone,
@@ -322,24 +540,29 @@ export function useAyahVoice({
     playNextAyah,
     startVoice,
     ayahChoice,
+    voiceChoice,
     playAyahFrom,
   ]);
 
   const replayVoice = useCallback(() => {
     const cached = voiceSourceRef.current;
-    if (!cached || !ayahChoice) return;
-    repeatRemainingRef.current = repeatCount - 1;
-    playAyahFrom(cached.source, ayahChoice.ayahNumber, true);
-  }, [ayahChoice, playAyahFrom, repeatCount]);
+    const choice = voiceChoice ?? ayahChoice;
+    if (!cached || !choice) return;
+    repeatRemainingRef.current = repeatCountRef.current - 1;
+    playAyahFrom(cached.source, choice.ayahNumber, true);
+  }, [ayahChoice, voiceChoice, playAyahFrom]);
 
   /** The first tap opens the voice; every tap after it plays or pauses this ayah. */
   const openVoice = () => {
+    const choice = voiceChoice ?? ayahChoice;
+    if (!choice) return;
     if (voiceEngaged) {
       toggleVoice();
       return;
     }
     setVoiceEngaged(true);
-    startVoice();
+    setVoiceChoice(choice);
+    startVoice(undefined, undefined, choice);
   };
 
   /** Mid-listen the reader switches voice: the same ayah is picked up in the new one. */
@@ -347,24 +570,18 @@ export function useAyahVoice({
     if (nextReciterId === reciterId) return;
     pauseVoice();
     releaseVoice();
+    cancelLoad();
     setReciterId(nextReciterId);
     savePreferredReciter(nextReciterId);
-    repeatRemainingRef.current = repeatCount - 1;
+    repeatRemainingRef.current = repeatCountRef.current - 1;
     // The new voice picks up the ayah being heard, not the top of the surah.
-    startVoice(nextReciterId, ayahChoice?.ayahNumber);
+    startVoice(nextReciterId, (voiceChoice ?? ayahChoice)?.ayahNumber);
   };
 
-  /** A newly pressed ayah starts from silence: the transport is idle again. */
+  /** A newly pressed ayah is a new question: the old recitation stands down. */
   const resetVoice = useCallback(() => {
-    setVoiceEngaged(false);
-    setVoiceWholeFile(false);
-    setVoicePhase('idle');
-    setVoicePlaying(false);
-    setVoiceDone(false);
-    setVoiceError(null);
-    setVoiceTime({ current: 0, duration: 0 });
-    repeatRemainingRef.current = repeatCount - 1;
-  }, [repeatCount]);
+    stopVoice();
+  }, [stopVoice]);
 
   const handleVoiceRate = (rate: number) => {
     setPlaybackRate(rate);
@@ -393,13 +610,22 @@ export function useAyahVoice({
     setVoiceTime({ current: bounded, duration });
   };
 
+  // The reader's voice is one more sound in the app's one-at-a-time registry. Its
+  // element lives in the fixed dock, so the hook — not the engine — owns the stopper.
+  useLayoutEffect(() => {
+    registerAudioSource('ayahVoice', pauseVoice);
+    return () => {
+      unregisterAudioSource('ayahVoice');
+      releaseAudioFocus('ayahVoice');
+    };
+  }, [pauseVoice]);
+
   // Leaving the reader while the ayah's voice is up must not leave the recitation
   // behind it: the element goes out of the document, and that alone never stops it.
   useLayoutEffect(() => () => void voiceAudioRef.current?.pause(), []);
 
-  const voiceReciterName = AUDIO_RECITERS.find((reciter) => reciter.id === reciterId)?.name ?? '';
   /** Nothing follows the surah's own last ayah, so the transport stops offering it. */
-  const atLastAyah = isSurahEnd(ayahChoice);
+  const atLastAyah = isSurahEnd(voiceChoice ?? ayahChoice);
   const voicePrimaryLabel =
     voicePhase === 'loading'
       ? 'جارٍ التجهيز…'
@@ -416,22 +642,9 @@ export function useAyahVoice({
   // which is what «من الأول» is for; a one-ayah one has nothing after the last.
   const voicePrimaryDisabled =
     voicePhase === 'loading' || (voiceDone && atLastAyah && voiceScope === 'ayah');
-  /** What the block is telling the reader: what is being listened to, and what happens when it runs out. */
-  const voiceScopeHint =
-    voiceWholeFile
-      ? `تلاوة ترديد الأطفال بصوت ${voiceReciterName} — الشيخ يقرأ والآطفال يعيدون وراءه، ردّد معهم.`
-      : voiceDone && voiceScope === 'surah' && atLastAyah
-      ? 'انتهت السورة — «من الأول» تُشغّلها من أولها.'
-      : voiceScope === 'surah'
-        ? `تستمر التلاوة من حيث وقفت حتى آخر السورة بصوت ${voiceReciterName} — تتبع الصفحة مع التلاوة.`
-        : voiceDone && !atLastAyah
-          ? 'انتهت تلاوة الآية — «متابعة» تُشغّل التي تليها.'
-          : `تُتلى الآية بصوت ${voiceReciterName} — بدّل القارئ متى شئت.`;
-  const voiceHint = voiceEngaged
-    ? voiceScopeHint
-    : 'اختر ما تحتاجه لهذه الآية: تفسيرها، أو تلاوتها بالصوت الذي تفضله.';
-
   return {
+    /** The ayah the dock is reciting — kept while the ayah's menu is closed. */
+    voiceChoice,
     voiceEngaged,
     voiceWholeFile,
     voicePhase,
@@ -445,8 +658,10 @@ export function useAyahVoice({
     handleVoiceReciter,
     openVoice,
     replayVoice,
+    playNextAyah,
+    atLastAyah,
     handleVoiceScope,
-    closeAyahChoice,
+    stopVoice,
     resetVoice,
     finishVoice,
     handleVoiceTime,
@@ -456,6 +671,9 @@ export function useAyahVoice({
     seekVoice,
     voicePrimaryLabel,
     voicePrimaryDisabled,
-    voiceHint,
+    /** Whether the element is sounding right now — the reader marks the ayah it is on. */
+    voicePlaying,
+    /** The ayah currently being read (followed), derived from audio position. */
+    currentFollowedAyah,
   };
 }

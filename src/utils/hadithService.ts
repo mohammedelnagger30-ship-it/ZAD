@@ -50,6 +50,93 @@ export interface HadithRecord {
   graders: string[];
 }
 
+/**
+ * The bundled muscle source names its chapters in English. This is a display-layer
+ * map only: the JSON, its schema and the chapter filter keep the original title, so
+ * a reader can still search for "Purification" or "الطهارة" while the heading they
+ * read is Arabic. Trailing spaces in `metadata.sections` are normalized away.
+ */
+const SECTION_TITLE_LABELS: Record<string, string> = {
+  Introduction: 'المقدمة',
+  'The Book of Faith': 'كتاب الإيمان',
+  'The Book of Purification': 'كتاب الطهارة',
+  'The Book of Menstruation': 'كتاب الحيض',
+  'The Book of Prayers': 'كتاب الصلاة',
+  'The Book of Mosques and Places of Prayer': 'كتاب المساجد ومواضع الصلاة',
+  'The Book of Prayer - Travellers': 'كتاب صلاة المسافرين وقصرها',
+  'The Book of Prayer - Friday': 'كتاب الجمعة',
+  'The Book of Prayer - Two Eids': 'كتاب صلاة العيدين',
+  'The Book of Prayer - Rain': 'كتاب الاستسقاء',
+  'The Book of Prayer - Eclipses': 'كتاب الكسوف',
+  'The Book of Prayer - Funerals': 'كتاب الجنائز',
+  'The Book of Zakat': 'كتاب الزكاة',
+  'The Book of Fasting': 'كتاب الصيام',
+  "The Book of I'tikaf": 'كتاب الاعتكاف',
+  'The Book of Pilgrimage': 'كتاب الحج',
+  'The Book of Marriage': 'كتاب النكاح',
+  'The Book of Suckling': 'كتاب الرضاع',
+  'The Book of Divorce': 'كتاب الطلاق',
+  'The Book of Invoking Curses': 'كتاب اللعان',
+  'The Book of Emancipating Slaves': 'كتاب العتق',
+  'The Book of Transactions': 'كتاب البيوع',
+  'The Book of Musaqah': 'كتاب المزارعة',
+  'The Book of the Rules of Inheritance': 'كتاب الفرائض',
+  'The Book of Gifts': 'كتاب الهبات',
+  'The Book of Wills': 'كتاب الوصايا',
+  'The Book of Vows': 'كتاب النذور',
+  'The Book of Oaths': 'كتاب الأيمان',
+  'The Book of Oaths, Muharibin, Qasas (Retaliation), and Diyat (Blood Money)': 'كتاب الأيمان والمحاربين والقصاص والديات',
+  'The Book of Legal Punishments': 'كتاب الحدود',
+  'The Book of Judicial Decisions': 'كتاب الأحكام',
+  'The Book of Lost Property': 'كتاب اللقطة',
+  'The Book of Jihad and Expeditions': 'كتاب الجهاد والسير',
+  'The Book on Government': 'كتاب الإمارة',
+  'The Book of Hunting, Slaughter, and what may be Eaten': 'كتاب الصيد والذبائح وما يؤكل من الحيوان',
+  'The Book of Sacrifices': 'كتاب الأضاحي',
+  'The Book of Drinks': 'كتاب الأشربة',
+  'The Book of Clothes and Adornment': 'كتاب اللباس والزينة',
+  'The Book of Manners and Etiquette': 'كتاب الأدب',
+  'The Book of Greetings': 'كتاب السلام',
+  'The Book Concerning the Use of Correct Words': 'كتاب الألفاظ',
+  'The Book of Poetry': 'كتاب الشعر',
+  'The Book of Dreams': 'كتاب الرؤيا',
+  'The Book of Virtues': 'كتاب الفضائل',
+  'The Book of the Merits of the Companions': 'كتاب فضائل الصحابة',
+  'The Book of Virtue, Enjoining Good Manners, and Joining of the Ties of Kinship': 'كتاب البر والصلة والآداب',
+  'The Book of Destiny': 'كتاب القدر',
+  'The Book of Knowledge': 'كتاب العلم',
+  'The Book Pertaining to the Remembrance of Allah, Supplication, Repentance and Seeking Forgiveness': 'كتاب الذكر والدعاء والتوبة والاستغفار',
+  'The Book of Heart-Melting Traditions': 'كتاب الرقاق',
+  'The Book of Repentance': 'كتاب التوبة',
+  'Characteristics of The Hypocrites And Rulings Concerning Them': 'كتاب صفات المنافقين وأحكامهم',
+  'Characteristics of the Day of Judgment, Paradise, and Hell': 'كتاب صفات يوم القيامة والجنة والنار',
+  'The Book of Paradise, its Description, its Bounties and its Inhabitants': 'كتاب الجنة وصفة نعيمها وأهلها',
+  'The Book of Tribulations and Portents of the Last Hour': 'كتاب الفتن وأشراط الساعة',
+  'The Book of Zuhd and Softening of Hearts': 'كتاب الزهد والرقائق',
+  "The Book of Commentary on the Qur'an": 'كتاب التفسير',
+};
+
+export function displaySectionTitle(title: string): string {
+  return SECTION_TITLE_LABELS[title.trim()] ?? title;
+}
+
+/** All mapped headings are Arabic; an unmapped source heading stays LTR. */
+export function isArabicSectionTitle(title: string): boolean {
+  return displaySectionTitle(title) !== title;
+}
+
+/**
+ * Some collections (notably the bundled صحيح مسلم) carry no grader names at all.
+ * A missing-grade badge on every one of their hadiths says nothing to the reader,
+ * so it is shown only when the surrounding records do have source grading info.
+ * `graders` is the presence flag: a normalized `unknown` grade can also mean an
+ * unrecognized grade string that the source *did* supply.
+ */
+export function hasMissingSourceGrade(hadith: HadithRecord, peers: readonly HadithRecord[]): boolean {
+  if (hadith.graders.length > 0) return false;
+  return peers.some((peer) => peer.graders.length > 0 || peer.grades.length > 0);
+}
+
 export interface HadithSection {
   number: number;
   title: string;
@@ -283,6 +370,28 @@ export function countMatches(hadith: HadithRecord, query: string): number {
   return terms.filter((term) => haystack.includes(term)).length;
 }
 
+/**
+ * Whether `hadith` carries every long term of `query` — the terms that name a narration
+ * rather than merely fill it.
+ *
+ * Length stands in for rarity here: «ما» and «لم» occur in almost every text in the
+ * library, so finding two of them together identifies nothing, while «كنته» or «الوضوء»
+ * identify a specific one. Without this, a tap on Anas's «ما قال لشيء كُنتُه ولا قال
+ * لشيء لم أفعله: أف» counted six shared words against the narration of the man who
+ * urinated in the mosque — same words, different hadith — and opened it.
+ *
+ * It also settles the case where the quoted source is not installed. الترمذي cannot be
+ * opened on a device holding only مسلم, the distinctive term never appears, and the
+ * caller keeps its results list instead of guessing. No distinctive term at all (a short
+ * citation) leaves the older word-count test in charge.
+ */
+export function carriesDistinctiveTerms(hadith: HadithRecord, query: string): boolean {
+  const distinctive = arabicQueryTerms(query).filter((term) => term.length >= 5);
+  if (distinctive.length === 0) return true;
+  const haystack = normalizeArabic(`${hadith.text} ${hadith.sectionTitle}`);
+  return distinctive.every((term) => haystack.includes(term));
+}
+
 /** Collections currently parsed in memory, newest use first. */
 export async function installedCollectionList(): Promise<HadithCollection[]> {
   const ids = await installedCollections();
@@ -409,6 +518,7 @@ export async function getHadithCollection(
         { kind: 'hadith', group: id, surah: 0 },
         onProgress,
         signal,
+        book.sha256,
       );
       stored = true;
       break;
@@ -458,14 +568,12 @@ export function clearHadithMemory(): void {
  * day" that is weak or fabricated would be misleading, so an ungraded pool is only used
  * when nothing has been graded.
  */
-function hadithOfDayFrom(hadiths: HadithRecord[]): HadithRecord | null {
+export function hadithOfDayFrom(hadiths: HadithRecord[], date = new Date()): HadithRecord | null {
   if (hadiths.length === 0) return null;
   const dayOfYear = Math.floor(
-    (Date.now() - new Date(new Date().getFullYear(), 0, 0).getTime()) / 86400000,
+    (date.getTime() - new Date(date.getFullYear(), 0, 0).getTime()) / 86400000,
   );
-  const base = hadiths.filter((h) => h.collectionId === HADITH_OF_DAY_BOOK);
-  const candidates = base.length > 0 ? base : hadiths;
-  const sahih = candidates.filter((h) => h.grades.includes('sahih'));
-  const pool = sahih.length > 0 ? sahih : candidates;
+  const sahih = hadiths.filter((h) => h.grades.includes('sahih'));
+  const pool = sahih.length > 0 ? sahih : hadiths;
   return pool[dayOfYear % pool.length];
 }

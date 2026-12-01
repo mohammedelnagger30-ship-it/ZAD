@@ -1,15 +1,17 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Flame, TrendingUp, Award, BookOpen, Check, Target, Share2, Download, Lock } from 'lucide-react';
-import { Card, SectionHeader, Button } from '@/components/ui';
+import { Flame, Award, BookOpen, Check, Target, Share2, Download, Lock, Trophy } from 'lucide-react';
+import { Card, SectionHeader, Button, PageHeader, Skeleton } from '@/components/ui';
+import { SCREEN_METADATA } from '@/navigation/screenMetadata';
 import { db, type Settings } from '@/db/database';
 import { getStreakCount } from '@/utils/taskManager';
-import { getWeeklyPrayerStats, getMonthlyPrayerStats } from '@/utils/prayerTracker';
+import { getWeeklyPrayerStats, getMonthlyPrayerStats } from '@/utils/prayer/prayerTracker';
 import { todayKey } from '@/utils/dateUtils';
 import { TOTAL_QURAN_AYAHS, toArabicNumber } from '@/data/surahs';
 import { shareBadge } from '@/data/customBadges';
 import { evaluateBadges, type BadgeMetrics, type BadgeProgress } from '@/utils/badgeProgress';
-import { describeKhatmah } from '@/utils/khatmah';
-import { ADHKAR_STATE_KEY } from '@/utils/backup';
+import { computeXp, describeLevel, xpBreakdown, type LevelState, type XpLine } from '@/utils/gamification';
+import { describeKhatmah } from '@/utils/quran/khatmah';
+import { ADHKAR_STATE_KEY } from '@/utils/sync/backup';
 import { normalizeCompletedDays } from '@/utils/adhkarDays';
 import { exportProgressReport } from '@/utils/exportPDF';
 import { useSnackbar } from '@/hooks/useSnackbar';
@@ -50,6 +52,8 @@ export function ProgressScreen({ settings }: ProgressScreenProps) {
   const [totalTasks, setTotalTasks] = useState(0);
   const [doneTasks, setDoneTasks] = useState(0);
   const [badgeProgress, setBadgeProgress] = useState<BadgeProgress[]>([]);
+  const [levelState, setLevelState] = useState<LevelState | null>(null);
+  const [xpLines, setXpLines] = useState<XpLine[]>([]);
   const [isExporting, setIsExporting] = useState(false);
   const { show, snackbar } = useSnackbar();
 
@@ -111,6 +115,10 @@ export function ProgressScreen({ settings }: ProgressScreenProps) {
       adhkarDays: readAdhkarDays(),
     };
     setBadgeProgress(evaluateBadges(metrics));
+    // The level card reads the same snapshot as the badges: XP is derived, not
+    // stored, so the two can never disagree about what has been achieved.
+    setLevelState(describeLevel(computeXp(metrics)));
+    setXpLines(xpBreakdown(metrics));
   }, []);
 
   useEffect(() => { load(); }, [load]);
@@ -119,9 +127,10 @@ export function ProgressScreen({ settings }: ProgressScreenProps) {
 
   return (
     <div className="space-y-5 pb-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-primary-800 dark:text-primary-100">تقدّمي</h1>
-        <div className="flex items-center gap-2">
+      <PageHeader
+        title="تقدّمي"
+        icon={<SCREEN_METADATA.progress.icon size={20} />}
+        actions={
           <Button
             size="sm"
             variant="secondary"
@@ -132,15 +141,14 @@ export function ProgressScreen({ settings }: ProgressScreenProps) {
             <Download size={16} />
             {isExporting ? 'جارٍ التصدير...' : 'تصدير تقرير'}
           </Button>
-          <TrendingUp size={28} className="text-primary-600 dark:text-gold-400" />
-        </div>
-      </div>
+        }
+      />
 
-      {/* Streak hero */}
-      <div className="bg-linear-to-bl from-accent-500 to-accent-700 rounded-3xl p-5 md:p-7 text-white relative overflow-hidden">
+      {/* Streak hero — hidden when the reader turns off their own streak. */}
+      <div data-streak className="bg-[var(--hero)] rounded-3xl p-5 md:p-7 text-white relative overflow-hidden">
         <div className="absolute top-0 left-0 w-32 h-32 bg-white/10 rounded-full -translate-x-16 -translate-y-16" />
         <div className="relative flex items-center gap-4">
-          <Flame size={48} className="text-white md:scale-110" />
+          <Flame size={48} className="text-[var(--gold)] md:scale-110" aria-hidden="true" />
           <div>
             <p className="text-sm text-white/80">سلسلة الأيام المتتالية</p>
             <h2 className="text-4xl md:text-5xl font-bold">{toArabicNumber(streak)} <span className="text-lg">يوم</span></h2>
@@ -148,12 +156,60 @@ export function ProgressScreen({ settings }: ProgressScreenProps) {
         </div>
       </div>
 
+      {/* Level & XP — derived from the same record the badges read (utils/gamification) */}
+      {levelState && (
+        <Card className="border-gold-300/70 bg-linear-to-bl from-gold-50/70 via-white to-primary-50/30 dark:border-gold-800/50 dark:from-gold-950/20 dark:via-primary-950/40 dark:to-primary-900/40">
+          <SectionHeader title="مستواي" icon={<Trophy size={20} />} />
+          <div className="flex items-center gap-4">
+            <div className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-2xl bg-linear-to-br from-primary-500 to-gold-500 text-white shadow-md">
+              <span className="text-2xl font-bold leading-none">{toArabicNumber(levelState.level)}</span>
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-baseline justify-between gap-2">
+                <p className="font-bold text-primary-900 dark:text-primary-100">{levelState.name}</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  {toArabicNumber(levelState.totalXp)} نقطة خبرة
+                </p>
+              </div>
+              <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-primary-100 dark:bg-primary-900/60">
+                <div
+                  className="h-full rounded-full bg-linear-to-l from-primary-500 to-gold-400"
+                  style={{ width: `${Math.round(levelState.fraction * 100)}%` }}
+                />
+              </div>
+              <p className="mt-1 text-[11px] text-gray-500 dark:text-gray-400">
+                باقي {toArabicNumber(levelState.toNextLevel)} نقطة للمستوى {toArabicNumber(levelState.level + 1)}
+              </p>
+            </div>
+          </div>
+          {/* Where the score came from — a breakdown that earns its rows by
+              showing what is worth repeating, and none at ×٠. */}
+          {xpLines.length > 0 && (
+            <div className="mt-3 border-t border-primary-100 pt-3 dark:border-primary-800/70">
+              <p className="mb-2 text-xs font-semibold text-gray-600 dark:text-gray-300">مصادر النقاط</p>
+              <ul className="space-y-1.5">
+                {xpLines.map((line) => (
+                  <li key={line.source} className="flex items-center justify-between text-xs">
+                    <span className="text-gray-600 dark:text-gray-300">
+                      {line.label} × {toArabicNumber(line.count)}
+                    </span>
+                    <span className="font-bold text-primary-700 dark:text-gold-400">
+                      {toArabicNumber(line.xp)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </Card>
+      )}
+
       {/* Memorization progress */}
       <Card>
         <SectionHeader title="نسبة حفظ القرآن" icon={<BookOpen size={20} />} />
         <div className="flex items-center justify-between mb-3">
           <div>
-            <p className="text-3xl font-bold text-primary-700 dark:text-gold-400">{memorizationPercent}%</p>
+            <p className="text-3xl font-bold text-primary-700 dark:text-gold-400">{toArabicNumber(memorizationPercent)}٪</p>
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
               {toArabicNumber(memorizedAyahs)} من {toArabicNumber(TOTAL_QURAN_AYAHS)} آية
             </p>
@@ -187,16 +243,16 @@ export function ProgressScreen({ settings }: ProgressScreenProps) {
         <Card>
           <SectionHeader title="إحصائيات الصلاة" icon={<Award size={20} />} />
           <div className="grid grid-cols-2 gap-3 md:gap-4">
-            <div className="bg-primary-50 dark:bg-primary-800/20 rounded-xl p-3 md:p-4 text-center">
+            <div className="stat-tile p-3 md:p-4 text-center">
               <p className="text-xs text-gray-500 dark:text-gray-400">هذا الأسبوع</p>
-              <p className="text-2xl font-bold text-primary-700 dark:text-gold-400 mt-1">{weeklyStats.percentage}%</p>
+              <p className="text-2xl font-bold text-primary-700 dark:text-gold-400 mt-1">{toArabicNumber(weeklyStats.percentage)}٪</p>
               <p className="text-xs text-gray-400 mt-1">
                 {toArabicNumber(weeklyStats.ontime)} في وقتها · {toArabicNumber(weeklyStats.missed)} فائتة
               </p>
             </div>
-            <div className="bg-gold-50 dark:bg-gold-900/20 rounded-xl p-3 md:p-4 text-center">
+            <div className="stat-tile p-3 md:p-4 text-center">
               <p className="text-xs text-gray-500 dark:text-gray-400">هذا الشهر</p>
-              <p className="text-2xl font-bold text-gold-700 dark:text-gold-400 mt-1">{monthlyStats.percentage}%</p>
+              <p className="text-2xl font-bold text-primary-700 dark:text-gold-400 mt-1">{toArabicNumber(monthlyStats.percentage)}٪</p>
               <p className="text-xs text-gray-400 mt-1">
                 {toArabicNumber(monthlyStats.ontime)} في وقتها · {toArabicNumber(monthlyStats.missed)} فائتة
               </p>
@@ -209,17 +265,17 @@ export function ProgressScreen({ settings }: ProgressScreenProps) {
       <Card>
         <SectionHeader title="إنجاز المهام" icon={<Check size={20} />} />
         <div className="grid grid-cols-3 gap-3 md:gap-6 text-center">
-          <div>
+          <div className="stat-tile p-3">
             <p className="text-2xl font-bold text-primary-700 dark:text-primary-200">{toArabicNumber(totalTasks)}</p>
             <p className="text-xs md:text-sm text-gray-500">إجمالي</p>
           </div>
-          <div>
+          <div className="stat-tile p-3">
             <p className="text-2xl font-bold text-success-600">{toArabicNumber(doneTasks)}</p>
             <p className="text-xs md:text-sm text-gray-500">مكتملة</p>
           </div>
-          <div>
+          <div className="stat-tile p-3">
             <p className="text-2xl font-bold text-primary-700 dark:text-gold-400">
-              {totalTasks > 0 ? toArabicNumber(Math.round((doneTasks / totalTasks) * 100)) + '%' : '٠%'}
+              {totalTasks > 0 ? `${toArabicNumber(Math.round((doneTasks / totalTasks) * 100))}٪` : '٠٪'}
             </p>
             <p className="text-xs md:text-sm text-gray-500">نسبة الإنجاز</p>
           </div>
@@ -230,11 +286,11 @@ export function ProgressScreen({ settings }: ProgressScreenProps) {
       <Card>
         <SectionHeader title="الأوسمة" icon={<Award size={20} />} />
         {badgeProgress.length === 0 ? (
-          <p role="status" className="py-4 text-center text-sm text-gray-400 dark:text-gray-500">
-            جارٍ تحميل الأوسمة...
-          </p>
+          <div className="py-4">
+            <Skeleton lines={2} />
+          </div>
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          <div className="grid auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {badgeProgress.map(({ badge, value, target, unlocked, fraction }) => (
               <div
                 key={badge.id}
@@ -279,7 +335,7 @@ export function ProgressScreen({ settings }: ProgressScreenProps) {
                       type="button"
                       onClick={() => void shareBadge(badge)}
                       aria-label="مشاركة الوسام"
-                      className="absolute -top-2 -right-2 rounded-full bg-primary-600 p-1.5 text-white opacity-100 shadow-md transition-opacity hover:bg-primary-700 focus-visible:opacity-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500 md:opacity-0 md:group-hover:opacity-100"
+                      className="absolute -top-2 -right-2 app-share-action focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] md:opacity-0 md:group-hover:opacity-100"
                     >
                       <Share2 size={12} />
                     </button>

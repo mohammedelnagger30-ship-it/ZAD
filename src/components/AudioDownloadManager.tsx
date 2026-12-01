@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AlertTriangle, Check, Download, FileDown, Layers, Loader2, Music2, Pause, Play, Search, Trash2 } from 'lucide-react';
 import { Card } from '@/components/ui';
+import { LtrValue } from '@/components/LtrValue';
 import { formatBytes } from '@/data/contentCatalog';
 import { AUDIO_RECITERS, loadPreferredReciter, savePreferredReciter } from '@/data/audioReciters';
 import { JUZ_INFO, SURAHS, toArabicNumber } from '@/data/surahs';
@@ -13,16 +14,16 @@ import {
   subscribeToContent,
   type AudioTrackInfo,
 } from '@/utils/contentStore';
-import { exportAudioTrack } from '@/utils/audioFileExport';
+import { exportAudioTrack } from '@/utils/audio/audioFileExport';
 import {
   getRecitationState,
   setTrack,
   stop,
   subscribeRecitation,
   toggleSurah,
-} from '@/utils/recitationEngine';
+} from '@/utils/audio/recitationEngine';
 import { useConfirm } from '@/hooks/useConfirm';
-import { downloadSurahAudio } from '@/utils/quranAudio';
+import { downloadSurahAudio } from '@/utils/audio/quranAudio';
 import {
   allSurahIds,
   countSurahs,
@@ -221,7 +222,9 @@ export function AudioDownloadManager() {
       await reloadStatus();
     } catch (cause) {
       // The queue collects its own failures, so anything that reaches here is
-      // the store or the status refresh, not one surah.
+      // the store or the status refresh, not one surah. An abort (the reader
+      // cancelled the batch) is not a failure.
+      if (cause instanceof Error && cause.name === 'AbortError') return;
       setError(cause instanceof Error ? cause.message : 'تعذّر تنزيل التلاوات');
     } finally {
       if (batchControllerRef.current === controller) batchControllerRef.current = null;
@@ -294,7 +297,7 @@ export function AudioDownloadManager() {
           role="tab"
           aria-selected={activeTab === 'saved'}
           onClick={() => setActiveTab('saved')}
-          className={`min-h-11 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${activeTab === 'saved' ? 'bg-white text-primary-800 shadow-sm dark:bg-primary-800 dark:text-primary-100' : 'text-gray-600 dark:text-gray-300'}`}
+          className={`app-tab min-h-11 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${activeTab === 'saved' ? 'bg-white shadow-sm dark:bg-primary-800' : ''}`}
         >
           السور المحفوظة ({allTracks.length})
         </button>
@@ -303,7 +306,7 @@ export function AudioDownloadManager() {
           role="tab"
           aria-selected={activeTab === 'downloads'}
           onClick={() => setActiveTab('downloads')}
-          className={`min-h-11 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${activeTab === 'downloads' ? 'bg-white text-primary-800 shadow-sm dark:bg-primary-800 dark:text-primary-100' : 'text-gray-600 dark:text-gray-300'}`}
+          className={`app-tab min-h-11 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${activeTab === 'downloads' ? 'bg-white shadow-sm dark:bg-primary-800' : ''}`}
         >
           تنزيل تلاوات
         </button>
@@ -389,9 +392,16 @@ export function AudioDownloadManager() {
               </div>
               <p className="mt-1 flex items-center gap-1.5 text-xs text-primary-700 dark:text-gold-300">
                 <Loader2 size={13} className="animate-spin" />
-                {progress.total
-                  ? `${formatBytes(progress.received)} من ${formatBytes(progress.total)}`
-                  : `تم تنزيل ${formatBytes(progress.received)}`}
+                {progress.total ? (
+                  <>
+                    تم تنزيل <LtrValue>{formatBytes(progress.received)}</LtrValue> من{' '}
+                    <LtrValue>{formatBytes(progress.total)}</LtrValue>
+                  </>
+                ) : (
+                  <>
+                    تم تنزيل <LtrValue>{formatBytes(progress.received)}</LtrValue>
+                  </>
+                )}
               </p>
             </div>
           )}
@@ -480,9 +490,14 @@ export function AudioDownloadManager() {
                     {SURAHS.find((item) => item.id === batch.surahId)?.name}
                   </span>
                   <span className="text-gray-500 dark:text-gray-400">
-                    {batch.bytesTotal > 0
-                      ? `${formatBytes(batch.received)} من ${formatBytes(batch.bytesTotal)}`
-                      : formatBytes(batch.received)}
+                    {batch.bytesTotal > 0 ? (
+                      <>
+                        <LtrValue>{formatBytes(batch.received)}</LtrValue> من{' '}
+                        <LtrValue>{formatBytes(batch.bytesTotal)}</LtrValue>
+                      </>
+                    ) : (
+                      <LtrValue>{formatBytes(batch.received)}</LtrValue>
+                    )}
                   </span>
                 </p>
                 <button
@@ -528,11 +543,12 @@ export function AudioDownloadManager() {
                   {AUDIO_RECITERS.map((reciter) => <option key={reciter.id} value={reciter.id}>{reciter.name}</option>)}
                 </select>
               </label>
-              <label className="min-w-48 flex-1 space-y-1">
+              <label className="app-search-label min-w-48 flex-1 space-y-1">
                 <span className="text-xs text-gray-600 dark:text-gray-300">بحث بالسورة أو القارئ</span>
                 <span className="flex min-h-11 items-center gap-2 rounded-xl border border-primary-200 bg-white px-3 dark:border-primary-700 dark:bg-primary-900">
-                  <Search size={16} className="shrink-0 text-gray-400" />
+                  <Search size={16} className="shrink-0 text-gray-400" aria-hidden="true" />
                   <input
+                    aria-label="بحث بالسورة أو القارئ"
                     value={librarySearch}
                     onChange={(event) => setLibrarySearch(event.target.value)}
                     placeholder="مثال: البقرة"
@@ -541,9 +557,16 @@ export function AudioDownloadManager() {
                 </span>
               </label>
             </div>
-            <div className="flex flex-wrap gap-2 text-xs text-gray-600 dark:text-gray-300">
-              <span className="rounded-full bg-primary-50 px-3 py-1.5 dark:bg-primary-800">{toArabicNumber(filteredTracks.length)} سورة محفوظة</span>
-              <span className="rounded-full bg-primary-50 px-3 py-1.5 dark:bg-primary-800">{formatBytes(filteredTracks.reduce((sum, track) => sum + track.bytes, 0))} مساحة التلاوات</span>
+            <div className="app-search-list flex flex-wrap gap-2 text-xs text-gray-600 dark:text-gray-300">
+              <span className="rounded-full bg-primary-50 px-3 py-1.5 dark:bg-primary-800">
+                عدد السور المحفوظة: <LtrValue>{toArabicNumber(filteredTracks.length)}</LtrValue>
+              </span>
+              <span className="rounded-full bg-primary-50 px-3 py-1.5 dark:bg-primary-800">
+                مساحة التلاوات:{' '}
+                <LtrValue>
+                  {formatBytes(filteredTracks.reduce((sum, track) => sum + track.bytes, 0))}
+                </LtrValue>
+              </span>
             </div>
             {libraryError && <p role="alert" className="flex items-center gap-2 text-sm text-error-600 dark:text-error-300"><AlertTriangle size={16} />{libraryError}</p>}
             {libraryLoading ? (
@@ -567,7 +590,9 @@ export function AudioDownloadManager() {
                       <header className="flex flex-wrap items-center justify-between gap-2 bg-primary-50 px-3 py-3 dark:bg-primary-800/60">
                         <div>
                           <h3 className="font-bold text-primary-800 dark:text-primary-100">{reciter.name}</h3>
-                          <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{toArabicNumber(tracks.length)} سورة · {formatBytes(groupBytes)}</p>
+                          <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                            {toArabicNumber(tracks.length)} سورة · <LtrValue>{formatBytes(groupBytes)}</LtrValue>
+                          </p>
                         </div>
                         <button
                           onClick={async () => {
@@ -605,7 +630,9 @@ export function AudioDownloadManager() {
                               </button>
                               <div className="min-w-0 flex-1">
                                 <p className="truncate text-sm font-semibold text-primary-800 dark:text-primary-100">سورة {surah.name}</p>
-                                <p className="text-[11px] text-gray-500 dark:text-gray-400">{formatBytes(track.bytes)} · {new Date(track.savedAt).toLocaleDateString('ar')}</p>
+                                <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                                  <LtrValue>{formatBytes(track.bytes)}</LtrValue> · {new Date(track.savedAt).toLocaleDateString('ar')}
+                                </p>
                               </div>
                               <button
                                 onClick={() => void exportSurah(groupReciterId, track.surah)}

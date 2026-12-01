@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BookOpen, BookText, ChevronLeft, Heart, Loader2, ScrollText, Search, X } from 'lucide-react';
 import { toArabicNumber } from '@/data/surahs';
+import { PageHeader } from '@/components/ui';
+import { SCREEN_METADATA } from '@/navigation/screenMetadata';
 import type { ScreenName } from '@/hooks/useApp';
 import {
   PER_SOURCE_LIMIT,
@@ -111,35 +113,31 @@ export function SearchScreen({ navigate }: SearchScreenProps) {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-bold text-primary-900 dark:text-primary-50">البحث الشامل</h1>
-        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          آيةٌ أو حديثٌ أو ذكرٌ أو تفسير — في نتيجة واحدة.
-        </p>
-      </div>
+      <PageHeader
+        title="البحث الشامل"
+        description="آيةٌ أو حديثٌ أو ذكرٌ أو تفسير — في نتيجة واحدة."
+        icon={<SCREEN_METADATA.search.icon size={20} />}
+      />
 
-      <div className="relative group">
-        <div className="absolute inset-0 rounded-3xl bg-linear-to-r from-primary-500 to-primary-600 opacity-0 group-focus-within:opacity-100 transition-opacity duration-300 blur-lg" />
-        <Search
-          size={20}
-          className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-primary-500 dark:text-primary-300 transition-colors group-focus-within:text-primary-600"
-        />
+      <div className="app-search-wrap">
+        <Search size={20} className="app-search-icon" aria-hidden="true" />
         <input
           type="text"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="ابحث في القرآن والحديث والأذكار والتفسير…"
           aria-label="البحث الشامل"
-          className="relative min-h-14 w-full rounded-3xl border-2 border-primary-200 bg-white py-3.5 pl-12 pr-12 text-base text-primary-800 shadow-lg outline-hidden transition-all duration-300 focus:border-primary-500 focus:ring-4 focus:ring-primary-100/70 placeholder:text-gray-400 dark:border-primary-800 dark:bg-primary-900/40 dark:text-primary-100 dark:focus:ring-primary-900/60"
+          dir="rtl"
+          className="app-search-input app-search-input--clear text-base outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
         />
         {query && (
           <button
             type="button"
             onClick={() => setQuery('')}
             aria-label="مسح البحث"
-            className="absolute left-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-2xl text-gray-400 transition-all hover:bg-primary-100 hover:text-primary-700 dark:hover:bg-primary-800 dark:hover:text-primary-100"
+            className="app-search-clear focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
           >
-            <X size={18} />
+            <X size={18} aria-hidden="true" />
           </button>
         )}
       </div>

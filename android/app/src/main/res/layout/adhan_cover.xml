@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The adhan takeover's first frame.
+
+  The prayer alarm rings from the notification channel the instant it fires, but the
+  page it belongs to is a WebView screen: on a cold start that is a process, a bridge
+  and a bundle away. This view is inflated by MainActivity the moment the takeover
+  launches, so what the reader sees keeps up with what they hear; JS calls
+  `adhanPageReady` as soon as the real page has painted and the cover fades out.
+
+  It is deliberately dark-only (the adhan page is always a night sheet) and it draws
+  no buttons: it is not a second page, only the first frame of the one behind it.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/adhan_cover"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/adhan_cover_background"
+    android:clickable="true"
+    android:focusable="false"
+    android:layoutDirection="rtl">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:background="@drawable/adhan_cover_card"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingStart="24dp"
+        android:paddingTop="28dp"
+        android:paddingEnd="24dp"
+        android:paddingBottom="26dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:text="@string/adhan_cover_title"
+            android:textColor="@color/adhan_cover_gold"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/adhan_cover_prayer"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:fontFamily="sans-serif"
+            android:gravity="center"
+            android:textColor="@color/adhan_cover_text"
+            android:textSize="30sp"
+            android:textStyle="bold" />
+
+        <ProgressBar
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginTop="22dp"
+            android:indeterminate="true"
+            android:indeterminateTint="@color/adhan_cover_gold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/adhan_cover_opening"
+            android:textColor="@color/adhan_cover_muted"
+            android:textSize="12sp" />
+    </LinearLayout>
+</FrameLayout>

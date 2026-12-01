@@ -1,4 +1,5 @@
 import { trustedNow } from '@/utils/clock';
+import { toArabicDigits } from '@/data/surahs';
 
 export function formatDateKey(date: Date): string {
   const y = date.getFullYear();
@@ -28,7 +29,7 @@ export const ARABIC_MONTHS = [
 ];
 
 export function formatArabicDate(date: Date): string {
-  return `${date.getDate()} ${ARABIC_MONTHS[date.getMonth()]} ${date.getFullYear()}`;
+  return toArabicDigits(`${date.getDate()} ${ARABIC_MONTHS[date.getMonth()]} ${date.getFullYear()}`);
 }
 
 /**

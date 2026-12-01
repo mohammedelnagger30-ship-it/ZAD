@@ -7,4 +7,17 @@
     <color name="wird_widget_background">#1F734E</color>
     <color name="wird_widget_prayer">#FFFFFF</color>
     <color name="wird_widget_tasks">#D7E8DF</color>
+
+    <!-- The instant adhan cover.
+         The adhan sound starts natively at the prayer instant, but the page it
+         belongs to lives in the WebView and needs a cold boot first. This cover is
+         drawn by the activity on its very first frame so the takeover never sits on
+         a blank splash while the call is already in the air. The colours are the
+         adhan page's own fixed night set, so the hand-off is not a visible cut. -->
+    <color name="adhan_cover_background">#0C1512</color>
+    <color name="adhan_cover_card">#121E19</color>
+    <color name="adhan_cover_border">#2A4A3C</color>
+    <color name="adhan_cover_gold">#E0BC66</color>
+    <color name="adhan_cover_text">#FFFFFF</color>
+    <color name="adhan_cover_muted">#94A3B8</color>
 </resources>

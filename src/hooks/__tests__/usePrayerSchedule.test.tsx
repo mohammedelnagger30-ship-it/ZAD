@@ -40,7 +40,7 @@ jest.unstable_mockModule('@/utils/clock', () => ({
 }));
 
 const { usePrayerSchedule } = await import('@/hooks/usePrayerSchedule');
-const { calculatePrayerTimesForDay, calendarDayInZone } = await import('@/utils/prayerTimes');
+const { calculatePrayerTimesForDay, calendarDayInZone } = await import('@/utils/prayer/prayerTimes');
 
 type Schedule = ReturnType<typeof usePrayerSchedule>;
 
@@ -197,5 +197,14 @@ describe('usePrayerSchedule', () => {
     expect(schedule.hasLocation).toBe(false);
     expect(schedule.prayerResult).toBeNull();
     expect(schedule.nextPrayer).toBeNull();
+    expect(schedule.prayerError).toBeNull();
+  });
+
+  it('reports corrupt coordinates instead of silently falling back to Cairo', async () => {
+    const schedule = await showAt(DHUHR_AT, { ...LOCATION, latitude: Number.NaN });
+
+    expect(schedule.prayerResult).toBeNull();
+    expect(schedule.nextPrayer).toBeNull();
+    expect(schedule.prayerError).toMatch(/بيانات الموقع غير صالحة/);
   });
 });
