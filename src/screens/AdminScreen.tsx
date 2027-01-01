@@ -861,16 +861,16 @@ function SystemHealthSection({ stats }: { stats: AdminStats }) {
   }, [measurePing]);
 
   const syncTables = [
-    { name: 'settings', label: 'إعدادات التطبيق والمظهر', icon: '⚙️' },
-    { name: 'plans', label: 'خطط الختمات والقراءة', icon: '📖' },
-    { name: 'tasks', label: 'المهام اليومية والورد القرآني', icon: '✅' },
-    { name: 'bookmarks', label: 'العلامات المرجعية للآيات', icon: '🔖' },
-    { name: 'pageBookmarks', label: 'فواصل صفحات المصحف', icon: '📄' },
-    { name: 'prayerRecords', label: 'سجلات الصلوات الخمس', icon: '🕌' },
-    { name: 'sunnahRecords', label: 'سجلات السنن والنوافل', icon: '✨' },
-    { name: 'hifzProgress', label: 'تقدم حفظ القرآن ومستوياته', icon: '🧠' },
-    { name: 'hadithFavorites', label: 'الأحاديث النبوية المفضلة', icon: '📚' },
-    { name: 'khatmahHifzReviews', label: 'مراجعات الحفظ والختمات', icon: '🔄' },
+    { name: 'settings', label: 'إعدادات التطبيق والمظهر' },
+    { name: 'plans', label: 'خطط الختمات والقراءة' },
+    { name: 'tasks', label: 'المهام اليومية والورد القرآني' },
+    { name: 'bookmarks', label: 'العلامات المرجعية للآيات' },
+    { name: 'pageBookmarks', label: 'فواصل صفحات المصحف' },
+    { name: 'prayerRecords', label: 'سجلات الصلوات الخمس' },
+    { name: 'sunnahRecords', label: 'سجلات السنن والنوافل' },
+    { name: 'hifzProgress', label: 'تقدم حفظ القرآن ومستوياته' },
+    { name: 'hadithFavorites', label: 'الأحاديث النبوية المفضلة' },
+    { name: 'khatmahHifzReviews', label: 'مراجعات الحفظ والختمات' },
   ];
 
   return (
@@ -942,7 +942,7 @@ function SystemHealthSection({ stats }: { stats: AdminStats }) {
               className="flex items-center justify-between rounded-xl border border-primary-100 bg-surface-light p-2.5 dark:border-primary-800 dark:bg-primary-950/40"
             >
               <div className="flex items-center gap-2">
-                <span className="text-base">{tbl.icon}</span>
+                <Database size={16} className="shrink-0 text-primary-600 dark:text-primary-300" aria-hidden="true" />
                 <div>
                   <span className="block font-mono text-xs font-bold text-primary-900 dark:text-primary-100" dir="ltr">
                     {tbl.name}

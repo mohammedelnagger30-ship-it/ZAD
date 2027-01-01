@@ -165,6 +165,7 @@ const SCREEN_NAMES = [
   'tasbih',
   'bookmarks',
   'search',
+  'recitation',
 ] as const;
 
 export type ScreenName = (typeof SCREEN_NAMES)[number];

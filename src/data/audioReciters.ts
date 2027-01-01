@@ -78,7 +78,7 @@ export const AUDIO_RECITERS: AudioReciter[] = [
     name: 'المنشاوي — معلم (ترديد الأطفال)',
     source: { kind: 'archive-surah', item: 'quran-minshawi-child-repeat' },
   },
-  // --- EveryAyah: قراء إضافيون (128kbps+) ---
+  // --- EveryAyah: قراء إضافيون ---
   { id: 'ea-abdullah-basfar', name: 'عبدالله بصفر', source: everyayah('Abdullah_Basfar_192kbps') },
   { id: 'ea-ahmed-ajamy', name: 'أحمد بن علي العجمي', source: everyayah('Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaballah.net') },
   { id: 'ea-hudhaify', name: 'علي الحذيفي', source: everyayah('Hudhaify_128kbps') },
@@ -93,6 +93,23 @@ export const AUDIO_RECITERS: AudioReciter[] = [
   { id: 'ea-salah-budair', name: 'صلاح البدير', source: everyayah('Salah_Al_Budair_128kbps') },
   { id: 'ea-abdullah-matroud', name: 'عبدالله مطرود', source: everyayah('Abdullah_Matroud_128kbps') },
   { id: 'ea-ahmed-neana', name: 'أحمد نعينع', source: everyayah('Ahmed_Neana_128kbps') },
+  { id: 'ea-juhaynee', name: 'عبدالله عواد الجهني', source: everyayah('Abdullaah_3awwaad_Al-Juhaynee_128kbps') },
+  { id: 'ea-ali-jaber', name: 'علي جابر', source: everyayah('Ali_Jaber_64kbps') },
+  { id: 'ea-fares-abbad', name: 'فارس عباد', source: everyayah('Fares_Abbad_64kbps') },
+  { id: 'ea-ghamdi', name: 'سعد الغامدي', source: everyayah('Ghamadi_40kbps') },
+  { id: 'ea-khalefa-tunaiji', name: 'خليفة الطنيجي', source: everyayah('khalefa_al_tunaiji_64kbps') },
+  { id: 'ea-mahmoud-banna', name: 'محمود علي البنا', source: everyayah('mahmoud_ali_al_banna_32kbps') },
+  { id: 'ea-mustafa-ismail', name: 'مصطفى إسماعيل', source: everyayah('Mustafa_Ismail_48kbps') },
+  { id: 'ea-tablaway', name: 'محمد محمود الطبلاوي', source: everyayah('Mohammad_al_Tablaway_128kbps') },
+  { id: 'ea-aziz-alili', name: 'عزيز عليلي', source: everyayah('aziz_alili_128kbps') },
+  { id: 'ea-akram-alaqimy', name: 'أكرم العلاقمي', source: everyayah('Akram_AlAlaqimy_128kbps') },
+  { id: 'ea-bukhatir', name: 'صلاح عبدالرحمن بخاطر', source: everyayah('Salaah_AbdulRahman_Bukhatir_128kbps') },
+  { id: 'ea-yaser-salamah', name: 'ياسر سلامة', source: everyayah('Yaser_Salamah_128kbps') },
+  { id: 'ea-nabil-rifai', name: 'نبيل الرفاعي', source: everyayah('Nabil_Rifa3i_48kbps') },
+  { id: 'ea-husary-mujawwad', name: 'محمود خليل الحصري — مجود', source: everyayah('Husary_128kbps_Mujawwad') },
+  { id: 'ea-muhsin-al-qasim', name: 'محسن القاسم', source: everyayah('Muhsin_Al_Qasim_192kbps') },
+  { id: 'ea-minshawy-mujawwad', name: 'محمد صديق المنشاوي — مجود', source: everyayah('Minshawy_Mujawwad_192kbps') },
+  { id: 'ea-minshawy-teacher', name: 'محمد صديق المنشاوي — معلم', source: everyayah('Minshawy_Teacher_128kbps') },
 
   // محمد اللحيدان — تسجيل كامل، ملف واحد لكل سورة على archive.org (`001.mp3` = الفاتحة).
   // لا توجد توقيتات آيات منشورة لهذا التسجيل، فيُشغَّل سورةً كاملة (ملف واحد) بلا تقطيع للآيات.

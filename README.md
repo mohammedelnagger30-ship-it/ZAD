@@ -74,6 +74,16 @@ The catalog is limited to collections published by the configured data source; i
 - **Lucide React** for icons
 - Arabic fonts: Amiri (Quran), Cairo/Tajawal (UI)
 
+## Design System
+
+- Identity: emerald/gold on a warm ivory surface, with a fully defined dark palette.
+- Direction: Arabic RTL is the default; use logical CSS properties (`inline`, `block`, `start`, `end`) where layout has to adapt.
+- Components: reuse `Card`, `Button`, `Badge`, `PageHeader`, and `SectionHeader` from `src/components/ui.tsx`.
+- Tokens: prefer `--primary-*`, `--accent-*`, `--text-*`, `--surface-*`, and `--border` before ad-hoc colors.
+- Icons: use Lucide React consistently; avoid emoji as interface icons.
+- Interaction: keep touch targets at least 44px, preserve visible focus, and honor `prefers-reduced-motion`.
+- Versioning: `package.json` is the local version source for web and Android builds; Android derives `versionCode` from `MAJOR.MINOR.PATCH`. Tagged releases override both from the tag, which must be newer than the package version. UI labels use `getAppVersion()` from `src/utils/appVersion.ts`.
+
 ## Project Structure
 
 ```

@@ -2,6 +2,7 @@ import { Info } from 'lucide-react';
 import { Card } from '@/components/ui';
 import { LtrValue } from '@/components/LtrValue';
 import { SectionTitle } from '@/components/settings/SectionTitle';
+import { getAppVersion } from '@/utils/appVersion';
 
 export function AboutSection() {
   return (
@@ -14,7 +15,7 @@ export function AboutSection() {
           <p>يعمل بدون إنترنت بعد تحميل المحتوى مرة واحدة. تُحفظ بياناتك على جهازك وتُزامَن تلقائياً بعد تسجيل الدخول؛ ويُحصى فتح التطبيق بمعرّف جهاز مجهول.</p>
           <p className="pt-2 text-[0.6875rem] text-gray-400 dark:text-gray-500 border-t border-primary-100 dark:border-primary-800/50">
             الإصدار{'\u00a0'}
-            <LtrValue>{import.meta.env.VITE_APP_VERSION ?? 'نسخة التطوير'}</LtrValue>
+            <LtrValue>{getAppVersion()}</LtrValue>
             {'\u00a0'}• جميع الحقوق محفوظة
           </p>
         </Card>

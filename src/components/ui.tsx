@@ -4,6 +4,7 @@ interface CardProps {
   children: ReactNode;
   className?: string;
   onClick?: () => void;
+  ariaLabel?: string;
   noPadding?: boolean;
   style?: CSSProperties;
 }
@@ -13,7 +14,7 @@ interface CardProps {
  * every card in the app is invisible to the keyboard and to screen readers — a
  * `cursor-pointer` div has neither focus nor an accessible role.
  */
-export function Card({ children, className = '', onClick, noPadding, style }: CardProps) {
+export function Card({ children, className = '', onClick, ariaLabel, noPadding, style }: CardProps) {
   const hasGradientBackground = className
     .split(/\s+/)
     .some((name) => name.startsWith('bg-linear-') || name.startsWith('bg-gradient-to-'));
@@ -32,6 +33,7 @@ export function Card({ children, className = '', onClick, noPadding, style }: Ca
       onClick={onClick}
       onKeyDown={onClick ? handleKeyDown : undefined}
       role={onClick ? 'button' : undefined}
+      aria-label={onClick ? ariaLabel : undefined}
       tabIndex={onClick ? 0 : undefined}
       style={style}
       className={`

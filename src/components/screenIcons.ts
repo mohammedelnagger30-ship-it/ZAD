@@ -7,6 +7,7 @@ import {
   Clock3,
   BookText,
   Heart,
+  Headphones,
   Home,
   Library,
   Mic2,
@@ -24,6 +25,7 @@ import type { ScreenName } from '@/hooks/useApp';
 export const SCREEN_ICONS: Record<ScreenName, LucideIcon> = {
   home: Home,
   quran: BookOpen,
+  recitation: Headphones,
   planner: Calendar,
   prayer: Clock3,
   salah: BookOpenCheck,

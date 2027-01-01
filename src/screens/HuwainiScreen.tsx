@@ -11,6 +11,7 @@ import {
   GraduationCap,
   HardDrive,
   Library,
+  LayoutGrid,
   ListMusic,
   Loader2,
   Mic,
@@ -25,7 +26,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { Badge, Card, EmptyState, type BadgeProps } from '@/components/ui';
+import { Badge, Card, EmptyState, PageHeader, type BadgeProps } from '@/components/ui';
 import { LtrValue } from '@/components/LtrValue';
 import { toArabicDigits } from '@/data/surahs';
 import {
@@ -69,7 +70,7 @@ interface HuwainiScreenProps {
 type Filter = 'all' | 'courses' | 'series' | 'singles' | 'best' | 'downloaded';
 
 const FILTERS: { id: Filter; label: string; icon: LucideIcon }[] = [
-  { id: 'all', label: 'الكل', icon: Sparkles },
+  { id: 'all', label: 'الكل', icon: LayoutGrid },
   { id: 'courses', label: 'الدورات', icon: GraduationCap },
   { id: 'series', label: 'السلاسل', icon: Library },
   { id: 'singles', label: 'المفردة', icon: Mic },
@@ -584,14 +585,21 @@ export function HuwainiScreen({ navigate }: HuwainiScreenProps) {
 
   return (
     <div className="space-y-5 pb-8" dir="rtl">
-      <button
-        type="button"
-        onClick={() => navigate('more')}
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-primary-700 transition-colors hover:text-primary-900 dark:text-primary-300 dark:hover:text-primary-100"
-      >
-        <ArrowRight size={16} aria-hidden="true" />
-        رجوع إلى المزيد
-      </button>
+      <PageHeader
+        title="مكتبة الشيخ الحويني"
+        description="دورات علمية وسلاسل ومحاضرات مرتّبة للاستماع والتنزيل"
+        icon={<Mic2 size={20} />}
+        actions={
+          <button
+            type="button"
+            onClick={() => navigate('more')}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-primary-700 transition-colors hover:bg-primary-50 dark:text-primary-200 dark:hover:bg-primary-900/40"
+          >
+            <ArrowRight size={16} aria-hidden="true" />
+            رجوع إلى المزيد
+          </button>
+        }
+      />
 
       {/* Hero — the frontispiece. A patterned panel names the الشيخ the way a cover
           names its author, then a row of counters states the scale of what he left,

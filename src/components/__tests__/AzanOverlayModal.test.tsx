@@ -136,6 +136,18 @@ describe('AzanOverlayModal adhan sound', () => {
     expect(container.textContent).toContain('مع التنبيه');
   });
 
+  it('stays quiet when the adhan master switch is off', async () => {
+    await renderModal({
+      settings: { ...settings, adhanSound: false },
+      fromNotification: true,
+      ringing: false,
+      prayerTime: new Date(trustedNow().getTime() - 5_000),
+    });
+
+    expect(FakeAudio.playCalls).toBe(0);
+    expect(queryByLabel(PLAY_BUTTON_LABEL)).toBeNull();
+  });
+
   it('speaks for itself when the native side says nothing rang', async () => {
     // The reported failure: a card/page arrives but the channel was silent (Vibrate,
     // a broken channel, an OEM refusal). `fromNotification` alone used to keep the

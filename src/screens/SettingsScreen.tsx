@@ -22,7 +22,7 @@ const SCROLLABLE_SECTIONS = new Set(['notifications']);
 
 interface SettingsScreenProps {
   settings: Settings;
-  onSaveSettings: (patch: Partial<Settings>) => void;
+  onSaveSettings: (patch: Partial<Settings>) => void | Promise<void>;
   /**
    * Nav params the screen was opened with. `section` names a section to scroll to once the
    * screen mounts — Settings is a single page, not a set of routes, so the deep link is a

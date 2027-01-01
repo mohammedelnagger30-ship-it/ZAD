@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import type { CSSProperties } from 'react';
-import { Search, BookOpen, BookText, Layers, X, ChevronLeft } from 'lucide-react';
+import { Search, BookOpen, BookText, Headphones, Layers, X, ChevronLeft } from 'lucide-react';
 import { SURAHS, JUZ_INFO, TOTAL_QURAN_PAGES, getSurah, getAyahPage, getJuzForPage, toArabicNumber, type SurahMeta } from '@/data/surahs';
 import { getAyah, getAyahs, hasFullText, type AyahText } from '@/data/quranText';
 import { getHizbForPage, SAJDAH_AYAHS } from '@/data/mushafPages';
@@ -33,9 +33,11 @@ import { splitBasmala } from '@/utils/basmala';
 import { searchAyahs } from '@/utils/quran/ayahSearch';
 import { recordReading, READING_STATE_KEY as QURAN_READER_STORAGE_KEY } from '@/utils/quran/readingHistory';
 import { getRecitationState, subscribeSurahChange } from '@/utils/audio/recitationEngine';
+import type { ScreenName } from '@/hooks/useApp';
 
 interface QuranScreenProps {
   settings: Settings;
+  navigate: (screen: ScreenName) => void;
   /** Optional navigation params for reader deep links and the hifz test. */
   params?: Record<string, unknown>;
 }
@@ -126,7 +128,7 @@ function loadSavedReaderState() {
   }
 }
 
-export function QuranScreen({ settings, params }: QuranScreenProps) {
+export function QuranScreen({ settings, params, navigate }: QuranScreenProps) {
   const savedState = useMemo(loadSavedReaderState, []);
 
   /**
@@ -824,6 +826,14 @@ export function QuranScreen({ settings, params }: QuranScreenProps) {
                 ? `متابعة من موضعك · الصفحة ${toArabicNumber(resumePage)}`
                 : 'افتح المصحف'}
             </button>
+            <button
+              type="button"
+              onClick={() => navigate('recitation')}
+              className="inline-flex min-h-12 items-center justify-center gap-2.5 rounded-2xl border border-white/35 bg-white/10 px-5 py-3 text-base font-bold text-white shadow-sm backdrop-blur-xs transition-all hover:bg-white/20 focus-visible:outline-hidden focus-visible:ring-4 focus-visible:ring-white/50"
+            >
+              <Headphones size={20} aria-hidden="true" />
+              استمع للسور كاملة
+            </button>
             <div className="grid grid-cols-3 gap-2 sm:flex sm:items-center">
               <div className="rounded-2xl border border-white/20 bg-white/10 px-3 py-2.5 text-center backdrop-blur-xs sm:px-4">
                 <p className="text-xs text-white/70">السور</p>
@@ -1105,21 +1115,21 @@ export function QuranScreen({ settings, params }: QuranScreenProps) {
             <>
               <div className="mushaf-leaf mushaf-leaf--column">
                 <div
-                  className="mushaf-page"
+                  className="mushaf-page mushaf-page--continuous"
                   style={{ '--fs': `${Math.round(fontSize * viewportStep)}px` } as CSSProperties}
                 >
                   <MushafFrameDecoration />
-                  <div className="mushaf-margin" aria-hidden="true">
-                    <span>الجزء {toArabicNumber(getJuzForPage(currentPage))}</span>
-                    <span>الحزب {toArabicNumber(getHizbForPage(currentPage))}</span>
-                  </div>
-
                   <header className="mushaf-banner">
                     <div className="mushaf-banner__name">سورة {selectedSurah.name}</div>
                     <div className="mushaf-banner__meta">
                       {selectedSurah.revelationType === 'meccan' ? 'مكية' : 'مدنية'} · {toArabicNumber(selectedSurah.ayahCount)} آية
                     </div>
                   </header>
+
+                  <div className="mushaf-margin" aria-hidden="true">
+                    <span>الجزء {toArabicNumber(getJuzForPage(currentPage))}</span>
+                    <span>الحزب {toArabicNumber(getHizbForPage(currentPage))}</span>
+                  </div>
 
                   {separateBasmala && (
                     <p className="mushaf-basmala">

@@ -43,6 +43,7 @@ function lazyWithRetry<M extends LazyScreenModule>(loader: () => Promise<M>) {
 export const HomeScreen = lazyWithRetry(() => import('@/screens/HomeScreen').then((module) => ({ default: module.HomeScreen })));
 export const Onboarding = lazyWithRetry(() => import('@/screens/Onboarding').then((module) => ({ default: module.Onboarding })));
 export const QuranScreen = lazyWithRetry(() => import('@/screens/QuranScreen').then((module) => ({ default: module.QuranScreen })));
+export const RecitationLibraryScreen = lazyWithRetry(() => import('@/screens/RecitationLibraryScreen').then((module) => ({ default: module.RecitationLibraryScreen })));
 export const PlannerScreen = lazyWithRetry(() => import('@/screens/PlannerScreen').then((module) => ({ default: module.PlannerScreen })));
 export const PrayerScreen = lazyWithRetry(() => import('@/screens/PrayerScreen').then((module) => ({ default: module.PrayerScreen })));
 export const PrayerGuideScreen = lazyWithRetry(() => import('@/screens/PrayerGuideScreen').then((module) => ({ default: module.PrayerGuideScreen })));

@@ -930,21 +930,24 @@ async function rebuildNotifications(): Promise<void> {
         const title = `حان وقت صلاة ${prayer.arabicName}`;
         const body = `${formatTime12h(prayer.time, timeZone)} — تقبّل الله صلاتك`;
 
-        overlayAlarms.push({
-          id: notificationId.prayer(slot),
-          at: armedAt(prayer.time).getTime(),
-          channelId,
-          title,
-          body,
-          prayerKey: prayer.name,
-          prayerName: prayer.arabicName,
-          time: prayer.time.toISOString(),
-          type: 'prayer',
-          // Nothing rides when the reader silenced the adhan: `prayer-muted` is silent
-          // by design, and the receiver must not resurrect a sound it was told to drop.
-          sound: adhanSound,
-          soundPath: adhanSoundPath ?? undefined,
-        });
+        // Master switch: when the reader disables adhan, neither the native takeover
+        // nor the adhan page is armed. A silent prayer notification may still remain
+        // as a calendar reminder, but it is never a ringing adhan.
+        if (settings.adhanSound) {
+          overlayAlarms.push({
+            id: notificationId.prayer(slot),
+            at: armedAt(prayer.time).getTime(),
+            channelId,
+            title,
+            body,
+            prayerKey: prayer.name,
+            prayerName: prayer.arabicName,
+            time: prayer.time.toISOString(),
+            type: 'prayer',
+            sound: adhanSound,
+            soundPath: adhanSoundPath ?? undefined,
+          });
+        }
         if (dayOffset < PRAYER_FALLBACK_DAYS) {
           prayerFallbacks.push({
             id: notificationId.prayer(slot),

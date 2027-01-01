@@ -8,6 +8,7 @@ import {
   Compass,
   FolderOpen,
   HandHeart,
+  Headphones,
   Home,
   Mic2,
   MoreHorizontal,
@@ -29,6 +30,7 @@ export interface ScreenMetadata {
 export const SCREEN_METADATA: Record<ScreenName, ScreenMetadata> = {
   home: { label: 'الرئيسية', icon: Home },
   quran: { label: 'القرآن', icon: BookOpen },
+  recitation: { label: 'تلاوة السور', icon: Headphones },
   planner: { label: 'خطة الحفظ', icon: CalendarDays },
   prayer: { label: 'الصلاة', icon: Clock3 },
   salah: { label: 'فقه الصلاة', icon: Compass },
@@ -70,4 +72,5 @@ export const MORE_TAB_SCREENS: readonly ScreenName[] = [
   'huwaini',
   'sunnah',
   'nawafil',
+  'recitation',
 ];

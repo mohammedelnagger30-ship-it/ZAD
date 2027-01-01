@@ -1,7 +1,13 @@
 apply plugin: 'com.android.application'
 
-def appVersionCode = (rootProject.findProperty('VERSION_CODE') ?: '1').toString().toInteger()
-def appVersionName = (rootProject.findProperty('VERSION_NAME') ?: '1.24.0').toString()
+def packageJson = new groovy.json.JsonSlurper().parse(rootProject.file('../package.json'))
+def appVersionName = (rootProject.findProperty('VERSION_NAME') ?: packageJson.version).toString()
+if (!(appVersionName ==~ /\d+\.\d+\.\d+/)) {
+    throw new GradleException("App version must use MAJOR.MINOR.PATCH, received: ${appVersionName}")
+}
+def (majorVersion, minorVersion, patchVersion) = appVersionName.tokenize('.').collect { it.toInteger() }
+def defaultVersionCode = majorVersion * 1000000 + minorVersion * 10000 + patchVersion
+def appVersionCode = (rootProject.findProperty('VERSION_CODE') ?: defaultVersionCode).toString().toInteger()
 
 android {
     namespace = "com.hifzi.app"

@@ -67,6 +67,7 @@ import {
   ProphetScreen,
   ProgressScreen,
   QuranScreen,
+  RecitationLibraryScreen,
   SearchScreen,
   SettingsScreen,
   SunnahScreen,
@@ -1044,9 +1045,11 @@ function AppContent({
               hidden={screen === 'settings'}
             />
             <Suspense fallback={<ScreenLoading />}>
+              <div key={`${screen}-${resetNonce}`} className="app-route-enter">
               {/* Selecting the active tab again remounts its screen. */}
               {screen === 'home' && <HomeScreen key={`home-${resetNonce}`} settings={settings} navigate={navigate} />}
-              {screen === 'quran' && <QuranScreen key={`quran-${resetNonce}`} settings={settings} params={params} />}
+              {screen === 'quran' && <QuranScreen key={`quran-${resetNonce}`} settings={settings} params={params} navigate={navigate} />}
+              {screen === 'recitation' && <RecitationLibraryScreen key={`recitation-${resetNonce}`} navigate={navigate} />}
               {screen === 'planner' && <PlannerScreen key={`planner-${resetNonce}`} navigate={navigate} params={params} />}
               {screen === 'prayer' && <PrayerScreen key={`prayer-${resetNonce}`} settings={settings} onSaveSettings={save} navigate={navigate} params={params} />}
               {screen === 'salah' && <PrayerGuideScreen key={`salah-${resetNonce}`} navigate={navigate} />}
@@ -1094,6 +1097,7 @@ function AppContent({
               {screen === 'tasbih' && <TasbihScreen key={`tasbih-${resetNonce}`} params={params} />}
               {screen === 'bookmarks' && <BookmarksScreen key={`bookmarks-${resetNonce}`} navigate={navigate} />}
               {screen === 'search' && <SearchScreen key={`search-${resetNonce}`} navigate={navigate} />}
+              </div>
             </Suspense>
           </div>
         </main>

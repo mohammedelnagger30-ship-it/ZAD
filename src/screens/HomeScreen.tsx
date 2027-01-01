@@ -1,21 +1,20 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { Check, X, Clock, Flame, BookOpen, Moon, Sunrise, BookText, ChevronLeft, Sparkles, Calendar, Share2, LoaderCircle, Copy, Compass, Bookmark } from 'lucide-react';
+import { Check, X, Clock, Flame, BookOpen, ChevronLeft, Calendar } from 'lucide-react';
 import { Card, Button, Badge, SectionHeader, EmptyState, type BadgeProps } from '@/components/ui';
-import { PrayerStatusSheet } from '@/components/PrayerStatusSheet';
 import { DeviceProtectionBanner } from '@/components/DeviceProtectionBanner';
 import { SmartDayCard } from '@/components/home/SmartDayCard';
+import { HomeHero } from '@/components/home/HomeHero';
+import { HomeQuickShortcuts } from '@/components/home/HomeQuickShortcuts';
+import { HomeDailyAyahCard } from '@/components/home/HomeDailyAyahCard';
+import { HomeHadithCard } from '@/components/home/HomeHadithCard';
+import { HomePrayerTimes } from '@/components/home/HomePrayerTimes';
 import { type DailyTask, type Settings, type StrengthRating, type TaskStatus } from '@/db/database';
 import { getTodayTasks, confirmTask, snoozeTask, unsnoozeTask, describePortion, getStreakCount, taskNavigationParams, taskTargetLabel } from '@/utils/taskManager';
 import { loadKhatmah, describeKhatmah, saveKhatmah, createKhatmahPlan } from '@/utils/quran/khatmah';
-import { resumeReading, readingParams } from '@/utils/quran/readingHistory';
 import { type KhatmahPlan } from '@/db/database';
 // removed
 import { rescheduleAllNotifications } from '@/utils/notificationScheduler';
-import {
-  formatTime12h,
-  getTimeUntil,
-  isTomorrowPrayer,
-} from '@/utils/prayer/prayerTimes';
+import { isTomorrowPrayer } from '@/utils/prayer/prayerTimes';
 import { useCountdownClock, usePrayerSchedule } from '@/hooks/usePrayerSchedule';
 import { trustedNow, trustedNowMs } from '@/utils/clock';
 import {
@@ -31,7 +30,7 @@ import {
   type PrayerKey,
   type PrayerStatus,
 } from '@/utils/prayer/prayerTracker';
-import { todayKey, formatArabicDate, getHijriDate, getDayName } from '@/utils/dateUtils';
+import { todayKey } from '@/utils/dateUtils';
 // The daily message reaches into the whole Quran text (a random ayah), so the
 // module is imported on demand in the effect below — a static import here would
 // put the full text chunk on the app's very first screen.
@@ -455,88 +454,17 @@ export function HomeScreen({ settings, navigate }: HomeScreenProps) {
   return (
     <div className="space-y-5 pb-4">
       {/* Header with greeting */}
-      <div
-        className="app-brand-panel relative isolate overflow-hidden rounded-[2rem] bg-linear-to-br from-primary-600 via-primary-700 to-primary-900 px-5 py-5 text-white shadow-2xl md:px-6 md:py-6"
-      >
-        <div className="qura-hero-pattern" aria-hidden="true" />
-        <div className="relative">
-          <div className="mb-2 flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-            <div>
-              <p className="text-sm text-white/90 font-semibold">{getDayName(today)}</p>
-              <h1 className="qura-hero-title mt-0.5 font-extrabold">السلام عليكم</h1>
-            </div>
-            <div className="text-left">
-              <p className="text-sm text-white/90 font-medium">{formatArabicDate(today)}</p>
-              <p className="text-sm text-white/90 font-semibold mt-0.5">{getHijriDate(today, settings.hijriAdjustment)}</p>
-            </div>
-          </div>
-
-          {/* Next prayer card */}
-          {nextPrayer && (
-            <div
-              className="mt-4 rounded-2xl p-4 backdrop-blur-lg"
-              style={{
-                background: 'rgba(0,0,0,.18)',
-                border: '1px solid rgba(255,255,255,.14)',
-                backdropFilter: 'blur(10px)',
-                WebkitBackdropFilter: 'blur(10px)',
-              }}
-            >
-              <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/15 text-white ring-1 ring-white/20">
-                    <Sunrise size={20} />
-                  </div>
-                  <div>
-                    <p className="text-sm text-white/90 font-semibold">
-                      {tomorrowFajr ? 'فجر الغد' : 'الصلاة القادمة'}
-                    </p>
-                    <p className="qura-hero-heading font-extrabold text-white">{nextPrayer.arabicName}</p>
-                  </div>
-                </div>
-                <div className="text-left">
-                  <p className="qura-hero-time font-black text-white">{formatTime12h(nextPrayer.time, prayerTimeZone)}</p>
-                  <span className="inline-block mt-1 rounded-full bg-white/15 px-2.5 py-0.5 text-sm font-bold text-white/90">{getTimeUntil(nextPrayer.time, now)}</span>
-                </div>
-              </div>
-
-              {/* Five slots: gold for what is done, a quiet veil for what remains. */}
-              <div
-                className="mt-3 flex items-center justify-between gap-3 border-t border-white/20 pt-2.5"
-                role="img"
-                aria-label={`${toArabicNumber(completedPrayers)} من ${toArabicNumber(5)} صلوات مكتملة اليوم`}
-              >
-                <div className="flex items-center gap-1" aria-hidden="true">
-                  {[0, 1, 2, 3, 4].map((index) => (
-                    <span
-                      key={index}
-                      className="text-lg leading-none"
-                      style={{ color: index < completedPrayers ? 'var(--gold)' : 'rgba(255,255,255,.4)' }}
-                    >
-                      ●
-                    </span>
-                  ))}
-                </div>
-                <span className="text-[13px] font-bold text-white/90">
-                  {toArabicNumber(completedPrayers)} من {toArabicNumber(5)}
-                </span>
-              </div>
-            </div>
-          )}
-          {prayerError && (
-            <div role="alert" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[var(--surface-soft)] px-3 py-2 text-sm font-bold text-[var(--danger)]">
-              <span>{prayerError}</span>
-              <button
-                type="button"
-                onClick={retrySchedule}
-                className="rounded-lg border border-[var(--danger)] px-3 py-1.5 text-xs font-bold text-[var(--danger)] transition hover:bg-[var(--danger)] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--danger)]"
-              >
-                إعادة المحاولة
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
+      <HomeHero
+        today={today}
+        now={now}
+        settings={settings}
+        nextPrayer={nextPrayer}
+        prayerTimeZone={prayerTimeZone}
+        tomorrowFajr={tomorrowFajr}
+        completedPrayers={completedPrayers}
+        prayerError={prayerError}
+        retrySchedule={retrySchedule}
+      />
 
       {/* A phone that can silence the adhan says so here, on the first screen — the
           fix lives in the system settings, and nobody opens those on a hint alone. */}
@@ -544,214 +472,33 @@ export function HomeScreen({ settings, navigate }: HomeScreenProps) {
 
       <SmartDayCard now={now} navigate={navigate} />
 
-            {/* Quick shortcuts — the four places the reader actually returns to. */}
-      <div className="grid auto-rows-fr grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4 md:gap-3">
-        <button
-          type="button"
-          onClick={() => {
-            const target = resumeReading();
-            navigate('quran', target ? readingParams(target) : undefined);
-          }}
-          className="group flex min-h-20 flex-col items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 text-center shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-95 md:p-5"
-        >
-          <div className="app-icon-soft mb-1.5 flex h-11 w-11 items-center justify-center rounded-2xl transition-transform duration-200 group-hover:scale-110">
-            <BookOpen size={21} aria-hidden="true" />
-          </div>
-          <span className="text-sm font-extrabold text-[var(--text)]">كمّل من حيث وقفت</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => navigate(todayWirdPage ? 'quran' : 'planner', todayWirdPage ? { openPage: todayWirdPage } : undefined)}
-          className="group flex min-h-20 flex-col items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 text-center shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-95 md:p-5"
-        >
-          <div className="app-icon-soft mb-1.5 flex h-11 w-11 items-center justify-center rounded-2xl transition-transform duration-200 group-hover:scale-110">
-            <BookText size={21} aria-hidden="true" />
-          </div>
-          <span className="text-sm font-extrabold text-[var(--text)]">ورد اليوم</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => navigate('prayer')}
-          className="group flex min-h-20 flex-col items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 text-center shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-95 md:p-5"
-        >
-          <div className="app-icon-soft mb-1.5 flex h-11 w-11 items-center justify-center rounded-2xl transition-transform duration-200 group-hover:scale-110">
-            <Compass size={21} aria-hidden="true" />
-          </div>
-          <span className="text-sm font-extrabold text-[var(--text)]">القبلة</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => navigate('bookmarks')}
-          className="group flex min-h-20 flex-col items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 text-center shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-95 md:p-5"
-        >
-          <div className="app-icon-soft mb-1.5 flex h-11 w-11 items-center justify-center rounded-2xl transition-transform duration-200 group-hover:scale-110">
-            <Bookmark size={21} aria-hidden="true" />
-          </div>
-          <span className="text-sm font-extrabold text-[var(--text)]">المحفوظات</span>
-        </button>
-      </div>
+      {/* Quick shortcuts — the four places the reader actually returns to. */}
+      <HomeQuickShortcuts todayWirdPage={todayWirdPage} navigate={navigate} />
 
       {/* Resume reading + recent reads (utils/readingHistory) — the gap the
           surah list's own «متابعة» button could not cover: the position has to
           be visible from the first screen, before the Quran tab is opened. */}
-      <Card className="card-enter app-featured-card bg-[var(--surface)] shadow-sm">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[var(--primary)]">
-          <Sparkles size={18} className="shrink-0" aria-hidden="true" />
-          <h2 className="min-w-0 flex-1 font-bold text-[var(--text)]">رسالة اليوم من القرآن</h2>
-          {dailyQuranMessage && (
-            <div className="flex shrink-0 items-center gap-2">
-              <button
-                type="button"
-                onClick={() => void copyDailyAyah()}
-                aria-label="نسخ آية اليوم"
-                title="نسخ الآية ومرجعها"
-                className="app-copy-action focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
-              >
-                <Copy size={16} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={() => void shareDailyAyah()}
-                disabled={isSharingAyah}
-                aria-label="مشاركة آية اليوم"
-                aria-busy={isSharingAyah}
-                title={isSharingAyah ? 'جارٍ تجهيز بطاقة الآية للمشاركة' : 'مشاركة آية اليوم كبطاقة'}
-                className="app-share-action shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2"
-              >
-                {isSharingAyah ? (
-                  <LoaderCircle size={15} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                ) : (
-                  <Share2 size={15} aria-hidden="true" />
-                )}
-              </button>
-            </div>
-          )}
-
-        </div>
-        {dailyQuranMessage ? (
-          <>
-            <p className="mt-3 text-lg leading-[2] text-[var(--text)] quran-text">
-              ﴿{dailyQuranMessage.text}{' '}
-              <span className="whitespace-nowrap text-[0.8em] text-[var(--gold-text)]">
-                ۝{toArabicNumber(dailyQuranMessage.ayahNumber)}
-              </span>
-              ﴾
-            </p>
-            <p className="mt-2 text-[13px] text-[var(--text-secondary)]">
-              سورة {dailyQuranMessage.surahName}
-            </p>
-            {shareNotice ? (
-              <p role="status" className="mt-1 text-sm text-[var(--success)]">
-                {shareNotice}
-              </p>
-            ) : (
-              <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                آية للتدبر من نص المصحف؛ لا تُعرض كتفسير للآية.
-              </p>
-            )}
-          </>
-        ) : (
-          <p role="status" className="mt-3 text-sm text-error-700 dark:text-error-300">
-            {dailyQuranMessageError || 'جارٍ تحميل رسالة اليوم...'}
-          </p>
-        )}
-      </Card>
+      <HomeDailyAyahCard
+        message={dailyQuranMessage}
+        error={dailyQuranMessageError}
+        isSharing={isSharingAyah}
+        shareNotice={shareNotice}
+        onCopy={() => void copyDailyAyah()}
+        onShare={() => void shareDailyAyah()}
+      />
 
       {/* Hadith of the day */}
-      <div>
-        <SectionHeader
-          title="حديث اليوم"
-          icon={<BookText size={20} />}
-          action={
-            <div className="flex items-center gap-2">
-              {hadith && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => void copyDailyHadith()}
-                    aria-label="نسخ حديث اليوم"
-                    title="نسخ الحديث ومرجعه"
-                    className="app-copy-action focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
-                  >
-                    <Copy size={16} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void shareDailyHadith()}
-                    disabled={isSharingHadith}
-                    aria-label="مشاركة حديث اليوم كصورة"
-                    aria-busy={isSharingHadith}
-                    title="مشاركة صورة حديث اليوم"
-                    className="app-share-action shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2"
-                  >
-                    {isSharingHadith ? (
-                      <LoaderCircle size={15} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                    ) : (
-                      <Share2 size={18} aria-hidden="true" />
-                    )}
-                  </button>
-                </>
-              )}
-              <button onClick={() => navigate('hadith')} className="text-sm text-[var(--primary)] flex items-center gap-0.5">
-                <span>المكتبة</span>
-                <ChevronLeft size={16} />
-              </button>
-            </div>
-          }
-        />
-        {hadith ? (
-          <>
-            <Card
-              onClick={() => navigate('hadith', { hadithId: hadith.id })}
-              className="card-enter app-featured-card bg-[var(--surface)]"
-            >
-              <div className="flex items-start gap-3">
-                <Sparkles size={20} className="text-[var(--primary)] shrink-0 mt-1" aria-hidden="true" />
-                <div className="flex-1">
-                  <p className="text-lg leading-[2] text-[var(--text)] quran-text whitespace-pre-line">
-                    {hadith.text}
-                  </p>
-                  <span className="mt-2 inline-flex text-sm font-bold text-[var(--primary)]">
-                    قراءة المزيد ←
-                  </span>
-                  <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
-                    {hadith.collectionTitle} — رقم {toArabicNumber(hadith.number)}
-                  </p>
-                </div>
-              </div>
-            </Card>
-            {hadithShareNotice && (
-              <p role="status" className="mt-1 text-xs text-success-700 dark:text-success-300">
-                {hadithShareNotice}
-              </p>
-            )}
-          </>
-        ) : (
-          <Card
-            onClick={() => navigate('hadith')}
-            className="card-enter app-featured-card bg-[var(--surface)]"
-          >
-            <div className="flex items-start gap-3">
-              <Sparkles size={20} className="text-[var(--primary)] shrink-0 mt-1" aria-hidden="true" />
-              <div className="flex-1">
-                <p className="text-lg leading-[2] text-[var(--text)]">
-                  {seedingHadith
-                    ? 'جارٍ تحميل صحيح مسلم — قد يطول قليلاً على شبكة بطيئة.'
-                    : 'حمّل كتاب حديث لتظهر هنا أحاديث اليوم من فضلك.'}
-                </p>
-                <p className="mt-2 text-sm text-[var(--text-secondary)]">
-                  {seedingHadith
-                    ? '٧٣٦٠ حديثاً · ٨.٣ ميجابايت · يُحفظ على جهازك مرة واحدة'
-                    : 'يبدأ بصحيح مسلم — أساس المكتبة، ٨.٣ ميجابايت مرة واحدة'}
-                </p>
-              </div>
-            </div>
-          </Card>
-        )}
-      </div>      {khatmahPlan && (() => {
+      <HomeHadithCard
+        hadith={hadith}
+        seeding={seedingHadith}
+        isSharing={isSharingHadith}
+        shareNotice={hadithShareNotice}
+        navigate={navigate}
+        onCopy={() => void copyDailyHadith()}
+        onShare={() => void shareDailyHadith()}
+      />
+
+      {khatmahPlan && (() => {
         const status = describeKhatmah(khatmahPlan, todayKey());
         const startPage = Math.min(TOTAL_QURAN_PAGES, khatmahPlan.currentPage + 1);
         const endPage = Math.min(TOTAL_QURAN_PAGES, startPage + (status.pagesPerDay ?? 1) - 1);
@@ -876,145 +623,27 @@ export function HomeScreen({ settings, navigate }: HomeScreenProps) {
       </div>
 
       {/* Prayer times today */}
-      {prayerResult && (
-        <div>
-          <SectionHeader
-            title="مواقيت الصلاة"
-            icon={<Moon size={20} />}
-            action={
-              <button onClick={() => navigate('prayer')} className="text-sm text-[var(--primary)] flex items-center gap-0.5">
-                <span>تفاصيل</span>
-                <ChevronLeft size={16} />
-              </button>
-            }
-          />
-          <Card noPadding>
-            <div className="grid grid-cols-3 gap-1.5 p-2 md:grid-cols-6 md:gap-2.5 md:p-3">
-              {prayerResult.prayers.map((prayer) => {
-                const isSunrise = prayer.name === 'sunrise';
-                const isNext = nextPrayer?.name === prayer.name;
-                const record = prayerRecords[prayer.name] ?? null;
-                const answerable = !isSunrise && prayer.passed;
-
-                const body = (
-                  <>
-                    <p className={`text-xs font-semibold ${isSunrise ? 'text-accent-600 dark:text-accent-400' : isNext ? 'text-primary-800 dark:text-primary-200 font-bold' : 'text-primary-700 dark:text-primary-300'}`}>
-                      {prayer.arabicName}
-                    </p>
-                    <p className="text-sm font-bold text-primary-900 dark:text-primary-100 mt-0.5">
-                      {formatTime12h(prayer.time, prayerTimeZone)}
-                    </p>
-                    <div className="mt-1.5 min-h-[1.25rem] flex items-center justify-center">
-                      {isSunrise ? (
-                        <Badge variant="gold">شروق</Badge>
-                      ) : isNext ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--primary)] px-2 py-0.5 text-sm font-bold text-[var(--text-on-primary)] shadow-xs">
-                          <span className="h-1.5 w-1.5 rounded-full bg-white dark:bg-primary-950 animate-ping-soft" />
-                          القادمة
-                        </span>
-                      ) : !prayer.passed ? null : record === 'ontime' ? (
-                        <Badge variant="success"><Check size={10} style={{ color: 'var(--success)' }} aria-hidden="true" /> تمت</Badge>
-                      ) : record === 'late' ? (
-                        <Badge variant="warning"><Clock size={10} /> قضاء</Badge>
-                      ) : record === 'missed' ? (
-                        <Badge variant="error"><X size={10} /> لم صلَّ</Badge>
-                      ) : inPrayerWindow(prayer.name) ? (
-                        <Badge variant="neutral">سجّلها</Badge>
-                      ) : (
-                        <span
-                          className="text-lg leading-none text-[var(--text-secondary)]"
-                          aria-hidden="true"
-                        >
-                          ○
-                        </span>
-                      )}
-                    </div>
-                  </>
-                );
-
-                // The whole tile is the target.
-                if (!answerable) {
-                  return (
-                    <div
-                      key={prayer.name}
-                      className={`rounded-xl p-2.5 text-center transition-all ${
-                        isNext
-                          ? 'border-2 border-primary-500/80 dark:border-primary-400/70 bg-primary-100 dark:bg-primary-900/40 shadow-sm scale-[1.02]'
-                          : prayer.passed
-                          ? 'bg-primary-50/60 dark:bg-gray-800/30'
-                          : 'bg-primary-50/60 dark:bg-gray-800/30'
-                      }`}
-                    >
-                      {body}
-                    </div>
-                  );
-                }
-
-                const key = prayer.name as PrayerKey;
-                return (
-                  <button
-                    key={prayer.name}
-                    onClick={() => setSheetPrayer(key)}
-                    aria-label={`صلاة ${prayer.arabicName} — ${
-                      record
-                        ? 'مسجّلة، اضغط للعرض'
-                        : inPrayerWindow(prayer.name)
-                          ? 'سجّلها، اضغط للتأكيد'
-                          : 'فات وقتها، اضغط للتسجيل قضاءً'
-                    }`}
-                    className={`rounded-xl p-2.5 text-center transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:focus-visible:ring-primary-400 ${
-                      isNext
-                        ? 'border-2 border-primary-500/80 dark:border-primary-400/70 bg-primary-100 dark:bg-primary-900/50 shadow-sm ring-2 ring-primary-400/20 scale-[1.02]'
-                        : record
-                        ? 'bg-primary-50 dark:bg-primary-800/30'
-                        : 'bg-primary-50/60 dark:bg-gray-800/30 hover:bg-primary-100 dark:hover:bg-primary-800/50'
-                    }`}
-                  >
-                    {body}
-                  </button>
-                );
-              })}
-            </div>
-          </Card>
-        </div>
-      )}
-
-      {/* Prayer confirmation */}
-      {sheetPrayer && prayerResult && (
-        <PrayerStatusSheet
-          prayer={sheetPrayer}
-          timeLabel={formatTime12h(
-            prayerResult.prayers.find((p) => p.name === sheetPrayer)!.time,
-            prayerTimeZone,
-          )}
-          status={prayerRecords[sheetPrayer] ?? null}
-          qada={!prayerRecords[sheetPrayer] && !inPrayerWindow(sheetPrayer)}
-          sunnahs={RAWATIB_BY_PRAYER[sheetPrayer].map((slot) => ({
-            ...slot,
-            done: !!sunnahRecords[slot.type],
-          }))}
-          onToggleSunnah={(type) => void handleSunnahToggle(type)}
-          onPick={handlePrayerPick}
-          onClose={() => setSheetPrayer(null)}
-        />
-      )}
+      <HomePrayerTimes
+        prayerResult={prayerResult}
+        prayerTimeZone={prayerTimeZone}
+        nextPrayerName={nextPrayer?.name ?? null}
+        prayerRecords={prayerRecords}
+        sunnahRecords={sunnahRecords}
+        inPrayerWindow={inPrayerWindow}
+        sheetPrayer={sheetPrayer}
+        sunnahSlots={(prayer) => RAWATIB_BY_PRAYER[prayer]}
+        navigate={navigate}
+        onOpenSheet={setSheetPrayer}
+        onCloseSheet={() => setSheetPrayer(null)}
+        onToggleSunnah={(type) => void handleSunnahToggle(type)}
+        onPick={handlePrayerPick}
+      />
 
 
     </div>
   );
 }
 
-/**
- * How the portion went, as the memoriser said when confirming it.
- *
- * The rating has been recorded since the first build and never once shown
- * back — the question was asked, and the answer filed away. Beside «تم» it
- * becomes what it was always for: yesterday's card saying which portions to
- * lean on again, and which to expect a weak answer from.
- *
- * The colours are a traffic light on purpose: green held, amber is holding,
- * red slipped.
- */
 const STRENGTH_LABELS_AR: Record<StrengthRating, string> = {
   weak: 'ضعيف',
   medium: 'متوسط',

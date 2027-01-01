@@ -1,4 +1,5 @@
 import { supabase } from '@/utils/sync/supabaseClient';
+import { getRawAppVersion } from '@/utils/appVersion';
 
 /**
  * Anonymous usage reporting: "who opened the app today?" with no names attached.
@@ -113,8 +114,7 @@ function writeMarker(marker: TrackMarker): void {
 }
 
 function appVersion(): string | null {
-  // `import.meta.env` does not exist under Jest, hence the optional chain.
-  const version = import.meta.env?.VITE_APP_VERSION?.trim();
+  const version = getRawAppVersion();
   return version ? version.slice(0, 32) : null;
 }
 

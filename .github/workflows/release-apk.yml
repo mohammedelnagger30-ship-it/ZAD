@@ -77,6 +77,17 @@ jobs:
           # produced a code lower than the shipped 2.1.0 code (2010000).
           IFS='.' read -r major minor patch <<< "$version"
           version_code=$((major * 1000000 + minor * 10000 + patch))
+          current_version="$(node -p "require('./package.json').version")"
+          if [[ ! "$current_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "package.json version must use MAJOR.MINOR.PATCH, received: $current_version" >&2
+            exit 1
+          fi
+          IFS='.' read -r current_major current_minor current_patch <<< "$current_version"
+          current_version_code=$((current_major * 1000000 + current_minor * 10000 + current_patch))
+          if (( version_code <= current_version_code )); then
+            echo "Release version $version must be newer than package.json version $current_version." >&2
+            exit 1
+          fi
           echo "version_code=$version_code" >> "$GITHUB_OUTPUT"
 
       - name: Validate release configuration

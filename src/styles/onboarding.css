@@ -1,0 +1,46 @@
+.onboarding-screen {
+  background: var(--brand-gradient);
+}
+
+.onboarding-brand-icon,
+.onboarding-search-icon,
+.onboarding-title,
+.onboarding-battery-button,
+.onboarding-city-search {
+  color: var(--brand-from);
+}
+
+.onboarding-icon-glow {
+  background: var(--brand-from);
+}
+
+.onboarding-city-search {
+  border-color: var(--brand-from);
+  --tw-ring-color: var(--brand-from);
+}
+
+.onboarding-city-option {
+  background: var(--surface-panel);
+  color: var(--text-primary);
+}
+
+.onboarding-city-selected {
+  background: var(--brand-gradient);
+  color: var(--text-on-primary);
+}
+
+.onboarding-battery-button {
+  border-color: var(--brand-from);
+}
+
+.onboarding-progress-current {
+  background: var(--brand-to);
+}
+
+.onboarding-progress-complete {
+  background: var(--brand-from);
+}
+
+.onboarding-progress-pending {
+  background: var(--gray-200);
+}

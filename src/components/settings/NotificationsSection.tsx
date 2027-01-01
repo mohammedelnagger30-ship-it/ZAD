@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { Bell, BellRing, Download, Play, Sparkles, Square, Trash2, Volume2, AlertTriangle, Shield, TestTube } from 'lucide-react';
+import { Bell, BellRing, Download, Play, Sparkles, Square, Trash2, Volume2, AlertTriangle, Shield, TestTube, Check } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { Card, Button, ToggleRow } from '@/components/ui';
 import { TimeOptionButton } from '@/components/TimeOptionButton';
@@ -28,7 +28,7 @@ import {
   resolveAdhanSoundPath,
 } from '@/utils/adhanStore';
 import { rescheduleAllNotifications, adhanChannelId } from '@/utils/notificationScheduler';
-import { armTestAdhanAlarm } from '@/utils/adhanOverlay';
+import { armTestAdhanAlarm, stopAdhanPlayback } from '@/utils/adhanOverlay';
 import { canScheduleExactAlarms, hasNotificationPermission, NOTIFICATION_WARNING_EVENT, requestExactAlarms, requestNotificationPermission } from '@/utils/notifications';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { type Settings } from '@/db/database';
@@ -42,7 +42,7 @@ import { toArabicDigits, toArabicNumber } from '@/data/surahs';
 
 interface NotificationsSectionProps {
   settings: Settings;
-  onSaveSettings: (patch: Partial<Settings>) => void;
+  onSaveSettings: (patch: Partial<Settings>) => void | Promise<void>;
 }
 
 /** "3.1 ميجا" — how the download list states what a voice will cost the user. */
@@ -125,7 +125,7 @@ export function NotificationsSection({ settings, onSaveSettings }: Notifications
     if (!Capacitor.isNativePlatform()) {
       if ('Notification' in window && Notification.permission === 'granted') {
         new Notification('تجربة إشعار قُرّة', {
-          body: 'إذا رأيت هذا الإشعار، فإن الإشعارات تعمل بشكل صحيح! ✅',
+          body: 'إذا رأيت هذا الإشعار، فإن الإشعارات تعمل بشكل صحيح.',
           icon: '/ic_qaf_notification.png',
         });
         setTestNotificationSent(true);
@@ -140,7 +140,7 @@ export function NotificationsSection({ settings, onSaveSettings }: Notifications
           {
             id: 999999,
             title: 'تجربة إشعار قُرّة',
-            body: 'إذا رأيت هذا الإشعار، فإن الإشعارات تعمل بشكل صحيح! ✅',
+            body: 'إذا رأيت هذا الإشعار، فإن الإشعارات تعمل بشكل صحيح.',
             schedule: { at: new Date(Date.now() + 1000) },
             smallIcon: 'ic_qaf_notification',
             largeIcon: 'ic_notification_large',
@@ -216,6 +216,22 @@ export function NotificationsSection({ settings, onSaveSettings }: Notifications
       setTesting(false);
     }
   }, [settings, testing]);
+
+  const changeAdhanSound = useCallback(async (enabled: boolean) => {
+    if (!enabled) {
+      if (adhanAudioRef.current) {
+        adhanAudioRef.current.pause();
+        adhanAudioRef.current.currentTime = 0;
+        adhanAudioRef.current.src = '';
+        adhanAudioRef.current = null;
+      }
+      setPreviewingAdhanId(null);
+      setPreviewingVoiceId(null);
+      await stopAdhanPlayback();
+    }
+    await onSaveSettings({ adhanSound: enabled });
+    await rescheduleAllNotifications();
+  }, [onSaveSettings]);
 
   /**
    * Silences every preview this section can start.
@@ -560,7 +576,9 @@ export function NotificationsSection({ settings, onSaveSettings }: Notifications
               disabled={testNotificationSent}
               className="font-semibold"
             >
-              {testNotificationSent ? 'تم الإرسال ✅' : 'إرسال تجربة'}
+              {testNotificationSent ? (
+                <span className="inline-flex items-center gap-1.5"><Check size={15} aria-hidden="true" /> تم الإرسال</span>
+              ) : 'إرسال تجربة'}
             </Button>
           </div>
 
@@ -685,11 +703,15 @@ export function NotificationsSection({ settings, onSaveSettings }: Notifications
 
               <div className="border-t border-primary-100 dark:border-primary-800/60 pt-3">
                 <ToggleRow
-                  label="تفعيل صوت الأذان عند وقت الصلاة"
+                  label="تشغيل الأذان عند وقت الصلاة"
                   icon={<Volume2 size={18} className="text-primary-600 dark:text-gold-400" />}
                   value={settings.adhanSound}
-                  onChange={(v) => onSaveSettings({ adhanSound: v })}
+                  onChange={(v) => void changeAdhanSound(v)}
                 />
+                <p className="mt-2 text-[0.6875rem] md:text-xs leading-relaxed text-primary-700 dark:text-primary-300">
+                  عند الإيقاف يتوقف صوت الأذان وفتح صفحته المجدولة؛ وقد يبقى إشعار وقت الصلاة صامتًا.
+                  تذكيرات المهام والحفظ والتنبيهات الأخرى تبقى حسب إعداداتها.
+                </p>
 
                 {settings.adhanSound && (
                   <div className="mt-3 space-y-3 rounded-2xl border border-primary-100 bg-primary-50/50 p-3.5 dark:border-primary-800/80 dark:bg-primary-900/30">

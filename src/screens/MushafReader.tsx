@@ -848,7 +848,7 @@ export function MushafReader({
     const end = touchEndRef.current;
     touchStartRef.current = null;
     touchEndRef.current = null;
-    if (!start || !end) return;
+    if (!start || !end || prefs.zoom > 1) return;
 
     const deltaX = start.x - end.x;
     const deltaY = Math.abs(start.y - end.y);

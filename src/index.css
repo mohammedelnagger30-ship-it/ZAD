@@ -7,6 +7,8 @@
  * the first offline start renders with the same Amiri/Cairo/Tajawal faces as online.
  */
 @import "tailwindcss";
+@import "./styles/home.css";
+@import "./styles/onboarding.css";
 
 /*
  * Tailwind v4 ships a CSS-first config: the old tailwind.config.js became the
@@ -1015,6 +1017,22 @@
 .card-enter:nth-child(4) { animation-delay: 120ms; }
 .card-enter:nth-child(5) { animation-delay: 160ms; }
 .card-enter:nth-child(n + 6) { animation-delay: 200ms; }
+
+@keyframes routeEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.app-route-enter {
+  min-width: 0;
+  animation: routeEnter 220ms cubic-bezier(.2, .8, .2, 1) both;
+}
 
 /*
  * Icon style — a document-level presentation choice, set on <html> from the saved
@@ -2180,6 +2198,29 @@ button.mushaf-ayah-mark:focus-visible {
   }
   .mushaf-page {
     padding: 1.5rem 1rem 3rem;
+  }
+  .mushaf-frame::after {
+    display: none;
+  }
+  .mushaf-shell .mushaf-margin {
+    display: none;
+  }
+  .mushaf-page--continuous .mushaf-margin {
+    position: static;
+    inset: auto;
+    width: auto;
+    margin: 0 0 0.75rem;
+    flex-direction: row;
+    justify-content: center;
+    gap: 0.4rem;
+  }
+  .mushaf-page--continuous .mushaf-margin > span {
+    padding: 0.15rem 0.45rem;
+    writing-mode: horizontal-tb;
+  }
+  .mushaf-shell[data-zoomed='true'] .mushaf-scroll {
+    overflow-x: auto;
+    touch-action: pan-x pan-y;
   }
   /* Three 44px actions leave little room for the title column on a phone. Let the
      juz/hizb line wrap instead of ellipsing away the hizb; the bar keeps its own row

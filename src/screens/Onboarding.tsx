@@ -74,7 +74,7 @@ export function Onboarding({ onComplete }: OnboardingProps) {
   }> = [
     // Welcome
     {
-      icon: <BookOpen size={64} style={{ color: 'var(--brand-from)' }} />,
+      icon: <BookOpen size={64} className="onboarding-brand-icon" />,
       title: 'مرحباً بك في قُرّة',
       description: 'تطبيقك الشامل لحفظ القرآن الكريم وتتبع العبادات اليومية. يعمل دون إنترنت بعد تنزيل المحتوى.',
       tips: CORE_FEATURES,
@@ -83,7 +83,7 @@ export function Onboarding({ onComplete }: OnboardingProps) {
     },
     // Notifications
     {
-      icon: <Bell size={64} style={{ color: 'var(--brand-from)' }} />,
+      icon: <Bell size={64} className="onboarding-brand-icon" />,
       title: 'تفعيل التنبيهات',
       description: 'تنبيهات لمواعيد الحفظ والمراجعة وأوقات الصلاة. نحتاج إذنك لإرسالها في الوقت المحدد حتى لو كان التطبيق مغلقاً.',
       tips: [
@@ -126,7 +126,7 @@ export function Onboarding({ onComplete }: OnboardingProps) {
     // whole flow the moment a city was picked — making the "أنت جاهز!" step and its
     // progress dot unreachable. The chosen city is applied on the final step instead.
     {
-      icon: <MapPin size={64} style={{ color: 'var(--brand-from)' }} />,
+      icon: <MapPin size={64} className="onboarding-brand-icon" />,
       title: 'حدد موقعك',
       description: 'اختر مدينتك لضبط مواقيت الصلاة بدقة. القاهرة محددة افتراضياً، ويمكنك البحث بين مدن ومحافظات مصر.',
       action: () => setStep((current) => current + 1),
@@ -134,19 +134,14 @@ export function Onboarding({ onComplete }: OnboardingProps) {
       extra: (
         <div className="w-full mb-4">
           <label className="relative mb-2 block">
-            <Search size={17} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--brand-from)' }} />
+            <Search size={17} className="onboarding-search-icon pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
             <input
               type="search"
               value={citySearch}
               onChange={(event) => setCitySearch(event.target.value)}
               placeholder="ابحث عن مدينتك..."
               aria-label="ابحث عن مدينة"
-              className="w-full rounded-xl border py-2.5 pr-10 pl-3 text-sm outline-none focus:ring-2 bg-white dark:bg-primary-950 transition-all"
-              style={{
-                borderColor: 'var(--brand-from)',
-                color: 'var(--brand-from)',
-                '--tw-ring-color': 'var(--brand-from)'
-              } as React.CSSProperties}
+              className="onboarding-city-search w-full rounded-xl border py-2.5 pr-10 pl-3 text-sm outline-none focus:ring-2 bg-white dark:bg-primary-950 transition-all"
             />
           </label>
           <div role="radiogroup" aria-label="المدن المصرية" className="max-h-48 md:max-h-80 overflow-y-auto space-y-1">
@@ -156,13 +151,9 @@ export function Onboarding({ onComplete }: OnboardingProps) {
               onClick={() => setSelectedCity(city.name)}
               role="radio"
               aria-checked={selectedCity === city.name}
-              className="w-full text-right p-3 rounded-xl flex items-center justify-between transition-smooth"
-              style={{
-                background: selectedCity === city.name
-                  ? 'var(--brand-gradient)'
-                  : 'var(--surface-panel)',
-                color: selectedCity === city.name ? 'white' : 'var(--text-primary)'
-              }}
+              className={`onboarding-city-option w-full text-right p-3 rounded-xl flex items-center justify-between transition-smooth ${
+                selectedCity === city.name ? 'onboarding-city-selected' : ''
+              }`}
             >
               <span className="text-sm">{city.name}</span>
               {selectedCity === city.name && <Check size={16} />}
@@ -177,7 +168,7 @@ export function Onboarding({ onComplete }: OnboardingProps) {
     },
     // Ready
     {
-      icon: <BookOpen size={64} style={{ color: 'var(--brand-from)' }} />,
+      icon: <BookOpen size={64} className="onboarding-brand-icon" />,
       title: 'أنت جاهز!',
       description: 'كل شيء جاهز. ابدأ بإنشاء خطة حفظ، تصفح القرآن، أو تتبع صلواتك.',
       action: () => {
@@ -215,24 +206,19 @@ export function Onboarding({ onComplete }: OnboardingProps) {
 
   return (
     <div
-      className="min-h-screen flex items-center justify-center p-6"
-      style={{
-        background: 'var(--brand-gradient)'
-      }}
+      className="onboarding-screen min-h-screen flex items-center justify-center p-6"
     >
       <div className="max-w-md sm:max-w-lg md:max-w-xl w-full">
         <div className="bg-white/95 dark:bg-primary-900/95 backdrop-blur-xl rounded-3xl p-8 shadow-2xl animate-scale-in border border-white/20">
           <div className="flex flex-col items-center text-center">
             <div className="mb-6 mt-2 relative">
               <div
-                className="absolute inset-0 blur-3xl opacity-30 rounded-full"
-                style={{ background: 'var(--brand-from)' }}
+                className="onboarding-icon-glow absolute inset-0 blur-3xl opacity-30 rounded-full"
               />
               <div className="relative">{current.icon}</div>
             </div>
             <h1
-              className="text-2xl md:text-3xl font-bold mb-3"
-              style={{ color: 'var(--brand-from)' }}
+              className="onboarding-title text-2xl md:text-3xl font-bold mb-3"
             >
               {current.title}
             </h1>
@@ -265,10 +251,10 @@ export function Onboarding({ onComplete }: OnboardingProps) {
             <button
               type="button"
               onClick={() => void openProtectionSettings('battery')}
-              className="mb-4 w-full rounded-xl border px-3 py-2.5 text-xs font-semibold"
-              style={{ borderColor: 'var(--brand-from)', color: 'var(--brand-from)' }}
+              className="onboarding-battery-button mb-4 flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold"
             >
-              🔋 استثناء البطارية مطلوب ليُرنّ الأذان والتطبيق مغلق — اضغط هنا
+              <BatteryCharging size={16} aria-hidden="true" />
+              <span>استثناء البطارية مطلوب ليُرنّ الأذان والتطبيق مغلق — اضغط هنا</span>
             </button>
           )}
           <Button
@@ -277,9 +263,6 @@ export function Onboarding({ onComplete }: OnboardingProps) {
             variant="primary"
             onClick={current.action}
             className="flex items-center justify-center gap-2 shadow-lg"
-            style={{
-              background: 'var(--brand-gradient)'
-            }}
           >
             <span>{current.actionLabel}</span>
             {step < steps.length - 1 && <ChevronLeft size={20} aria-hidden="true" />}
@@ -290,15 +273,8 @@ export function Onboarding({ onComplete }: OnboardingProps) {
               <div
                 key={i}
                 className={`h-2 rounded-full transition-all ${
-                  i === step ? 'w-8' : 'w-2'
+                  i === step ? 'onboarding-progress-current w-8' : i < step ? 'onboarding-progress-complete w-2' : 'onboarding-progress-pending w-2'
                 }`}
-                style={{
-                  background: i === step
-                    ? 'var(--brand-to)'
-                    : i < step
-                    ? 'var(--brand-from)'
-                    : 'var(--gray-200)'
-                }}
               />
             ))}
           </div>

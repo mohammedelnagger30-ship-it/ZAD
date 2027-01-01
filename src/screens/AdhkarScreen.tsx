@@ -968,7 +968,11 @@ function CategoryCard({
   const isComplete = done === category.items.length;
   return (
     <div className="animate-stagger-in" style={{ animationDelay: `${Math.min(index, 8) * 50}ms` }}>
-      <Card onClick={onOpen} className="group relative overflow-hidden transition-smooth hover:-translate-y-0.5">
+      <Card
+        onClick={onOpen}
+        ariaLabel={`فتح قسم ${category.title}، ${done} من ${category.items.length} أذكار مكتملة`}
+        className="group relative overflow-hidden transition-smooth hover:-translate-y-0.5"
+      >
         <div className={`pointer-events-none absolute inset-x-0 top-0 h-1 bg-linear-to-r ${style.icon}`} aria-hidden="true" />
         <div className="flex items-center gap-3 pt-0.5">
           <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-gold-300/70 bg-linear-to-br from-gold-100 via-primary-50 to-primary-100 text-primary-700 shadow-sm shadow-gold-900/10 transition-smooth group-hover:scale-105 group-hover:rotate-3 dark:border-gold-500/30 dark:from-primary-800 dark:via-primary-900 dark:to-primary-950 dark:text-gold-300">

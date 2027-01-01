@@ -15,6 +15,7 @@ import { Card, PageHeader } from '@/components/ui';
 import { LtrValue } from '@/components/LtrValue';
 import { DeveloperSection } from '@/components/DeveloperSection';
 import { SCREEN_METADATA } from '@/navigation/screenMetadata';
+import { getRawAppVersion } from '@/utils/appVersion';
 import type { ScreenName, NavParams } from '@/hooks/useApp';
 import {
   hideScholarBanner,
@@ -100,6 +101,11 @@ const GROUPS: MoreGroup[] = [
         label: 'محفوظاتي',
         description: 'الآيات والصفحات التي علّمتها في المصحف، عود إليها بضغطة واحدة',
         badge: 'جديد',
+      },
+      {
+        screen: 'recitation',
+        label: 'الاستماع للسور',
+        description: 'اختر أي قارئ من القائمة واستمع إلى السور كاملة، مع متابعة التشغيل للسورة التالية',
       },
       {
         screen: 'library',
@@ -306,6 +312,7 @@ function SectionTitle({ icon: Icon, title }: { icon: LucideIcon; title: string }
 }
 
 export function MoreScreen({ navigate }: MoreScreenProps) {
+  const appVersion = getRawAppVersion();
   const [query, setQuery] = useState('');
   const [bannerHidden, setBannerHidden] = useState(isScholarBannerHidden);
 
@@ -509,7 +516,7 @@ export function MoreScreen({ navigate }: MoreScreenProps) {
               </p>
               <p className="mt-1.5 text-sm font-semibold text-[var(--text-secondary)]">
                 الإصدار{'\u00a0'}
-                <LtrValue>v{import.meta.env.VITE_APP_VERSION ?? '2.1.27'}</LtrValue>
+                <LtrValue>{appVersion ? `v${appVersion}` : 'نسخة التطوير'}</LtrValue>
                 {'\u00a0'}• تطوير متكامل
               </p>
             </div>
